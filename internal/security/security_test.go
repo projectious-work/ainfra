@@ -131,6 +131,22 @@ func TestRedactStringCoversCommonCredentialShapes(t *testing.T) {
 	}
 }
 
+func TestBuildEnvironmentDropsUnrelatedExoticNames(t *testing.T) {
+	t.Parallel()
+	environment, err := security.BuildEnvironment(
+		[]string{"BASH_FUNC_which%%=() { :; }", "http_proxy=http://proxy.invalid", "LANG=C"},
+		[]string{"LANG"}, nil)
+	if err != nil {
+		t.Fatalf("BuildEnvironment: %v", err)
+	}
+	if want := []string{"LANG=C"}; !reflect.DeepEqual(environment.Values(), want) {
+		t.Errorf("environment = %q, want %q", environment.Values(), want)
+	}
+	if _, err := security.BuildEnvironment([]string{"NOVALUE"}, nil, nil); err == nil {
+		t.Error("an entry without '=' was accepted")
+	}
+}
+
 func FuzzBuildEnvironment(f *testing.F) {
 	f.Add("LANG=C")
 	f.Add("TOKEN=secret")
