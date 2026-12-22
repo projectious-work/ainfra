@@ -1,83 +1,128 @@
-#!/bin/sh
-set -eu
+#!/usr/bin/env -S uv run --frozen --offline python
+"""Validate the v1 schemas, examples, roadmap, and negative fixtures.
 
-repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-cd "$repo_root"
+Run with `uv run scripts/validate-v1-spec`. All checks share one process:
+starting check-jsonschema once per file made this gate take minutes.
+"""
 
-check_schema() {
-  schema=$1
-  shift
-  uv run --frozen --offline check-jsonschema \
-    --schemafile "$schema" \
-    "$@"
-}
+import contextlib
+import io
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
 
-expect_invalid() {
-  schema=$1
-  instance=$2
-  if uv run --frozen --offline check-jsonschema \
-    --schemafile "$schema" \
-    "$instance" >/dev/null 2>&1
-  then
-    echo "expected schema validation to fail: $instance" >&2
-    exit 1
-  fi
-}
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMAS = "spec/schemas/v1"
+EXAMPLES = "spec/examples/v1"
+TESTS = "spec/tests/v1"
 
-uv run --frozen --offline check-jsonschema \
-  --check-metaschema \
-  spec/schemas/v1/*.json
+VALID = [
+    ("ainfra", [f"{EXAMPLES}/deployment/ainfra.yaml",
+                f"{EXAMPLES}/template-example/examples/minimal/ainfra.yaml"]),
+    ("config", [f"{EXAMPLES}/config.yaml", f"{EXAMPLES}/project-config.yaml"]),
+    ("engine-evidence-profile", [f"{EXAMPLES}/evidence-profiles/*.yaml"]),
+    ("machine-output", [f"{EXAMPLES}/machine-output/*.json"]),
+    ("plan-record", [f"{EXAMPLES}/plan-record.json"]),
+    ("roadmap", ["spec/doc/v1/roadmap.yaml", f"{TESTS}/roadmap/valid-*.json",
+                 f"{TESTS}/roadmap/reference-*.json"]),
+    ("run-record", [f"{EXAMPLES}/run-record.json"]),
+    ("standard-output",
+     [f"{EXAMPLES}/template-example/tests/fixtures/output.json"]),
+    ("template-manifest",
+     [f"{EXAMPLES}/manifest-infrastructure-only.yaml",
+      f"{EXAMPLES}/template-clean-room/ainfra-template.yaml",
+      f"{EXAMPLES}/template-example/ainfra-template.yaml"]),
+]
+INVALID = [
+    ("machine-output", f"{TESTS}/machine-output/invalid-*.json"),
+    ("roadmap", f"{TESTS}/roadmap/invalid-*.json"),
+]
 
-check_schema spec/schemas/v1/ainfra.schema.json \
-  spec/examples/v1/deployment/ainfra.yaml \
-  spec/examples/v1/template-example/examples/minimal/ainfra.yaml
-check_schema spec/schemas/v1/config.schema.json \
-  spec/examples/v1/config.yaml \
-  spec/examples/v1/project-config.yaml
-check_schema spec/schemas/v1/engine-evidence-profile.schema.json \
-  spec/examples/v1/evidence-profiles/*.yaml
-uv run --frozen --offline check-jsonschema \
-  --schemafile spec/schemas/v1/lock.schema.json \
-  --force-filetype yaml \
-  spec/examples/v1/deployment/ainfra.lock
-check_schema spec/schemas/v1/machine-output.schema.json \
-  spec/examples/v1/machine-output/*.json
-check_schema spec/schemas/v1/plan-record.schema.json \
-  spec/examples/v1/plan-record.json
-check_schema spec/schemas/v1/roadmap.schema.json \
-  spec/doc/v1/roadmap.yaml
-uv run --frozen --offline python scripts/validate-roadmap.py
-check_schema spec/schemas/v1/run-record.schema.json \
-  spec/examples/v1/run-record.json
-check_schema spec/schemas/v1/standard-output.schema.json \
-  spec/examples/v1/template-example/tests/fixtures/output.json
-check_schema spec/schemas/v1/template-manifest.schema.json \
-  spec/examples/v1/manifest-infrastructure-only.yaml \
-  spec/examples/v1/template-clean-room/ainfra-template.yaml \
-  spec/examples/v1/template-example/ainfra-template.yaml
 
-for invalid_fixture in spec/tests/v1/machine-output/invalid-*.json
-do
-  expect_invalid \
-    spec/schemas/v1/machine-output.schema.json \
-    "$invalid_fixture"
-done
+def expand(patterns):
+    """Resolve patterns; one that matches nothing is an error."""
+    files = []
+    for pattern in patterns:
+        found = sorted(str(p.relative_to(ROOT)) for p in ROOT.glob(pattern))
+        if not found:
+            raise SystemExit(f"no file matches {pattern}")
+        files += found
+    return files
 
-check_schema spec/schemas/v1/roadmap.schema.json \
-  spec/tests/v1/roadmap/valid-*.json
-for invalid_fixture in spec/tests/v1/roadmap/invalid-*.json
-do
-  expect_invalid spec/schemas/v1/roadmap.schema.json "$invalid_fixture"
-done
-for invalid_reference in spec/tests/v1/roadmap/reference-*.json
-do
-  check_schema spec/schemas/v1/roadmap.schema.json "$invalid_reference"
-  if uv run --frozen --offline python scripts/validate-roadmap.py \
-    "$invalid_reference" >/dev/null 2>&1
-  then
-    echo "expected roadmap reference validation to fail: $invalid_reference" >&2
-    exit 1
-  fi
-done
 
-echo "ainfra v1 schemas, examples, and negative format fixtures are valid"
+def duplicate_requirements():
+    """Requirement IDs that more than one place in the specification defines."""
+    seen, errors = {}, []
+    for path in sorted((ROOT / "spec/doc/v1").glob("*.md")):
+        for number, line in enumerate(path.read_text().splitlines(), 1):
+            found = re.match(r"- \*\*(AINFRA-[A-Z]+-\d+):", line)
+            if not found:
+                continue
+            where = f"{path.relative_to(ROOT)}:{number}"
+            if found[1] in seen:
+                errors.append(f"{where}: {found[1]} is already defined at "
+                              f"{seen[found[1]]}")
+            seen.setdefault(found[1], where)
+    if not seen:
+        errors.append("no requirement definitions found")
+    return errors
+
+
+def check(*args):
+    """Run check-jsonschema in this process; return (exit code, output)."""
+    from check_jsonschema import main
+
+    out = io.StringIO()
+    code = 0
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        try:
+            main(args=list(args), prog_name="check-jsonschema")
+        except SystemExit as stop:
+            code = stop.code if isinstance(stop.code, int) else 1
+    return code, out.getvalue()
+
+
+def main():
+    os.chdir(ROOT)
+    errors, count = duplicate_requirements(), 1
+
+    def expect(code, label, *args):
+        nonlocal count
+        count += 1
+        got, output = check(*args)
+        if got != code:
+            errors.append(f"{label}: exit {got}, expected {code}\n{output}")
+
+    expect(0, "metaschema", "--check-metaschema",
+           *expand([f"{SCHEMAS}/*.json"]))
+    for name, patterns in VALID:
+        expect(0, name, "--schemafile", f"{SCHEMAS}/{name}.schema.json",
+               *expand(patterns))
+    expect(0, "lock", "--schemafile", f"{SCHEMAS}/lock.schema.json",
+           "--force-filetype", "yaml", f"{EXAMPLES}/deployment/ainfra.lock")
+    for name, pattern in INVALID:
+        for fixture in expand([pattern]):
+            expect(1, f"must be rejected: {fixture}", "--schemafile",
+                   f"{SCHEMAS}/{name}.schema.json", fixture)
+
+    references = expand([f"{TESTS}/roadmap/reference-*.json"])
+    for fixture in [None, *references]:
+        count += 1
+        run = subprocess.run(
+            [sys.executable, "scripts/validate-roadmap.py",
+             *([fixture] if fixture else [])],
+            capture_output=True, text=True, check=False)
+        if (run.returncode != 0) != bool(fixture):
+            errors.append(f"roadmap references {fixture or 'roadmap.yaml'}: "
+                          f"exit {run.returncode}\n{run.stderr}")
+
+    if errors:
+        raise SystemExit("\n".join(errors))
+    print(f"ainfra v1 schemas, examples, roadmap, and negative fixtures are "
+          f"valid ({count} checks)")
+
+
+if __name__ == "__main__":
+    main()

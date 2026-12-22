@@ -5,7 +5,11 @@ hardening phases. It makes ainfra directly usable by MCP-capable agents and
 editors without wrapping shell commands or parsing terminal prose. Phase 10
 extends it to an agent-ready template authoring and lifecycle workflow before
 the first beta. MCP remains an adapter over stable typed application use cases
-and is not a second execution path.
+and is not a second execution path. Phase 11 makes MCP the primary agent
+experience and hardens its capability, authorization, resource,
+durable-operation, and adversarial-security contracts. The CLI remains
+complete and behaviorally equivalent for direct human, CI, recovery, and
+break-glass operation.
 
 The implementation follows the current [MCP specification][mcp-spec] selected
 at phase start. Protocol dependencies and version support are an
@@ -112,6 +116,27 @@ then review and execute exact destruction and verify teardown. Prove a
 provider-free fixture first and a cost-approved disposable provider lifecycle
 before claiming a certified end-to-end path.
 
+## Agent experience
+
+The server presents bounded infrastructure use cases rather than CLI syntax.
+An agent can discover applicable templates and requirements, inspect and
+diagnose a deployment, create and retrieve a reviewed plan, request an
+independently authorized execution, observe durable operation status, and
+retrieve sanitized results, evidence, and recovery advice. It never receives
+an arbitrary shell or natural-language deployment tool.
+
+Every result identifies whether the operation applies, stable findings and
+outcome codes, blocking and advisory conditions, approval requirements,
+durable operation identity, permitted next actions, and recovery state where
+relevant. Human prose MAY accompany the typed result but cannot be its only
+meaning.
+
+The server exposes version-matched resources for published schemas, supported
+contract versions, template-authoring guidance, safe template metadata,
+credential-provider capabilities, sanitized results, reviewed plan summaries,
+and recovery guidance. Untrusted template prose is labeled as template content
+and cannot alter tool or server policy.
+
 ## Mutation authorization
 
 MCP mutation support is part of v1 so an authorized AI agent can operate
@@ -195,5 +220,25 @@ snapshots where a concurrent external ainfra process changes local state.
 - **AINFRA-MCP-015:** a real MCP client MUST pass the complete authoring,
   validation, authorized deployment, inspection, and exact teardown journey
   before Phase 10 is marked shipped or a v1 beta is released.
+- **AINFRA-MCP-016:** MCP MUST be the leading documented agent interaction
+  surface without becoming the domain or application package boundary.
+- **AINFRA-MCP-017:** mutating tools MUST return or accept a durable operation
+  identity that remains queryable after client retry, cancellation, or session
+  loss and prevents ambiguous duplicate execution.
+- **AINFRA-MCP-018:** tool schemas MUST classify side effects and identify
+  required capabilities and independent authorization without treating
+  descriptive annotations as enforcement.
+- **AINFRA-MCP-019:** resources and tool definitions MUST be embedded,
+  versioned, stable for a released binary, and immune to template-controlled
+  mutation, name shadowing, and instruction injection.
+- **AINFRA-MCP-020:** structured results MUST expose applicable next actions
+  from a closed set and MUST NOT return arbitrary executable remediation from
+  untrusted content.
+- **AINFRA-MCP-021:** a plan explanation MUST identify its source plan and
+  sanitization limits and MUST NOT replace the saved plan or approval review.
+- **AINFRA-MCP-022:** the initial stdio server MUST NOT depend on model vendor,
+  client-specific conversation state, or private chain-of-thought.
+- **AINFRA-MCP-023:** a future network transport MUST have a separate remote
+  threat model and MUST NOT expose local stdio assumptions directly.
 
 [mcp-spec]: https://modelcontextprotocol.io/specification/latest
