@@ -51,7 +51,7 @@ waves, implementation conformance, and gap closure follow the
 - **AINFRA-DOC-013:** release review MUST verify code, tests, phase notes,
   specification, user documentation, examples, and schemas for consistency.
 
-- **AINFRA-DOC-014:** public roadmaps MUST label unreleased completed phases
+- **AINFRA-DOC-015:** public roadmaps MUST label unreleased completed phases
   **Done — awaiting release**, distinguish them from `shipped`, and name the
   published release for every shipped phase. An explicitly internal foundation
   MAY remain **Done — internal foundation** without a separate release claim.

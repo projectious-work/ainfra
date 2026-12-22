@@ -192,7 +192,7 @@ when no separate release claim applies.
   tests, specification, documentation, phase evidence, and release identity
   agree.
 
-- **AINFRA-DEV-013:** roadmap status MUST NOT change to `done` until the
+- **AINFRA-DEV-019:** roadmap status MUST NOT change to `done` until the
   item-level completion conditions above are evidenced. Neither a merge nor
   a passing subset of tests substitutes for accepted conformance. A phase
   whose completion evidence no longer holds returns to `in_progress`.
