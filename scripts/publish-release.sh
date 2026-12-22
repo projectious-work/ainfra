@@ -56,9 +56,9 @@ fi
 
 [[ -z "$(git status --porcelain)" ]] || die 'worktree is not clean'
 head_commit="$(git rev-parse HEAD)"
-release_commit="$(git rev-parse origin/v1.x-release)"
+release_commit="$(git rev-parse origin/main)"
 [[ "$head_commit" == "$release_commit" ]] ||
-  die 'HEAD is not the exact origin/v1.x-release commit'
+  die 'HEAD is not the exact origin/main commit'
 
 release_dir="$repo_root/dist/release/$version"
 manifest="$release_dir/checksums.sha256"

@@ -98,7 +98,7 @@ spec:
     source: local:../template
 `)
 	templateRoot := filepath.Join(root, "template")
-	if err := os.CopyFS(templateRoot, os.DirFS("../../spec/examples/v1/template-example")); err != nil {
+	if err := os.CopyFS(templateRoot, os.DirFS("../../docs/specs/ainfra/v1/examples/template-example")); err != nil {
 		t.Fatal(err)
 	}
 	cacheRoot := filepath.Join(root, "cache")

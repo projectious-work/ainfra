@@ -13,7 +13,7 @@ func TestAnalyzeV1TemplateIsDeterministicAndNonMutating(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	source := filepath.Join(root, "template-example")
-	if err := os.CopyFS(source, os.DirFS("../../spec/examples/v1/template-example")); err != nil {
+	if err := os.CopyFS(source, os.DirFS("../../docs/specs/ainfra/v1/examples/template-example")); err != nil {
 		t.Fatal(err)
 	}
 	before, err := os.ReadFile(filepath.Join(source, "ainfra-template.yaml"))

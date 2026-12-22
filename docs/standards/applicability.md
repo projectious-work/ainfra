@@ -15,7 +15,7 @@ Check the installation with `python3 .standards/standards.py check`.
 | CLI application | `ainfra` executable (`cmd/ainfra`, `internal/`) |
 | Infrastructure or template product | `templates/` (OpenTofu, Ansible) |
 | MCP server | `internal/mcpserver`, `internal/app/mcp*.go` |
-| Schema package | `spec/schemas/`, `spec/examples/` |
+| Schema package | `docs/specs/ainfra/v1/schemas/`, embedded from `internal/contracts/schemas/` |
 | Documentation | Hugo site in `docs/` |
 | AI agent | `AGENTS.md`, `.claude/agents/` |
 
@@ -30,10 +30,6 @@ points below are known gaps, not approved exceptions (`PRF-005`,
 
 | Rule | Gap |
 |---|---|
-| `GIT-001`, `MIG-001` | The repository still uses the version lines `v0.x-*` and `v1.x-*`. Until the owner approves the migration, `CONTRIBUTING.md` describes the flow in use. |
-| `MIG-002` | Specifications are under `spec/`, not `docs/specs/`. |
-| `MIG-005` | `spec/doc/v1/roadmap.yaml` uses the former status `shipped`. |
-| `MIG-007` | Development notes are in `dev-notes/`, not `docs/dev-notes/`. |
-
-The moves under `MIG-002` and `MIG-007` touch files changed by open pull
-requests #108 to #113, so they follow once those are merged or closed.
+| `GIT-001` | `v1.x-release` stays until the published documentation, which installs from it, is deployed again. |
+| `SPL-003` | One `architecture` specification, `ainfra@v1`, covers the whole product. New features get their own `feature` specification or a new version. |
+| `RMP-017`, `SPL-037` | `ainfra@v1` is a draft although roadmap items that depend on it are done. Freezing it needs the owner's approval. |

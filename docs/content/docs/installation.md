@@ -8,14 +8,14 @@ official installer detects the current platform, downloads the matching
 release, verifies its published checksum, and installs the binary:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/projectious-work/ainfra/v1.x-release/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/projectious-work/ainfra/main/scripts/install.sh | bash
 ```
 
 The default destination is `~/.local/bin`. Ensure that directory is on
 `PATH`, or select a version and destination explicitly:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/projectious-work/ainfra/v1.x-release/scripts/install.sh \
+curl -fsSL https://raw.githubusercontent.com/projectious-work/ainfra/main/scripts/install.sh \
   | VERSION=1.0.0-alpha.7 INSTALL_DIR=/usr/local/bin bash
 ```
 
@@ -26,7 +26,7 @@ manifest was signed by `info@projectious.work` through GitHub's OIDC issuer.
 Require that identity check in controlled environments with:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/projectious-work/ainfra/v1.x-release/scripts/install.sh \
+curl -fsSL https://raw.githubusercontent.com/projectious-work/ainfra/main/scripts/install.sh \
   | VERIFY_SIGNATURE=1 bash
 ```
 

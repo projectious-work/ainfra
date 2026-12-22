@@ -47,7 +47,7 @@ class ContainerGateValidationTests(unittest.TestCase):
         provenance = {
             "schemaVersion": 1,
             "sourceCommit": "a" * 40,
-            "branch": "v1.x-dev",
+            "branch": "main",
             "dirtyWorktree": True,
             "diffSha256": "b" * 64,
             "preparedAt": "2026-08-08T01:02:03Z",

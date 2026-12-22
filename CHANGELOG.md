@@ -5,6 +5,18 @@ All notable changes to ainfra are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Specifications moved to `docs/specs/`, development notes to
+  `docs/dev-notes/`, and the roadmap to `roadmap.yaml`. `main` is now the v1
+  line; `lts/v0` keeps v0 with bug fixes only.
+
+### Removed
+
+- The internal roadmap schema is no longer published as an MCP resource.
+
 ## [1.0.0-alpha.9] - 2026-08-22
 
 ### Added

@@ -24,6 +24,6 @@ ainfra lifecycle capability.
 - Reproducible Linux and macOS builds for amd64 and arm64.
 
 Read the complete
-[Phase 1 development note](https://github.com/projectious-work/ainfra/blob/v1.x-dev/dev-notes/phase-01-go-project-foundation.md)
+[Phase 1 development note](https://github.com/projectious-work/ainfra/blob/main/docs/dev-notes/phase-01-go-project-foundation.md)
 or inspect
 [v1.0.0-alpha.1](https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.1).

@@ -65,14 +65,14 @@ The official installer selects the latest Linux or macOS release for AMD64 or
 ARM64 and verifies its checksum before installation:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/projectious-work/ainfra/v1.x-release/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/projectious-work/ainfra/main/scripts/install.sh | bash
 ```
 
 It installs to `~/.local/bin` by default. Pin a release or choose another
 destination with `VERSION` and `INSTALL_DIR`:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/projectious-work/ainfra/v1.x-release/scripts/install.sh \
+curl -fsSL https://raw.githubusercontent.com/projectious-work/ainfra/main/scripts/install.sh \
   | VERSION=1.0.0-alpha.9 INSTALL_DIR=/usr/local/bin bash
 ```
 

@@ -1,0 +1,126 @@
+#!/usr/bin/env -S uv run --frozen --offline python
+"""Validate the latest specification: schemas, examples, and fixtures.
+
+Run with `uv run scripts/validate-specs`. All checks share one process:
+starting check-jsonschema once per file made this gate take minutes.
+"""
+
+import contextlib
+import io
+import os
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = max((ROOT / "docs/specs/ainfra").glob("v*"),
+           key=lambda p: int(p.name[1:])).relative_to(ROOT).as_posix()
+SCHEMAS = f"{SPEC}/schemas"
+EXAMPLES = f"{SPEC}/examples"
+FIXTURES = f"{SPEC}/fixtures"
+EMBEDDED = "internal/contracts/schemas"
+
+VALID = [
+    ("ainfra", [f"{EXAMPLES}/deployment/ainfra.yaml",
+                f"{EXAMPLES}/template-example/examples/minimal/ainfra.yaml"]),
+    ("config", [f"{EXAMPLES}/config.yaml", f"{EXAMPLES}/project-config.yaml"]),
+    ("engine-evidence-profile", [f"{EXAMPLES}/evidence-profiles/*.yaml"]),
+    ("machine-output", [f"{EXAMPLES}/machine-output/*.json"]),
+    ("plan-record", [f"{EXAMPLES}/plan-record.json"]),
+    ("run-record", [f"{EXAMPLES}/run-record.json"]),
+    ("standard-output",
+     [f"{EXAMPLES}/template-example/tests/fixtures/output.json"]),
+    ("template-manifest",
+     [f"{EXAMPLES}/manifest-infrastructure-only.yaml",
+      f"{EXAMPLES}/template-clean-room/ainfra-template.yaml",
+      f"{EXAMPLES}/template-example/ainfra-template.yaml"]),
+]
+INVALID = [
+    ("machine-output", f"{FIXTURES}/machine-output/invalid-*.json"),
+]
+
+
+def expand(patterns):
+    """Resolve patterns; one that matches nothing is an error."""
+    files = []
+    for pattern in patterns:
+        found = sorted(str(p.relative_to(ROOT)) for p in ROOT.glob(pattern))
+        if not found:
+            raise SystemExit(f"no file matches {pattern}")
+        files += found
+    return files
+
+
+def duplicate_requirements():
+    """Requirement IDs that more than one place in the specification defines."""
+    seen, errors = {}, []
+    for path in sorted([*(ROOT / SPEC).glob("*.md"),
+                        *(ROOT / "docs/engineering").glob("*.md")]):
+        for number, line in enumerate(path.read_text().splitlines(), 1):
+            found = re.match(r"- \*\*(AINFRA-[A-Z]+-\d+):", line)
+            if not found:
+                continue
+            where = f"{path.relative_to(ROOT)}:{number}"
+            if found[1] in seen:
+                errors.append(f"{where}: {found[1]} is already defined at "
+                              f"{seen[found[1]]}")
+            seen.setdefault(found[1], where)
+    if not seen:
+        errors.append("no requirement definitions found")
+    return errors
+
+
+def check(*args):
+    """Run check-jsonschema in this process; return (exit code, output)."""
+    from check_jsonschema import main
+
+    out = io.StringIO()
+    code = 0
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        try:
+            main(args=list(args), prog_name="check-jsonschema")
+        except SystemExit as stop:
+            code = stop.code if isinstance(stop.code, int) else 1
+    return code, out.getvalue()
+
+
+def main():
+    os.chdir(ROOT)
+    errors, count = duplicate_requirements(), 1
+
+    def expect(code, label, *args):
+        nonlocal count
+        count += 1
+        got, output = check(*args)
+        if got != code:
+            errors.append(f"{label}: exit {got}, expected {code}\n{output}")
+
+    expect(0, "metaschema", "--check-metaschema",
+           *expand([f"{SCHEMAS}/*.json"]))
+    for name, patterns in VALID:
+        expect(0, name, "--schemafile", f"{SCHEMAS}/{name}.schema.json",
+               *expand(patterns))
+    expect(0, "lock", "--schemafile", f"{SCHEMAS}/lock.schema.json",
+           "--force-filetype", "yaml", f"{EXAMPLES}/deployment/ainfra.lock")
+    for name, pattern in INVALID:
+        for fixture in expand([pattern]):
+            expect(1, f"must be rejected: {fixture}", "--schemafile",
+                   f"{SCHEMAS}/{name}.schema.json", fixture)
+
+    count += 1
+    published = {Path(p).name: (ROOT / p).read_bytes()
+                 for p in expand([f"{SCHEMAS}/*.json"])}
+    embedded = {Path(p).name: (ROOT / p).read_bytes()
+                for p in expand([f"{EMBEDDED}/*.json"])}
+    for name in sorted(published.keys() | embedded.keys()):
+        if published.get(name) != embedded.get(name):
+            errors.append(f"{EMBEDDED}/{name} differs from {SCHEMAS}/{name}")
+
+    if errors:
+        raise SystemExit("\n".join(errors))
+    print(f"{SPEC}: schemas, examples, and negative fixtures are "
+          f"valid ({count} checks)")
+
+
+if __name__ == "__main__":
+    main()

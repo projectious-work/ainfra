@@ -37,7 +37,7 @@ tests/fixtures/output.json
 ```
 
 The complete provider-free
-[reference template](https://github.com/projectious-work/ainfra/tree/v1.x-dev/spec/examples/v1/template-example)
+[reference template](https://github.com/projectious-work/ainfra/tree/main/docs/specs/ainfra/v1/examples/template-example)
 is an example, not hidden context required to use this guide.
 
 ## Manifest
@@ -64,7 +64,7 @@ spec:
 For configurable hosts, add an Ansible engine with `directory`, `playbook` and
 an explicit version range, then set `inventory` to the exact OpenTofu output
 name. The accepted manifest fields are defined by the
-[published schema](https://github.com/projectious-work/ainfra/blob/v1.x-dev/spec/schemas/v1/template-manifest.schema.json);
+[published schema](https://github.com/projectious-work/ainfra/blob/main/docs/specs/ainfra/v1/schemas/template-manifest.schema.json);
 unknown fields are invalid.
 
 ## Native variables and dependencies
@@ -110,7 +110,7 @@ name matches the manifest. Its JSON shape is:
 ```
 
 Use only the connection types and fields allowed by the
-[standard-output schema](https://github.com/projectious-work/ainfra/blob/v1.x-dev/spec/schemas/v1/standard-output.schema.json).
+[standard-output schema](https://github.com/projectious-work/ainfra/blob/main/docs/specs/ainfra/v1/schemas/standard-output.schema.json).
 Outputs must contain stable routing facts, never credentials or private keys.
 
 ## README and security
