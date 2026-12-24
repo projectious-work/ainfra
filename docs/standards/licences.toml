@@ -59,12 +59,14 @@ names = [
 reason = """golangci-lint and linters built into it. They run as a separate
 development program, are unmodified, and are neither linked into ainfra nor
 distributed."""
+approved_by = "Bernhard (owner, GitHub projectious), 2026-12-24"
 
 [[review]]
 ecosystem = "python"
 names = ["ansible-core", "ansible-lint", "yamllint"]
 reason = """Development tools that validate the templates as separate
 programs. Unmodified, not distributed. Users install Ansible themselves."""
+approved_by = "Bernhard (owner, GitHub projectious), 2026-12-24"
 
 [[review]]
 ecosystem = "python"
