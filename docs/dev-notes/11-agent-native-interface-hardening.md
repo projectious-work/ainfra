@@ -14,7 +14,7 @@ Status: in progress. Baseline: `ainfra@v1`.
 | `AINFRA-AGENT-031`, `AINFRA-AGENT-032` | Approvals, caller, issuer, and `correlationId` in `ainfra.operation.inspect` |
 | `AINFRA-MCP-022`, `AINFRA-MCP-023` | No dependency on a model or conversation; stdio remains the only transport |
 
-## Decisions
+## 2026-12-24 Decisions
 
 - The run ID, or the plan ID of a change without a run, is the operation
   identity. A separate idempotency key would add a second identity for the
@@ -27,7 +27,7 @@ Status: in progress. Baseline: `ainfra@v1`.
   CLI already offers `status`, `logs`, `doctor run`, and the plan summary, and
   the frozen CLI contract lists no other command.
 
-## Limits
+## 2026-12-24 Limits
 
 - The credential-provider resource follows in Phase 12, together with the
   providers it describes.
