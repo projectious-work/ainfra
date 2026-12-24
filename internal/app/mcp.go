@@ -602,34 +602,32 @@ func (session MCPServeSession) ConfigureAuthorized(ctx context.Context,
 	if now == nil {
 		now = time.Now
 	}
-	expiresAt, err := time.Parse(time.RFC3339, authorization.ExpiresAt)
-	current := now().UTC()
-	if err != nil || !expiresAt.After(current) {
-		return MCPExecutionResult{}, errors.New("MCP authorization expired before execution")
-	}
-	if err := ctx.Err(); err != nil {
-		return MCPExecutionResult{}, err
-	}
-	record := runstate.NewAuthorizationRecord(authorization.AuthorizationID, "configure",
-		binding.PlanID, binding.PlanDigest, authorization.Caller, authorization.Issuer,
-		authorization.ExpiresAt, current)
-	record.CorrelationID = request.CorrelationID
-	if err := runstate.RecordOperationAuthorization(session.runsRoot,
-		"authorization-configure.json", record); err != nil {
-		return MCPExecutionResult{}, err
-	}
+	recorded := false
 	execution, err := configureForDeployment(ctx, session.project, session.settings,
 		binding.PlanID, false, session.planOptions, func() error {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			if !expiresAt.After(now().UTC()) {
+			expiresAt, parseErr := time.Parse(time.RFC3339, authorization.ExpiresAt)
+			current := now().UTC()
+			if parseErr != nil || !expiresAt.After(current) {
 				return errors.New("MCP authorization expired before execution")
 			}
+			record := runstate.NewAuthorizationRecord(authorization.AuthorizationID, "configure",
+				binding.PlanID, binding.PlanDigest, authorization.Caller, authorization.Issuer,
+				authorization.ExpiresAt, current)
+			record.CorrelationID = request.CorrelationID
+			if recordErr := runstate.RecordOperationAuthorization(session.runsRoot,
+				"authorization-configure.json", record); recordErr != nil {
+				return recordErr
+			}
+			recorded = true
 			return nil
 		})
-	execution.Evidence = append(execution.Evidence, output.Evidence{
-		Kind: "authorization", Path: "authorization-configure.json", Sensitive: false})
+	if recorded {
+		execution.Evidence = append(execution.Evidence, output.Evidence{
+			Kind: "authorization", Path: "authorization-configure.json", Sensitive: false})
+	}
 	return MCPExecutionResult{Execution: execution, Authorization: authorization}, err
 }
 

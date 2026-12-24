@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/projectious-work/ainfra/internal/config"
+	"github.com/projectious-work/ainfra/internal/credential"
 	lockfile "github.com/projectious-work/ainfra/internal/lock"
 	"github.com/projectious-work/ainfra/internal/output"
 	"github.com/projectious-work/ainfra/internal/project"
@@ -40,6 +41,8 @@ type PlanOptions struct {
 	EngineVersion string
 	CreatedAt     time.Time
 	Destroy       bool
+	// Credentials is nil for a caller that uses no credential slots.
+	Credentials *credential.Broker
 }
 
 // CreateApplyPlan prepares immutable inputs, invokes OpenTofu, sanitizes its
@@ -60,32 +63,93 @@ func CreateApplyPlan(ctx context.Context, options PlanOptions) (runstate.PlanRec
 	if err != nil {
 		return runstate.PlanRecord{}, err
 	}
-	if _, err := options.Adapter.Init(ctx, prepared.Root, engineDirectory, backend); err != nil {
-		return runstate.PlanRecord{}, fmt.Errorf("initialize OpenTofu: %w", err)
+	broker := options.Credentials
+	if broker == nil {
+		if broker, err = credential.New(nil, nil, nil, credential.Host{}); err != nil {
+			return runstate.PlanRecord{}, err
+		}
+	}
+	needed := credential.PlanPhases(options.Destroy, options.Template.Inventory != "none")
+	if err := broker.Require(ctx, needed); err != nil {
+		return runstate.PlanRecord{}, err
+	}
+	planning := []string{credential.PhaseInit, credential.PhasePlan}
+	checked, err := broker.Check(ctx, needed, planning)
+	if err != nil {
+		return runstate.PlanRecord{}, err
+	}
+	initialized, _, err := planningPhase(ctx, broker, options.Adapter, credential.PhaseInit,
+		func(ctx context.Context, adapter tofu.Adapter) error {
+			if _, err := adapter.Init(ctx, prepared.Root, engineDirectory, backend); err != nil {
+				return fmt.Errorf("initialize OpenTofu: %w", err)
+			}
+			return nil
+		})
+	if err != nil {
+		return runstate.PlanRecord{}, err
 	}
 	planPath, err := filepath.Rel(filepath.Join(prepared.Root, engineDirectory), filepath.Join(prepared.Root, "plan.tfplan"))
 	if err != nil {
 		return runstate.PlanRecord{}, err
 	}
-	if _, err := options.Adapter.Plan(ctx, prepared.Root, engineDirectory, planPath, variables, options.Destroy); err != nil {
-		return runstate.PlanRecord{}, fmt.Errorf("create saved OpenTofu plan: %w", err)
-	}
-	summary, _, err := options.Adapter.ShowSummary(ctx, prepared.Root, engineDirectory, planPath)
-	if err != nil {
-		return runstate.PlanRecord{}, fmt.Errorf("summarize saved OpenTofu plan: %w", err)
+	var summary tofu.Summary
+	planned, completed, cleanupErr := planningPhase(ctx, broker, options.Adapter, credential.PhasePlan,
+		func(ctx context.Context, adapter tofu.Adapter) error {
+			if _, err := adapter.Plan(ctx, prepared.Root, engineDirectory, planPath, variables, options.Destroy); err != nil {
+				return fmt.Errorf("create saved OpenTofu plan: %w", err)
+			}
+			var err error
+			if summary, _, err = adapter.ShowSummary(ctx, prepared.Root, engineDirectory, planPath); err != nil {
+				return fmt.Errorf("summarize saved OpenTofu plan: %w", err)
+			}
+			if options.Destroy && summary.Delete == 0 {
+				return ErrEmptyDestroyPlan
+			}
+			return nil
+		})
+	if !completed {
+		return runstate.PlanRecord{}, cleanupErr
 	}
 	intent := "apply"
 	if options.Destroy {
-		if summary.Delete == 0 {
-			return runstate.PlanRecord{}, ErrEmptyDestroyPlan
-		}
 		intent = "destroy"
 	}
-	record, err := runstate.PublishPlanIntent(prepared, options.Prepare.Deployment.Metadata.Name, options.EngineVersion, intent, options.CreatedAt, summary)
-	if err == nil {
-		published = true
+	var bindings *[]credential.Binding
+	if broker.Active() {
+		merged, err := credential.Merge(checked, initialized, planned)
+		if err != nil {
+			return runstate.PlanRecord{}, errors.Join(err, cleanupErr)
+		}
+		bindings = &merged
 	}
-	return record, err
+	record, err := runstate.PublishPlanCredentials(prepared, options.Prepare.Deployment.Metadata.Name,
+		options.EngineVersion, intent, options.CreatedAt, summary, bindings)
+	if err != nil {
+		return runstate.PlanRecord{}, errors.Join(err, cleanupErr)
+	}
+	published = true
+	// A failed cleanup after the last engine does not invalidate the plan.
+	return record, cleanupErr
+}
+
+// planningPhase runs the engines of one planning phase with its credentials.
+// The second result reports whether the engines completed; an error can then
+// still describe a failed cleanup.
+func planningPhase(ctx context.Context, broker *credential.Broker, adapter tofu.Adapter, phase string,
+	run func(context.Context, tofu.Adapter) error,
+) ([]credential.Binding, bool, error) {
+	lease, err := broker.Acquire(ctx, phase)
+	if err != nil {
+		return nil, false, err
+	}
+	adapter.Environment, err = adapter.Environment.With(lease.Environment())
+	if err == nil {
+		err = run(lease.Context(ctx), adapter)
+	}
+	if lost := lease.Lost(); lost != nil {
+		err = credential.PlanningLost(lost)
+	}
+	return lease.Bindings, err == nil, errors.Join(err, lease.Close())
 }
 
 // PlanRequest selects a deployment and trusted configuration for planning.
@@ -102,6 +166,8 @@ type PlanHostOptions struct {
 	ParentEnvironment                              []string
 	Now                                            func() time.Time
 	Random                                         func([]byte) (int, error)
+	Redactor                                       *security.Redactor
+	deploy                                         *deployStages
 }
 
 // Plan resolves trusted inputs and creates a saved, never-applied plan.
@@ -146,14 +212,17 @@ func planForDeployment(ctx context.Context, deployment project.Deployment,
 	if err != nil {
 		return output.Plan{}, fmt.Errorf("validate OpenTofu executable: %w", err)
 	}
-	environment, err := buildTofuEnvironment(options.ParentEnvironment)
+	adapter, version, err := tofuAdapter(ctx, executable, deployment.Target.Root, options)
+	if err != nil {
+		return output.Plan{}, err
+	}
+	broker, err := credentialBroker(deployment, contract, settings, options)
+	if err != nil {
+		return output.Plan{}, err
+	}
+	adapter.Environment, err = engineEnvironment(options.ParentEnvironment, broker)
 	if err != nil {
 		return output.Plan{}, fmt.Errorf("build OpenTofu environment: %w", err)
-	}
-	adapter := tofu.Adapter{Executable: executable, Environment: environment}
-	version, err := adapter.Version(ctx, deployment.Target.Root)
-	if err != nil {
-		return output.Plan{}, fmt.Errorf("read OpenTofu version: %w", err)
 	}
 	now := time.Now
 	if options.Now != nil {
@@ -170,8 +239,9 @@ func planForDeployment(ctx context.Context, deployment project.Deployment,
 	record, err := CreateApplyPlan(ctx, PlanOptions{Prepare: runstate.Options{ID: id,
 		RunsRoot: settings.Paths.Runs, CacheRoot: settings.Paths.Cache,
 		Deployment: deployment, Lock: lock, Executable: executable}, Template: contract,
-		Adapter: adapter, EngineVersion: version, CreatedAt: now(), Destroy: destroy})
-	if err != nil {
+		Adapter: adapter, EngineVersion: version, CreatedAt: now(), Destroy: destroy, Credentials: broker})
+	cleanupErr := err
+	if err != nil && (record.RunID == "" || !credential.CleanupOnly(err)) {
 		return output.Plan{}, err
 	}
 	intent := "apply"
@@ -183,13 +253,34 @@ func planForDeployment(ctx context.Context, deployment project.Deployment,
 		nextCommand = "ainfra destroy "
 	}
 	successExitCode := 0
-	return output.Plan{Deployment: output.Deployment{Name: deployment.Metadata.Name, Root: deployment.Target.Root},
+	result := output.Plan{Deployment: output.Deployment{Name: deployment.Metadata.Name, Root: deployment.Target.Root},
 		RunID: record.RunID, Intent: intent, PlanDigest: record.Plan.Digest,
 		TemplateDigest: record.Template.Digest, InputDigest: planInputDigest(record),
 		EngineReport: output.EngineReport{Engine: "opentofu", Status: "succeeded", ExitCode: &successExitCode,
 			Protocol: output.Protocol{Name: "opentofu-json-ui", Version: "1.2"}},
 		Evidence:     []output.Evidence{{Kind: "plan-summary", Path: "plan.json", Sensitive: false}},
-		NextCommands: []string{nextCommand + deployment.Metadata.Name + " --plan " + record.RunID}}, nil
+		NextCommands: []string{nextCommand + deployment.Metadata.Name + " --plan " + record.RunID}}
+	if cleanupErr != nil {
+		return result, &PlanFailure{Result: result, Cause: cleanupErr}
+	}
+	return result, nil
+}
+
+// tofuAdapter binds the executable and reads its version. The version query
+// receives no credential.
+func tofuAdapter(ctx context.Context, executable security.Executable, root string,
+	options PlanHostOptions,
+) (tofu.Adapter, string, error) {
+	environment, err := buildTofuBaseEnvironment(options.ParentEnvironment)
+	if err != nil {
+		return tofu.Adapter{}, "", fmt.Errorf("build OpenTofu environment: %w", err)
+	}
+	adapter := tofu.Adapter{Executable: executable, Environment: environment, Run: engineRunner.Run}
+	version, err := adapter.Version(ctx, root)
+	if err != nil {
+		return tofu.Adapter{}, "", fmt.Errorf("read OpenTofu version: %w", err)
+	}
+	return adapter, version, nil
 }
 
 func planInputDigest(record runstate.PlanRecord) string {

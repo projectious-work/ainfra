@@ -14,6 +14,7 @@ import (
 
 	"github.com/projectious-work/ainfra/internal/ansible"
 	"github.com/projectious-work/ainfra/internal/config"
+	"github.com/projectious-work/ainfra/internal/credential"
 	"github.com/projectious-work/ainfra/internal/inventory"
 	lockfile "github.com/projectious-work/ainfra/internal/lock"
 	"github.com/projectious-work/ainfra/internal/output"
@@ -121,7 +122,7 @@ func configureResolved(ctx context.Context, resolved artifactContext, runID stri
 	if err != nil {
 		return output.Execution{}, fmt.Errorf("build Ansible environment: %w", err)
 	}
-	adapter := ansible.Adapter{Executable: executable, Environment: environment}
+	adapter := ansible.Adapter{Executable: executable, Environment: environment, Run: engineRunner.Run}
 	version, err := adapter.Version(ctx, resolved.reviewed.Root)
 	if err != nil {
 		return output.Execution{}, fmt.Errorf("read Ansible Runner version: %w", err)
@@ -134,8 +135,53 @@ func configureResolved(ctx context.Context, resolved artifactContext, runID stri
 	if options.Now != nil {
 		now = options.Now
 	}
-	if beforeExecute != nil {
-		if err := beforeExecute(); err != nil {
+	if err := runstate.RequireNotStarted(resolved.reviewed, operation); err != nil {
+		return output.Execution{}, err
+	}
+	run := configureRun{resolved: resolved, adapter: adapter, runnerVersion: version, runID: runID,
+		operation: operation, check: check, expectedHosts: expectedHosts, now: now, beforeExecute: beforeExecute}
+	if options.deploy != nil {
+		// Both stages of a deployment share one lease. The pipeline closes it.
+		if options.deploy.configure == nil {
+			if options.deploy.configure, err = resolved.acquire(ctx, credential.PhaseConfigure); err != nil {
+				return output.Execution{}, err
+			}
+		}
+		return run.execute(ctx, options.deploy.configure)
+	}
+	lease, err := resolved.acquire(ctx, credential.PhaseConfigure)
+	if err != nil {
+		return output.Execution{}, err
+	}
+	result, err := run.execute(ctx, lease)
+	if cleanupErr := lease.Close(); cleanupErr != nil {
+		if result.RunID == "" {
+			return result, errors.Join(err, cleanupErr)
+		}
+		return result, &ConfigureFailure{Result: result, Cause: errors.Join(err, cleanupErr)}
+	}
+	return result, err
+}
+
+// configureRun is one prepared execution of Ansible Runner.
+type configureRun struct {
+	resolved                        artifactContext
+	adapter                         ansible.Adapter
+	runnerVersion, runID, operation string
+	check                           bool
+	expectedHosts                   []string
+	now                             func() time.Time
+	beforeExecute                   func() error
+}
+
+func (run configureRun) execute(ctx context.Context, lease *credential.Lease) (output.Execution, error) {
+	resolved, operation, adapter, now := run.resolved, run.operation, run.adapter, run.now
+	var err error
+	if adapter.Environment, err = adapter.Environment.With(lease.Environment()); err != nil {
+		return output.Execution{}, err
+	}
+	if run.beforeExecute != nil {
+		if err := run.beforeExecute(); err != nil {
 			return output.Execution{}, err
 		}
 	}
@@ -146,7 +192,7 @@ func configureResolved(ctx context.Context, resolved artifactContext, runID stri
 			return output.Execution{}, fmt.Errorf("create Ansible Runner directory: %w", err)
 		}
 	}
-	if err := writeRunnerVersion(resolved.reviewed.Root, privateData, version); err != nil {
+	if err := writeRunnerVersion(resolved.reviewed.Root, privateData, run.runnerVersion); err != nil {
 		return output.Execution{}, fmt.Errorf("retain Ansible Runner version: %w", err)
 	}
 	if err := runstate.BeginOperation(resolved.reviewed, operation, now()); err != nil {
@@ -157,17 +203,21 @@ func configureResolved(ctx context.Context, resolved artifactContext, runID stri
 	for index, path := range resolved.deployment.Inputs.AnsibleVariableFiles {
 		variableFiles[index] = filepath.Join("inputs", filepath.FromSlash(path))
 	}
-	outcome, runErr := adapter.Configure(ctx, resolved.reviewed.Root, privateData,
+	outcome, runErr := adapter.Configure(lease.Context(ctx), resolved.reviewed.Root, privateData,
 		projectDir, "inventory.yaml", resolved.contract.Ansible.Playbook, artifactDir,
-		variableFiles, check)
-	if runErr == nil && check {
-		runErr = ansible.VerifyConverged(outcome.Stats, expectedHosts)
+		variableFiles, run.check)
+	if runErr == nil && run.check {
+		runErr = ansible.VerifyConverged(outcome.Stats, run.expectedHosts)
+	}
+	lost := lease.Lost()
+	if lost != nil {
+		runErr = lost
 	}
 	state, status, executionOutcome := "succeeded", "succeeded", "succeeded"
 	if runErr != nil {
 		state, status, executionOutcome = "failed", "failed", "failed"
 	}
-	if errors.Is(runErr, context.Canceled) || outcome.Result.Cancelled || outcome.Result.Signalled {
+	if lost != nil || errors.Is(runErr, context.Canceled) || outcome.Result.Cancelled || outcome.Result.Signalled {
 		state, status, executionOutcome = "cancelled", "interrupted", "interrupted"
 	}
 	exitCode := outcome.Result.ExitCode
@@ -176,10 +226,10 @@ func configureResolved(ctx context.Context, resolved artifactContext, runID stri
 		reportedExit = &exitCode
 	}
 	result := output.Execution{Deployment: output.Deployment{Name: resolved.deployment.Metadata.Name,
-		Root: resolved.deployment.Target.Root}, RunID: runID, Operation: operation,
+		Root: resolved.deployment.Target.Root}, RunID: run.runID, Operation: operation,
 		ExecutionOutcome: executionOutcome,
 		EngineReports: []output.EngineReport{{Engine: "ansible-runner", Status: status,
-			ExitCode: reportedExit, Protocol: output.Protocol{Name: "ansible-runner-events", Version: version}}},
+			ExitCode: reportedExit, Protocol: output.Protocol{Name: "ansible-runner-events", Version: run.runnerVersion}}},
 		Evidence: []output.Evidence{{Kind: "runner-artifacts", Engine: "ansible-runner",
 			Path: filepath.ToSlash(artifactDir), Sensitive: true}},
 		Recovery: output.Recovery{AutomaticRetryAllowed: false,

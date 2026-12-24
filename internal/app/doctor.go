@@ -327,7 +327,7 @@ func supportedEnvironment() map[string]string {
 		"AINFRA_NON_INTERACTIVE", "AINFRA_LOG_LEVEL", "AINFRA_LOG_FORMAT",
 		"AINFRA_LOG_FILE", "AINFRA_LOG_SYSLOG", "AINFRA_CACHE_DIR",
 		"AINFRA_RUN_DIR", "AINFRA_TOFU_PATH", "AINFRA_ANSIBLE_RUNNER_PATH",
-		"AINFRA_GIT_PATH", "AINFRA_SSH_PATH", "XDG_CONFIG_HOME",
+		"AINFRA_GIT_PATH", "AINFRA_SSH_PATH", "AINFRA_SOPS_PATH", "XDG_CONFIG_HOME",
 	}
 	values := make(map[string]string, len(names))
 	for _, name := range names {
