@@ -8,7 +8,7 @@ Status: in progress. Baseline: `ainfra@v1`.
 | `AINFRA-MCP-012` | Layout, link, protected-file, and precondition tests in `internal/authoring`; signed-approval journey in `test/blackbox/authoring_test.go` |
 | `AINFRA-MCP-013` | Black-box tests for failed, skipped, OpenTofu, provider-lock, and Ansible checks |
 | `AINFRA-MCP-014` | `internal/guide` tests; the journey starts from the guide |
-| `AINFRA-MCP-015` | Provider-free journey passes with the compiled server, a real MCP client, and OpenTofu. **Open:** a cost-approved lifecycle of the certified provider template |
+| `AINFRA-MCP-015` | Provider-free journey passes with the compiled server, a real MCP client, and OpenTofu. The certified Hetzner template passes the same journey against the simulated API (`TestHetznerLifecycleThroughMCP`, `scripts/test-infra`). **Open:** a cost-approved lifecycle of the certified provider template |
 
 ## Decisions
 

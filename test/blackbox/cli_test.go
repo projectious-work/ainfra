@@ -18,7 +18,9 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	operational "github.com/projectious-work/ainfra/internal/logging"
+	"github.com/projectious-work/ainfra/test/mcptest"
 )
 
 var binary string
@@ -734,7 +736,7 @@ func TestMCPStdioDeploymentCapabilityAcceptsTrustedSignedApproval(t *testing.T) 
 	trust := map[string]any{"schemaVersion": 1, "issuers": []any{map[string]any{
 		"id": "operator-1", "publicKey": base64.StdEncoding.EncodeToString(publicKey)}}}
 	writeBlackboxJSON(t, trustPath, trust)
-	grant := mcpBlackboxGrant{AuthorizationID: "approval-1", Issuer: "operator-1",
+	grant := mcptest.Grant{AuthorizationID: "approval-1", Issuer: "operator-1",
 		Caller: "agent-1", ProjectRoot: projectRoot, Operation: "apply",
 		PlanID: runID, PlanDigest: planDigest, Intent: "apply",
 		ApprovedAt: time.Now().UTC().Add(-time.Minute).Format(time.RFC3339),
@@ -856,27 +858,27 @@ func TestMCPStdioRejectsMismatchedSignedApprovalsBeforeChildInvocation(t *testin
 	t.Parallel()
 	tests := []struct {
 		name   string
-		mutate func(*mcpBlackboxGrant)
+		mutate func(*mcptest.Grant)
 	}{
-		{name: "self approved", mutate: func(grant *mcpBlackboxGrant) {
+		{name: "self approved", mutate: func(grant *mcptest.Grant) {
 			grant.Issuer = grant.Caller
 		}},
-		{name: "caller", mutate: func(grant *mcpBlackboxGrant) {
+		{name: "caller", mutate: func(grant *mcptest.Grant) {
 			grant.Caller = "another-agent"
 		}},
-		{name: "root", mutate: func(grant *mcpBlackboxGrant) {
+		{name: "root", mutate: func(grant *mcptest.Grant) {
 			grant.ProjectRoot = filepath.Dir(grant.ProjectRoot)
 		}},
-		{name: "plan id", mutate: func(grant *mcpBlackboxGrant) {
+		{name: "plan id", mutate: func(grant *mcptest.Grant) {
 			grant.PlanID += "-stale"
 		}},
-		{name: "digest", mutate: func(grant *mcpBlackboxGrant) {
+		{name: "digest", mutate: func(grant *mcptest.Grant) {
 			grant.PlanDigest = "sha256:" + strings.Repeat("b", 64)
 		}},
-		{name: "intent", mutate: func(grant *mcpBlackboxGrant) {
+		{name: "intent", mutate: func(grant *mcptest.Grant) {
 			grant.Intent = "destroy"
 		}},
-		{name: "expired", mutate: func(grant *mcpBlackboxGrant) {
+		{name: "expired", mutate: func(grant *mcptest.Grant) {
 			grant.ExpiresAt = time.Now().UTC().Add(-time.Minute).Format(time.RFC3339)
 		}},
 	}
@@ -894,13 +896,13 @@ func TestMCPStdioRejectsMismatchedSignedApprovalsBeforeChildInvocation(t *testin
 			writeBlackboxJSON(t, trustPath, map[string]any{"schemaVersion": 1,
 				"issuers": []any{map[string]any{"id": "operator-1",
 					"publicKey": base64.StdEncoding.EncodeToString(publicKey)}}})
-			grant := mcpBlackboxGrant{AuthorizationID: "approval-refused",
+			grant := mcptest.Grant{AuthorizationID: "approval-refused",
 				Issuer: "operator-1", Caller: "agent-1", ProjectRoot: projectRoot,
 				Operation: "apply", PlanID: runID, PlanDigest: planDigest, Intent: "apply",
 				ApprovedAt: time.Now().UTC().Add(-time.Minute).Format(time.RFC3339),
 				ExpiresAt:  time.Now().UTC().Add(time.Minute).Format(time.RFC3339)}
 			test.mutate(&grant)
-			approval := signedMCPApproval(t, privateKey, grant)
+			approval := mcptest.Sign(t, privateKey, grant)
 			process := exec.Command(binary, "mcp", "serve", "--stdio",
 				"--capability", "deployment", "--authorization-trust", trustPath)
 			process.Dir = projectRoot
@@ -935,37 +937,6 @@ func TestMCPStdioRejectsMismatchedSignedApprovalsBeforeChildInvocation(t *testin
 			}
 		})
 	}
-}
-
-type mcpBlackboxGrant struct {
-	AuthorizationID string `json:"authorizationId"`
-	Issuer          string `json:"issuer"`
-	Caller          string `json:"caller"`
-	ProjectRoot     string `json:"projectRoot"`
-	Operation       string `json:"operation"`
-	PlanID          string `json:"planId"`
-	PlanDigest      string `json:"planDigest"`
-	Intent          string `json:"intent"`
-	ApprovedAt      string `json:"approvedAt"`
-	ExpiresAt       string `json:"expiresAt"`
-}
-
-func signedMCPApproval(t *testing.T, privateKey ed25519.PrivateKey,
-	grant mcpBlackboxGrant,
-) string {
-	t.Helper()
-	payload, err := json.Marshal(grant)
-	if err != nil {
-		t.Fatal(err)
-	}
-	signature := ed25519.Sign(privateKey,
-		append([]byte("ainfra-mcp-authorization-v1\n"), payload...))
-	approval, err := json.Marshal(map[string]any{"schemaVersion": 1,
-		"grant": json.RawMessage(payload), "signature": base64.StdEncoding.EncodeToString(signature)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(approval)
 }
 
 func mcpAuthorizationBlackboxFixture(t *testing.T) (string, string, string, string) {
