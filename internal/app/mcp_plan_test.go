@@ -61,12 +61,19 @@ case "$1" in
   version) printf '%s\n' '{"terraform_version":"1.10.0"}' ;;
   init) mkdir -p .terraform ;;
   plan)
+    action=create
     for argument in "$@"; do
-      case "$argument" in -out=*) output="${argument#-out=}" ;; esac
+      case "$argument" in
+        -out=*) output="${argument#-out=}" ;;
+        -destroy) action=delete ;;
+      esac
     done
-    printf '%s\n' 'saved-plan' > "$output"
+    printf '%s\n' "$action" > "$output"
     ;;
-  show) printf '%s\n' '{"resource_changes":[{"change":{"actions":["create"]}}]}' ;;
+  show)
+    for argument in "$@"; do plan="$argument"; done
+    printf '{"resource_changes":[{"change":{"actions":["%s"]}}]}\n' "$(cat "$plan")"
+    ;;
 	apply) exit 0 ;;
   output) printf '%s\n' '{"ainfra_inventory":{"sensitive":false,"value":{"schema_version":"1","hosts":{"localhost":{"groups":["local"],"connection":{"type":"local"}}}}}}' ;;
   *) exit 91 ;;

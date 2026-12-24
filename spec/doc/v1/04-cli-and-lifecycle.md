@@ -389,6 +389,11 @@ Destroy uses the same reviewed-plan boundary as apply.
   documented for every certified template.
 - **AINFRA-DESTROY-005:** destroy MUST reacquire required deployment
   credentials; it MUST NOT depend on plaintext retained from plan or apply.
+- **AINFRA-DESTROY-006:** planning a destroy MUST fail without publishing a run
+  when the sanitized plan summary contains no deletion. The diagnostic MUST
+  direct the operator to the configured backend and to provider-side
+  verification, because an unresolved backend is indistinguishable from an
+  already empty deployment.
 
 ## Exit codes
 

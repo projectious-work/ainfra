@@ -118,6 +118,74 @@ func TestCreateApplyPlanPublishesBoundSanitizedRecords(t *testing.T) {
 	}
 }
 
+func TestCreateDestroyPlanRequiresDeletions(t *testing.T) {
+	t.Parallel()
+	for name, fixture := range map[string]struct {
+		changes string
+		refused bool
+	}{
+		"missing state":  {changes: `[]`, refused: true},
+		"only no-op":     {changes: `[{"change":{"actions":["no-op"]}}]`, refused: true},
+		"with deletions": {changes: `[{"change":{"actions":["delete"]}}]`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			deploymentRoot, templateRoot, cacheRoot := t.TempDir(), t.TempDir(), t.TempDir()
+			manifest := filepath.Join(deploymentRoot, project.ManifestName)
+			writePlanFixture(t, manifest, "deployment")
+			writePlanFixture(t, filepath.Join(templateRoot, "ainfra-template.yaml"), "template")
+			if err := os.Mkdir(filepath.Join(templateRoot, "tofu"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			materialized, err := source.MaterializeLocal(templateRoot, cacheRoot)
+			if err != nil {
+				t.Fatal(err)
+			}
+			executablePath := filepath.Join(t.TempDir(), "tofu")
+			if err := os.WriteFile(executablePath, []byte("#!/bin/sh\n"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			executable, err := security.ResolveExecutable(executablePath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			adapter := tofu.Adapter{Executable: executable, Run: func(_ context.Context, request childexec.Request) (childexec.Result, error) {
+				for _, argument := range request.Args {
+					if path, found := strings.CutPrefix(argument, "-out="); found {
+						writePlanFixture(t, filepath.Join(request.WorkingRoot, request.WorkingDir, path), "saved-plan")
+					}
+				}
+				if request.Args[0] == "show" {
+					_, _ = request.IO.Stdout.Write([]byte(`{"resource_changes":` + fixture.changes + `}`))
+				}
+				return childexec.Result{Started: true}, nil
+			}}
+			runsRoot := filepath.Join(t.TempDir(), "runs")
+			record, err := app.CreateApplyPlan(context.Background(), app.PlanOptions{
+				Prepare: runstate.Options{ID: "20260813T190000Z-0123456789abcdef", RunsRoot: runsRoot, CacheRoot: cacheRoot,
+					Deployment: project.Deployment{Target: project.Target{Root: deploymentRoot, ManifestPath: manifest},
+						Metadata: project.Metadata{Name: "development"}},
+					Lock: lockfile.New(lockfile.Template{Source: "local:template", Resolved: "local:template",
+						Version: "1.0.0", Digest: materialized.Digest, ResolvedAt: time.Now()}), Executable: executable},
+				Template: template.Contract{Tofu: template.Engine{Directory: "tofu"}}, Adapter: adapter,
+				EngineVersion: "1.10.0", CreatedAt: time.Now(), Destroy: true})
+			if !fixture.refused {
+				if err != nil || record.Intent != "destroy" {
+					t.Fatalf("record=%+v err=%v", record, err)
+				}
+				return
+			}
+			if !errors.Is(err, app.ErrEmptyDestroyPlan) {
+				t.Fatalf("err=%v", err)
+			}
+			entries, err := os.ReadDir(runsRoot)
+			if err != nil || len(entries) != 0 {
+				t.Fatalf("refused run was retained: entries=%v err=%v", entries, err)
+			}
+		})
+	}
+}
+
 func TestExecuteReviewedApplyRoutesEvidenceFailureToInspection(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
