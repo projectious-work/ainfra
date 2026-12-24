@@ -56,6 +56,13 @@ another independent channel; do not use an unauthenticated `ssh-keyscan`. The
 deployment binds this file into the reviewed run, and ainfra refuses SSH
 inventory without it.
 
+Set `path` in `backend.hcl` to an absolute path in a private, backed-up
+directory. Every ainfra run uses a fresh workspace. Without this file, or with a
+relative path, OpenTofu keeps the state inside a single run: a later apply plan
+would create the resources again, and a destroy plan would find nothing.
+ainfra refuses such an empty destroy plan. Never change the path while the
+deployment exists.
+
 ```sh
 ainfra doctor
 ainfra template lock
