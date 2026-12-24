@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/projectious-work/ainfra/internal/config"
+	"github.com/projectious-work/ainfra/internal/credential"
 	childexec "github.com/projectious-work/ainfra/internal/exec"
 	lockfile "github.com/projectious-work/ainfra/internal/lock"
 	"github.com/projectious-work/ainfra/internal/output"
@@ -37,24 +38,34 @@ func (failure *ApplyFailure) Unwrap() error { return failure.Cause }
 
 // Apply reverifies and executes only the exact reviewed saved plan.
 func Apply(ctx context.Context, request ApplyRequest, options PlanHostOptions) (output.Execution, error) {
+	deployment, settings, err := selectReviewedDeployment(request, options)
+	if err != nil {
+		return output.Execution{}, err
+	}
+	return applyForDeployment(ctx, deployment, settings, request.PlanID, options)
+}
+
+func selectReviewedDeployment(request ApplyRequest, options PlanHostOptions) (
+	project.Deployment, config.Settings, error,
+) {
 	if request.PlanID == "" {
-		return output.Execution{}, errors.New("--plan requires an exact reviewed plan ID")
+		return project.Deployment{}, config.Settings{}, errors.New("--plan requires an exact reviewed plan ID")
 	}
 	environmentPath := options.Environment["AINFRA_PROJECT"]
 	if request.Target != "" && (request.ProjectPath != "" || environmentPath != "") {
-		return output.Execution{}, errors.New("deployment TARGET conflicts with another project selection")
+		return project.Deployment{}, config.Settings{}, errors.New("deployment TARGET conflicts with another project selection")
 	}
 	deployment, err := project.Load(project.ResolveOptions{WorkingDirectory: options.WorkingDirectory,
 		ExplicitPath: request.Target, ProjectPath: request.ProjectPath, EnvironmentPath: environmentPath})
 	if err != nil {
-		return output.Execution{}, fmt.Errorf("load deployment contract: %w", err)
+		return project.Deployment{}, config.Settings{}, fmt.Errorf("load deployment contract: %w", err)
 	}
 	settings, err := resolvePlanConfiguration(PlanRequest{ConfigPath: request.ConfigPath},
 		deployment.Target.Root, options)
 	if err != nil {
-		return output.Execution{}, fmt.Errorf("resolve apply configuration: %w", err)
+		return project.Deployment{}, config.Settings{}, fmt.Errorf("resolve apply configuration: %w", err)
 	}
-	return applyForDeployment(ctx, deployment, settings, request.PlanID, options)
+	return deployment, settings, nil
 }
 
 func applyForDeployment(ctx context.Context, deployment project.Deployment,
@@ -79,14 +90,9 @@ func applyForDeploymentWithHook(ctx context.Context, deployment project.Deployme
 	if err != nil {
 		return output.Execution{}, fmt.Errorf("validate OpenTofu executable: %w", err)
 	}
-	environment, err := buildTofuEnvironment(options.ParentEnvironment)
+	adapter, version, err := tofuAdapter(ctx, executable, deployment.Target.Root, options)
 	if err != nil {
-		return output.Execution{}, fmt.Errorf("build OpenTofu environment: %w", err)
-	}
-	adapter := tofu.Adapter{Executable: executable, Environment: environment}
-	version, err := adapter.Version(ctx, deployment.Target.Root)
-	if err != nil {
-		return output.Execution{}, fmt.Errorf("read OpenTofu version: %w", err)
+		return output.Execution{}, err
 	}
 	unlock, err := (reconcile.FileLocker{}).Lock(deployment.Target.Root, project.ManifestName)
 	if err != nil {
@@ -113,13 +119,33 @@ func applyForDeploymentWithHook(ctx context.Context, deployment project.Deployme
 	if err != nil {
 		return output.Execution{}, fmt.Errorf("load reviewed template contract: %w", err)
 	}
+	broker, err := credentialBroker(deployment, contract, settings, options)
+	if err != nil {
+		return output.Execution{}, err
+	}
+	adapter.Environment, err = engineEnvironment(options.ParentEnvironment, broker)
+	if err != nil {
+		return output.Execution{}, fmt.Errorf("build OpenTofu environment: %w", err)
+	}
+	if err := runstate.RequireNotStarted(reviewed, "apply"); err != nil {
+		return output.Execution{}, err
+	}
+	var later []string
+	if options.deploy != nil {
+		later = laterDeployPhases(contract)
+	}
+	lease, err := acquireReviewed(ctx, broker, reviewed.Record, credential.PhaseApply, later)
+	if err != nil {
+		return output.Execution{}, err
+	}
 	if beforeExecute != nil {
 		if err := beforeExecute(); err != nil {
-			return output.Execution{}, fmt.Errorf("authorize reviewed apply execution: %w", err)
+			return output.Execution{}, errors.Join(
+				fmt.Errorf("authorize reviewed apply execution: %w", err), lease.Close())
 		}
 	}
 	return ExecuteReviewedApply(ctx, ApplyExecutionOptions{Reviewed: reviewed,
-		Deployment: deployment, Template: contract, Adapter: adapter, Now: options.Now})
+		Deployment: deployment, Template: contract, Adapter: adapter, Lease: lease, Now: options.Now})
 }
 
 // ApplyExecutionOptions supplies already reverified apply dependencies.
@@ -128,7 +154,9 @@ type ApplyExecutionOptions struct {
 	Deployment project.Deployment
 	Template   template.Contract
 	Adapter    tofu.Adapter
-	Now        func() time.Time
+	// Lease holds the credentials of the phase. The execution closes it.
+	Lease *credential.Lease
+	Now   func() time.Time
 }
 
 // ExecuteReviewedApply records and executes one already reverified saved plan.
@@ -138,28 +166,38 @@ func ExecuteReviewedApply(ctx context.Context, options ApplyExecutionOptions) (o
 		now = options.Now
 	}
 	reviewed, deployment := options.Reviewed, options.Deployment
-	evidenceIO, closeEvidence, err := openTofuEvidence(reviewed.Root)
-	if err != nil {
-		return output.Execution{}, fmt.Errorf("create private OpenTofu evidence: %w", err)
-	}
-	if err := runstate.AppendExecutionEvent(reviewed, "started", now(), nil); err != nil {
-		_ = closeEvidence()
-		return output.Execution{}, fmt.Errorf("record apply start: %w", err)
-	}
 	directory := filepath.Join("workspace", filepath.FromSlash(options.Template.Tofu.Directory))
 	planPath, err := filepath.Rel(filepath.Join(reviewed.Root, directory),
 		filepath.Join(reviewed.Root, reviewed.Record.Plan.Path))
 	if err != nil {
-		return output.Execution{}, err
+		return output.Execution{}, errors.Join(err, options.Lease.Close())
 	}
 	adapter := options.Adapter
+	adapter.Environment, err = adapter.Environment.With(options.Lease.Environment())
+	if err != nil {
+		return output.Execution{}, errors.Join(err, options.Lease.Close())
+	}
+	evidenceIO, closeEvidence, err := openTofuEvidence(reviewed.Root)
+	if err != nil {
+		return output.Execution{}, errors.Join(
+			fmt.Errorf("create private OpenTofu evidence: %w", err), options.Lease.Close())
+	}
+	if err := runstate.AppendExecutionEvent(reviewed, "started", now(), nil); err != nil {
+		_ = closeEvidence()
+		return output.Execution{}, errors.Join(
+			fmt.Errorf("record apply start: %w", err), options.Lease.Close())
+	}
 	adapter.EvidenceIO = evidenceIO
-	outcome, applyErr := adapter.Apply(ctx, reviewed.Root, directory, planPath)
+	outcome, applyErr := adapter.Apply(options.Lease.Context(ctx), reviewed.Root, directory, planPath)
 	applyErr = errors.Join(applyErr, closeEvidence())
+	lost := options.Lease.Lost()
+	if lost != nil {
+		applyErr = lost
+	}
 	state, executionOutcome, status := "succeeded", "succeeded", "succeeded"
 	if applyErr != nil {
 		state, executionOutcome, status = "failed", "failed", "failed"
-		if errors.Is(applyErr, context.Canceled) || outcome.Result.Cancelled || outcome.Result.Signalled {
+		if lost != nil || errors.Is(applyErr, context.Canceled) || outcome.Result.Cancelled || outcome.Result.Signalled {
 			state, executionOutcome, status = "cancelled", "interrupted", "interrupted"
 		}
 	}
@@ -184,20 +222,21 @@ func ExecuteReviewedApply(ctx context.Context, options ApplyExecutionOptions) (o
 		result.Recovery.InspectionRequired = true
 		result.Recovery.NextCommands = []string{"ainfra doctor run " + deployment.Metadata.Name}
 		return result, &ApplyFailure{Result: result,
-			Cause: fmt.Errorf("record apply outcome after execution: %w", eventErr)}
+			Cause: errors.Join(fmt.Errorf("record apply outcome after execution: %w", eventErr), options.Lease.Close())}
 	}
 	if executionOutcome == "interrupted" {
 		if eventErr := runstate.AppendExecutionEvent(reviewed, "inspection-required", now(), reportedExit); eventErr != nil {
 			result.Recovery.NextCommands = []string{"ainfra doctor run " + deployment.Metadata.Name}
 			return result, &ApplyFailure{Result: result,
-				Cause: fmt.Errorf("record apply inspection requirement: %w", eventErr)}
+				Cause: errors.Join(fmt.Errorf("record apply inspection requirement: %w", eventErr), options.Lease.Close())}
 		}
 	}
-	if applyErr != nil {
+	cleanupErr := options.Lease.Close()
+	if err := errors.Join(applyErr, cleanupErr); err != nil {
 		if executionOutcome == "interrupted" {
 			result.Recovery.NextCommands = []string{"ainfra doctor run " + deployment.Metadata.Name}
 		}
-		return result, &ApplyFailure{Result: result, Cause: applyErr}
+		return result, &ApplyFailure{Result: result, Cause: err}
 	}
 	return result, nil
 }

@@ -25,6 +25,7 @@ func DoctorAll(
 	environment, err := DoctorEnvironment(DoctorEnvironmentRequest{
 		ConfigPath: request.ConfigPath, ProjectPath: projectPath,
 		Format: request.Format, OutputStyle: request.OutputStyle, Color: request.Color,
+		Reconcile: request.Reconcile, ApplyReconciliation: request.ApplyReconciliation,
 	}, options)
 	if err != nil {
 		return DoctorEnvironmentResponse{}, err
@@ -50,7 +51,7 @@ func DoctorAll(
 		},
 		Format: environment.Format, OutputStyle: environment.OutputStyle,
 		Color:              environment.Color,
-		ReconciliationPlan: deployment.ReconciliationPlan,
+		ReconciliationPlan: append(environment.ReconciliationPlan, deployment.ReconciliationPlan...),
 	}, nil
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/projectious-work/ainfra/internal/doctor"
 	"github.com/projectious-work/ainfra/internal/output"
@@ -17,7 +18,11 @@ import (
 type DoctorError struct {
 	Kind    string
 	Message string
+	Cause   error
 }
+
+// Unwrap returns the cause, which can carry its own diagnostic code.
+func (failure *DoctorError) Unwrap() error { return failure.Cause }
 
 // Error returns the display-safe refusal message.
 func (failure *DoctorError) Error() string { return failure.Message }
@@ -62,7 +67,7 @@ func DoctorDeployment(
 			kind = "security"
 		}
 		return DoctorEnvironmentResponse{}, &DoctorError{
-			Kind: kind, Message: fmt.Sprintf("load deployment contract: %s", err),
+			Kind: kind, Message: fmt.Sprintf("load deployment contract: %s", err), Cause: err,
 		}
 	}
 	configuration, err := resolveDoctorConfiguration(
@@ -79,8 +84,10 @@ func DoctorDeployment(
 	if options.ReconcilePlanner != nil {
 		planner = *options.ReconcilePlanner
 	}
+	inspection := credentialInspection{settings: configuration.Settings, parent: options.ParentEnvironment,
+		projectProfiles: slices.Contains(configuration.Rejected, "credentialProfiles")}
 	result, plan, err := diagnoseDeployment(deployment,
-		configuration.Settings.Paths.Cache, planner,
+		configuration.Settings.Paths.Cache, &inspection, planner,
 		request.ApplyReconciliation, request.Reconcile)
 	if err != nil {
 		return DoctorEnvironmentResponse{}, err
@@ -91,6 +98,7 @@ func DoctorDeployment(
 }
 
 func diagnoseDeployment(deployment project.Deployment, cacheRoot string,
+	inspection *credentialInspection,
 	planner reconcile.Planner, applyReconciliation, includePlan bool,
 ) (output.Doctor, []reconcile.Action, error) {
 	nativeFiles := len(deployment.Inputs.TofuVariableFiles) +
@@ -128,11 +136,15 @@ func diagnoseDeployment(deployment project.Deployment, cacheRoot string,
 			return output.Doctor{}, nil, err
 		}
 	}
+	facts := deploymentTemplateFacts(deployment, cacheRoot)
+	if inspection != nil {
+		facts = append(facts, inspection.facts(context.Background(), deployment, lockedCredentialTemplate(facts))...)
+	}
 	report := doctor.DeploymentRegistry(doctor.DeploymentInput{
 		Name: deployment.Metadata.Name, Root: deployment.Target.Root,
 		ManifestPath: deployment.Target.ManifestPath, NativeFiles: nativeFiles,
 		RuntimeSafe:   len(runtimePlan.Actions) == 0,
-		TemplateFacts: deploymentTemplateFacts(deployment, cacheRoot),
+		TemplateFacts: facts,
 	}).Run(context.Background(), doctor.ScopeDeployment, doctor.Input{}, doctor.Capabilities{})
 	if reconciliationStatus != "" {
 		for index := range report.Findings {

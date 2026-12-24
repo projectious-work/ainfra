@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/projectious-work/ainfra/internal/credential"
 )
 
 // Layer identifies one normative configuration precedence layer.
@@ -36,6 +38,15 @@ type Settings struct {
 	Logging     Logging
 	Paths       Paths
 	Executables Executables
+	Credentials Credentials
+}
+
+// Credentials holds the operator's credential profiles. A problem in them is
+// kept in Failure, because only commands that can use credentials refuse it.
+type Credentials struct {
+	Profiles map[string]credential.Profile
+	Files    []string
+	Failure  error
 }
 
 // UI controls command presentation without changing result semantics.
@@ -82,6 +93,7 @@ type Executables struct {
 	AnsibleRunner string
 	Git           string
 	SSH           string
+	SOPS          string
 }
 
 // Entry reports one effective display-safe value and its winning source.
@@ -137,6 +149,7 @@ func EnvironmentPatch(environment map[string]string) (Patch, error) {
 	assignString(&patch.Executables.AnsibleRunner, environment, "AINFRA_ANSIBLE_RUNNER_PATH")
 	assignString(&patch.Executables.Git, environment, "AINFRA_GIT_PATH")
 	assignString(&patch.Executables.SSH, environment, "AINFRA_SSH_PATH")
+	assignString(&patch.Executables.SOPS, environment, "AINFRA_SOPS_PATH")
 	if _, present := environment["NO_COLOR"]; present {
 		value := "never"
 		patch.UI.Color = &value
@@ -188,6 +201,7 @@ func EnvironmentPatch(environment map[string]string) (Patch, error) {
 		"AINFRA_ANSIBLE_RUNNER_PATH": environment["AINFRA_ANSIBLE_RUNNER_PATH"],
 		"AINFRA_GIT_PATH":            environment["AINFRA_GIT_PATH"],
 		"AINFRA_SSH_PATH":            environment["AINFRA_SSH_PATH"],
+		"AINFRA_SOPS_PATH":           environment["AINFRA_SOPS_PATH"],
 	} {
 		if value != "" && !filepath.IsAbs(value) {
 			return Patch{}, fmt.Errorf("%s must be an absolute path", name)

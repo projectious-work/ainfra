@@ -20,6 +20,7 @@ import (
 	"github.com/projectious-work/ainfra/internal/project"
 	"github.com/projectious-work/ainfra/internal/reconcile"
 	runstate "github.com/projectious-work/ainfra/internal/run"
+	"github.com/projectious-work/ainfra/internal/security"
 	"github.com/projectious-work/ainfra/internal/source"
 	"github.com/projectious-work/ainfra/internal/template"
 )
@@ -264,9 +265,13 @@ func (session MCPServeSession) InspectTemplate() (MCPTemplateContract, error) {
 // DoctorDeployment runs the existing deployment checks against the fixed
 // startup snapshot. Reconciliation is neither planned nor applied.
 func (session MCPServeSession) DoctorDeployment() (output.Doctor, error) {
-	result, _, err := diagnoseDeployment(session.project, session.cacheRoot,
+	result, _, err := diagnoseDeployment(session.project, session.cacheRoot, session.credentialInspection(),
 		reconcile.Planner{}, false, false)
 	return result, err
+}
+
+func (session MCPServeSession) credentialInspection() *credentialInspection {
+	return &credentialInspection{settings: session.settings, parent: session.planOptions.ParentEnvironment}
 }
 
 // DoctorRun validates the latest retained evidence layout beneath the fixed
@@ -279,7 +284,7 @@ func (session MCPServeSession) DoctorRun() output.Doctor {
 // project. Missing lock/cache evidence produces the same typed skip/failure
 // findings as doctor all and never triggers source acquisition.
 func (session MCPServeSession) DoctorTemplate() (output.Doctor, error) {
-	deployment, _, err := diagnoseDeployment(session.project, session.cacheRoot,
+	deployment, _, err := diagnoseDeployment(session.project, session.cacheRoot, nil,
 		reconcile.Planner{}, false, false)
 	if err != nil {
 		return output.Doctor{}, err
@@ -294,6 +299,9 @@ func (session MCPServeSession) DoctorTemplate() (output.Doctor, error) {
 func (session MCPServeSession) DoctorEnvironment() output.Doctor {
 	return session.environmentDoctor
 }
+
+// Redactor knows every credential that this session acquires.
+func (session MCPServeSession) Redactor() *security.Redactor { return session.planOptions.Redactor }
 
 // CapabilityEnabled reports whether an optional startup capability was
 // explicitly allowlisted.
@@ -310,7 +318,7 @@ func (session MCPServeSession) PlanReconciliation() (MCPReconciliationPlan, erro
 
 func (session MCPServeSession) reconciliationPlan() (MCPReconciliationPlan, reconcile.Plan, error) {
 	doctorResult, actions, err := diagnoseDeployment(session.project,
-		session.cacheRoot, session.reconcilePlanner, false, true)
+		session.cacheRoot, session.credentialInspection(), session.reconcilePlanner, false, true)
 	if err != nil {
 		return MCPReconciliationPlan{}, reconcile.Plan{}, err
 	}
@@ -602,34 +610,32 @@ func (session MCPServeSession) ConfigureAuthorized(ctx context.Context,
 	if now == nil {
 		now = time.Now
 	}
-	expiresAt, err := time.Parse(time.RFC3339, authorization.ExpiresAt)
-	current := now().UTC()
-	if err != nil || !expiresAt.After(current) {
-		return MCPExecutionResult{}, errors.New("MCP authorization expired before execution")
-	}
-	if err := ctx.Err(); err != nil {
-		return MCPExecutionResult{}, err
-	}
-	record := runstate.NewAuthorizationRecord(authorization.AuthorizationID, "configure",
-		binding.PlanID, binding.PlanDigest, authorization.Caller, authorization.Issuer,
-		authorization.ExpiresAt, current)
-	record.CorrelationID = request.CorrelationID
-	if err := runstate.RecordOperationAuthorization(session.runsRoot,
-		"authorization-configure.json", record); err != nil {
-		return MCPExecutionResult{}, err
-	}
+	recorded := false
 	execution, err := configureForDeployment(ctx, session.project, session.settings,
 		binding.PlanID, false, session.planOptions, func() error {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			if !expiresAt.After(now().UTC()) {
+			expiresAt, parseErr := time.Parse(time.RFC3339, authorization.ExpiresAt)
+			current := now().UTC()
+			if parseErr != nil || !expiresAt.After(current) {
 				return errors.New("MCP authorization expired before execution")
 			}
+			record := runstate.NewAuthorizationRecord(authorization.AuthorizationID, "configure",
+				binding.PlanID, binding.PlanDigest, authorization.Caller, authorization.Issuer,
+				authorization.ExpiresAt, current)
+			record.CorrelationID = request.CorrelationID
+			if recordErr := runstate.RecordOperationAuthorization(session.runsRoot,
+				"authorization-configure.json", record); recordErr != nil {
+				return recordErr
+			}
+			recorded = true
 			return nil
 		})
-	execution.Evidence = append(execution.Evidence, output.Evidence{
-		Kind: "authorization", Path: "authorization-configure.json", Sensitive: false})
+	if recorded {
+		execution.Evidence = append(execution.Evidence, output.Evidence{
+			Kind: "authorization", Path: "authorization-configure.json", Sensitive: false})
+	}
 	return MCPExecutionResult{Execution: execution, Authorization: authorization}, err
 }
 

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/projectious-work/ainfra/internal/config"
+	"github.com/projectious-work/ainfra/internal/credential"
 	"github.com/projectious-work/ainfra/internal/inventory"
 	lockfile "github.com/projectious-work/ainfra/internal/lock"
 	"github.com/projectious-work/ainfra/internal/output"
@@ -35,6 +36,13 @@ type artifactContext struct {
 	reviewed   runstate.Reviewed
 	adapter    tofu.Adapter
 	settings   config.Settings
+	broker     *credential.Broker
+}
+
+// acquire obtains the credentials of one post-apply phase and compares them
+// with the reviewed plan.
+func (resolved artifactContext) acquire(ctx context.Context, phase string) (*credential.Lease, error) {
+	return acquireReviewed(ctx, resolved.broker, resolved.reviewed.Record, phase, nil)
 }
 
 func loadTemplateContractForDeployment(deployment project.Deployment,
@@ -94,6 +102,26 @@ func collectOutputResolved(ctx context.Context, resolved artifactContext, runID 
 	if options.Now != nil {
 		now = options.Now
 	}
+	lease, err := resolved.acquire(ctx, credential.PhaseOutput)
+	if err != nil {
+		return output.Artifact{}, err
+	}
+	result, err := publishOutput(ctx, resolved, runID, options, beforeExecute, now, lease)
+	cleanupErr := lease.Close()
+	if err == nil && cleanupErr != nil {
+		return result, &ArtifactFailure{Result: result, Cause: cleanupErr}
+	}
+	return result, errors.Join(err, cleanupErr)
+}
+
+func publishOutput(ctx context.Context, resolved artifactContext, runID string,
+	options PlanHostOptions, beforeExecute func() error, now func() time.Time, lease *credential.Lease,
+) (output.Artifact, error) {
+	adapter := resolved.adapter
+	var err error
+	if adapter.Environment, err = adapter.Environment.With(lease.Environment()); err != nil {
+		return output.Artifact{}, err
+	}
 	if beforeExecute != nil {
 		if err := beforeExecute(); err != nil {
 			return output.Artifact{}, err
@@ -103,7 +131,11 @@ func collectOutputResolved(ctx context.Context, resolved artifactContext, runID 
 		return output.Artifact{}, err
 	}
 	directory := filepath.Join("workspace", filepath.FromSlash(resolved.contract.Tofu.Directory))
-	contents, _, err := resolved.adapter.Output(ctx, resolved.reviewed.Root, directory, resolved.contract.Inventory)
+	contents, _, err := adapter.Output(lease.Context(ctx), resolved.reviewed.Root, directory, resolved.contract.Inventory)
+	if lost := lease.Lost(); lost != nil {
+		return output.Artifact{}, errors.Join(lost,
+			runstate.AppendOperationEvent(resolved.reviewed, "output", "cancelled", now(), nil))
+	}
 	if err != nil {
 		return failArtifact(resolved.reviewed, "output", now(), fmt.Errorf("collect standardized OpenTofu output: %w", err))
 	}
@@ -111,6 +143,7 @@ func collectOutputResolved(ctx context.Context, resolved artifactContext, runID 
 	if err != nil {
 		return failArtifact(resolved.reviewed, "output", now(), err)
 	}
+	standard, _ = options.Redactor.Value(standard).(inventory.StandardOutput)
 	canonical, err := json.MarshalIndent(standard, "", "  ")
 	if err != nil {
 		return failArtifact(resolved.reviewed, "output", now(), err)
@@ -324,15 +357,9 @@ func resolveArtifactContextForDeployment(ctx context.Context, deployment project
 	if err != nil {
 		return artifactContext{}, fmt.Errorf("validate OpenTofu executable: %w", err)
 	}
-	environment, err := security.BuildEnvironment(options.ParentEnvironment,
-		[]string{"HOME", "PATH", "SSL_CERT_DIR", "SSL_CERT_FILE"}, map[string]string{"TF_IN_AUTOMATION": "1"})
+	adapter, version, err := tofuAdapter(ctx, executable, deployment.Target.Root, options)
 	if err != nil {
 		return artifactContext{}, err
-	}
-	adapter := tofu.Adapter{Executable: executable, Environment: environment}
-	version, err := adapter.Version(ctx, deployment.Target.Root)
-	if err != nil {
-		return artifactContext{}, fmt.Errorf("read OpenTofu version: %w", err)
 	}
 	reviewed, err := runstate.LoadReviewed(runstate.ReviewOptions{ID: runID,
 		RunsRoot: settings.Paths.Runs, CacheRoot: settings.Paths.Cache, Deployment: deployment,
@@ -343,7 +370,12 @@ func resolveArtifactContextForDeployment(ctx context.Context, deployment project
 	if err := runstate.RequireSuccessfulApply(reviewed); err != nil {
 		return artifactContext{}, err
 	}
-	return artifactContext{deployment: deployment, contract: contract, reviewed: reviewed, adapter: adapter, settings: settings}, nil
+	broker, err := credentialBroker(deployment, contract, settings, options)
+	if err != nil {
+		return artifactContext{}, err
+	}
+	return artifactContext{deployment: deployment, contract: contract, reviewed: reviewed,
+		adapter: adapter, settings: settings, broker: broker}, nil
 }
 
 func readPrivateArtifact(root, name string, limit int) ([]byte, error) {

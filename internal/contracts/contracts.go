@@ -7,6 +7,12 @@ import "embed"
 //go:embed schemas/*.json
 var files embed.FS
 
+// CredentialCapabilities is the published description of the credential
+// sources and deliveries that this version supports.
+//
+//go:embed credential-capabilities.json
+var CredentialCapabilities string
+
 var schemaNames = []string{
 	"ainfra.schema.json",
 	"config.schema.json",

@@ -31,6 +31,8 @@ type requestLimiter struct {
 	audit *requestAudit
 	// session selects the next actions that results may offer.
 	session app.MCPServeSession
+	// done ends every running request together with the server.
+	done <-chan struct{}
 }
 
 func newRequestLimiter(limit int) *requestLimiter {
@@ -43,6 +45,28 @@ func (limiter *requestLimiter) acquire(ctx context.Context) error {
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()
+	case <-limiter.done:
+		return context.Canceled
+	}
+}
+
+// bind cancels a request when the server stops.
+func (limiter *requestLimiter) bind(ctx context.Context) (context.Context, context.CancelFunc) {
+	bound, cancel := context.WithCancel(ctx)
+	go func() {
+		select {
+		case <-limiter.done:
+			cancel()
+		case <-bound.Done():
+		}
+	}()
+	return bound, cancel
+}
+
+// drain waits for every running request and admits no further one.
+func (limiter *requestLimiter) drain() {
+	for range cap(limiter.slots) {
+		limiter.slots <- struct{}{}
 	}
 }
 
@@ -70,7 +94,10 @@ func boundedToolHandler[In, Out any](limiter *requestLimiter,
 		if auditErr != nil {
 			return nil, zero, auditErr
 		}
-		result, output, handlerErr := handler(ctx, request, input)
+		bound, cancel := limiter.bind(ctx)
+		defer cancel()
+		result, output, handlerErr := handler(bound, request, input)
+		output, _ = limiter.session.Redactor().Value(output).(Out)
 		if value, ok := any(&output).(guided); ok {
 			value.guide(limiter.session, tool, input)
 		}
@@ -101,6 +128,11 @@ func boundedResourceHandler(limiter *requestLimiter, name string, handler mcp.Re
 			return nil, auditErr
 		}
 		result, handlerErr := handler(ctx, request)
+		if result != nil {
+			for _, contents := range result.Contents {
+				contents.Text = limiter.session.Redactor().String(contents.Text)
+			}
+		}
 		auditErr = limiter.audit.finish(name, "", requestID, handlerErr != nil)
 		return result, errors.Join(handlerErr, auditErr)
 	}

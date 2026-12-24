@@ -2,11 +2,17 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"path/filepath"
+	"slices"
+	"time"
 
 	"github.com/projectious-work/ainfra/internal/config"
+	"github.com/projectious-work/ainfra/internal/credential"
 	"github.com/projectious-work/ainfra/internal/output"
 	"github.com/projectious-work/ainfra/internal/project"
+	runstate "github.com/projectious-work/ainfra/internal/run"
 	"github.com/projectious-work/ainfra/internal/template"
 )
 
@@ -26,97 +32,116 @@ func (failure *DeployFailure) Unwrap() error { return failure.Cause }
 // Deploy applies, collects output, generates inventory, configures, and then
 // independently verifies configuration convergence.
 func Deploy(ctx context.Context, request DeployRequest, options PlanHostOptions) (output.Execution, error) {
-	applied, err := Apply(ctx, request.ApplyRequest, options)
+	deployment, settings, err := selectReviewedDeployment(request.ApplyRequest, options)
 	if err != nil {
-		return applied, err
+		return output.Execution{}, err
 	}
-	result := output.Execution{Deployment: applied.Deployment, RunID: applied.RunID,
-		Operation: "deploy", ExecutionOutcome: "succeeded",
-		EngineReports: append([]output.EngineReport(nil), applied.EngineReports...),
-		Evidence:      append([]output.Evidence(nil), applied.Evidence...),
-		Recovery:      output.Recovery{AutomaticRetryAllowed: false, NextCommands: []string{}}}
-	artifactRequest := ArtifactRequest{Target: request.Target, ProjectPath: request.ProjectPath,
-		ConfigPath: request.ConfigPath, RunID: request.PlanID}
-	_, contract, err := resolveArtifactApplicability(artifactRequest, options)
-	if err != nil {
-		return failedDeploy(result, err)
-	}
-	return completeDeploy(result, contract,
-		func() (output.Artifact, error) { return CollectOutput(ctx, artifactRequest, options) },
-		func() (output.Artifact, error) { return GenerateInventory(ctx, artifactRequest, options) },
-		func(check bool) (output.Execution, error) {
-			return Configure(ctx, ConfigureRequest{ArtifactRequest: artifactRequest, Check: check}, options)
-		})
+	return deployForDeploymentWithHook(ctx, deployment, settings, request.PlanID, options, nil)
 }
 
 func deployForDeploymentWithHook(ctx context.Context, deployment project.Deployment,
 	settings config.Settings, planID string, options PlanHostOptions,
 	beforeExecute func() error,
 ) (output.Execution, error) {
-	applied, err := applyForDeploymentWithHook(ctx, deployment, settings, planID, options, beforeExecute)
-	if err != nil {
-		return applied, err
+	options.deploy = &deployStages{}
+	applied, applyErr := applyForDeploymentWithHook(ctx, deployment, settings, planID, options, beforeExecute)
+	var failure *ApplyFailure
+	if applyErr != nil && !errors.As(applyErr, &failure) {
+		return applied, applyErr
 	}
 	result := output.Execution{Deployment: applied.Deployment, RunID: applied.RunID,
-		Operation: "deploy", ExecutionOutcome: "succeeded",
-		EngineReports: append([]output.EngineReport(nil), applied.EngineReports...),
-		Evidence:      append([]output.Evidence(nil), applied.Evidence...),
-		Recovery:      output.Recovery{AutomaticRetryAllowed: false, NextCommands: []string{}}}
+		Operation: "deploy", ExecutionOutcome: applied.ExecutionOutcome,
+		EngineReports: slices.Clone(applied.EngineReports), Evidence: slices.Clone(applied.Evidence),
+		Recovery: applied.Recovery}
+	if applyErr != nil && !credential.CleanupOnly(applyErr) {
+		return result, &DeployFailure{Result: result, Cause: applyErr}
+	}
 	contract, err := loadTemplateContractForDeployment(deployment, settings)
 	if err != nil {
-		return failedDeploy(result, err)
+		return failedDeploy(result, errors.Join(err, applyErr))
 	}
-	return completeDeploy(result, contract,
-		func() (output.Artifact, error) {
+	pipeline := deployPipeline{
+		collect: func() (output.Artifact, error) {
 			return collectOutputForDeployment(ctx, deployment, settings, planID, options, beforeExecute)
 		},
-		func() (output.Artifact, error) {
+		generate: func() (output.Artifact, error) {
 			return generateInventoryForDeployment(ctx, deployment, settings, planID, options, beforeExecute)
 		},
-		func(check bool) (output.Execution, error) {
+		configure: func(check bool) (output.Execution, error) {
 			return configureForDeployment(ctx, deployment, settings, planID, check, options, beforeExecute)
-		})
+		},
+		release: func() error { return options.deploy.configure.Close() },
+		recordFailure: func(operation string) error {
+			now := time.Now
+			if options.Now != nil {
+				now = options.Now
+			}
+			return runstate.RecordStageFailure(filepath.Join(settings.Paths.Runs, planID), operation, now())
+		},
+	}
+	return pipeline.run(result, contract, applyErr)
 }
 
-func completeDeploy(result output.Execution, contract template.Contract,
-	collect func() (output.Artifact, error),
-	generate func() (output.Artifact, error),
-	configure func(bool) (output.Execution, error),
-) (output.Execution, error) {
+// deployPipeline holds the stages that follow a successful apply.
+type deployPipeline struct {
+	collect, generate func() (output.Artifact, error)
+	configure         func(check bool) (output.Execution, error)
+	release           func() error
+	recordFailure     func(operation string) error
+}
+
+// run executes the stages in order. A failed removal of credentials after one
+// stage stops the next one. cleanupErr is such a failure after apply.
+func (pipeline deployPipeline) run(result output.Execution, contract template.Contract, cleanupErr error) (output.Execution, error) {
 	if contract.Inventory == "none" {
 		result.Stages = notApplicableDeployStages("template declares inventory mode none")
+		if cleanupErr != nil {
+			return result, &DeployFailure{Result: result, Cause: cleanupErr}
+		}
 		return result, nil
 	}
-	standard, err := collect()
-	if err != nil {
-		result.Stages = append(result.Stages, failedDeployStage("output"))
-		return failedDeploy(result, fmt.Errorf("collect output: %w", err))
+	artifactStage := func(operation string, collect func() (output.Artifact, error)) (error, error) {
+		artifact, err := collect()
+		if err != nil && !credential.CleanupOnly(err) {
+			return fmt.Errorf("%s: %w", operation, err), nil
+		}
+		result.Evidence = append(result.Evidence, *artifact.Artifact)
+		return nil, err
 	}
-	result.Evidence = append(result.Evidence, *standard.Artifact)
-	result.Stages = append(result.Stages, output.StageReport{Operation: "output", Applicability: "applicable", Status: "succeeded"})
-	generated, err := generate()
-	if err != nil {
-		result.Stages = append(result.Stages, failedDeployStage("inventory"))
-		return failedDeploy(result, fmt.Errorf("generate inventory: %w", err))
+	configureStage := func(operation string, check bool) (error, error) {
+		configured, err := pipeline.configure(check)
+		if err != nil {
+			return fmt.Errorf("%s: %w", operation, err), nil
+		}
+		result.EngineReports = append(result.EngineReports, configured.EngineReports...)
+		result.Evidence = append(result.Evidence, configured.Evidence...)
+		return nil, nil
 	}
-	result.Evidence = append(result.Evidence, *generated.Artifact)
-	result.Stages = append(result.Stages, output.StageReport{Operation: "inventory", Applicability: "applicable", Status: "succeeded"})
-	configured, err := configure(false)
-	if err != nil {
-		result.Stages = append(result.Stages, failedDeployStage("configure"))
-		return failedDeploy(result, fmt.Errorf("configure: %w", err))
+	stages := []struct {
+		operation string
+		run       func(operation string) (failure, cleanup error)
+	}{
+		{"output", func(operation string) (error, error) { return artifactStage(operation, pipeline.collect) }},
+		{"inventory", func(operation string) (error, error) { return artifactStage(operation, pipeline.generate) }},
+		{"configure", func(operation string) (error, error) { return configureStage(operation, false) }},
+		{"configure-check", func(operation string) (error, error) { return configureStage(operation, true) }},
 	}
-	result.EngineReports = append(result.EngineReports, configured.EngineReports...)
-	result.Evidence = append(result.Evidence, configured.Evidence...)
-	result.Stages = append(result.Stages, output.StageReport{Operation: "configure", Applicability: "applicable", Status: "succeeded"})
-	verified, err := configure(true)
-	if err != nil {
-		result.Stages = append(result.Stages, failedDeployStage("configure-check"))
-		return failedDeploy(result, fmt.Errorf("verify configuration: %w", err))
+	for _, stage := range stages {
+		failure := cleanupErr
+		if failure == nil {
+			failure, cleanupErr = stage.run(stage.operation)
+		}
+		if failure != nil {
+			result.Stages = append(result.Stages, output.StageReport{Operation: stage.operation,
+				Applicability: "applicable", Status: "failed"})
+			return failedDeploy(result, errors.Join(failure, pipeline.recordFailure(stage.operation), pipeline.release()))
+		}
+		result.Stages = append(result.Stages, output.StageReport{Operation: stage.operation,
+			Applicability: "applicable", Status: "succeeded"})
 	}
-	result.EngineReports = append(result.EngineReports, verified.EngineReports...)
-	result.Evidence = append(result.Evidence, verified.Evidence...)
-	result.Stages = append(result.Stages, output.StageReport{Operation: "configure-check", Applicability: "applicable", Status: "succeeded"})
+	if err := pipeline.release(); err != nil {
+		return result, &DeployFailure{Result: result, Cause: err}
+	}
 	return result, nil
 }
 
@@ -129,12 +154,13 @@ func notApplicableDeployStages(reason string) []output.StageReport {
 	return stages
 }
 
-func failedDeployStage(operation string) output.StageReport {
-	return output.StageReport{Operation: operation, Applicability: "applicable", Status: "failed"}
-}
-
 func failedDeploy(result output.Execution, err error) (output.Execution, error) {
 	result.ExecutionOutcome = "failed"
+	var configure *ConfigureFailure
+	if credential.Has(err, credential.CodeLost) ||
+		errors.As(err, &configure) && configure.Result.ExecutionOutcome == "interrupted" {
+		result.ExecutionOutcome = "interrupted"
+	}
 	result.Recovery.InspectionRequired = true
 	return result, &DeployFailure{Result: result, Cause: err}
 }

@@ -83,7 +83,7 @@ func (d *deployment) serve(t *testing.T, ctx context.Context, environment []stri
 func authoringEnvironment(environment []string) []string {
 	var result []string
 	for _, entry := range environment {
-		if strings.HasPrefix(entry, "HCLOUD_TOKEN=") {
+		if strings.HasPrefix(entry, "OPERATOR_TOKEN=") {
 			continue
 		}
 		if ansible, err := exec.LookPath("ansible-playbook"); err == nil && strings.HasPrefix(entry, "PATH=") {

@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/projectious-work/ainfra/internal/credential"
 	"github.com/projectious-work/ainfra/internal/project"
 	"github.com/projectious-work/ainfra/internal/security"
 	"github.com/projectious-work/ainfra/internal/source"
@@ -33,6 +34,7 @@ type Contract struct {
 	Tofu         Engine
 	Ansible      *AnsibleEngine
 	Inventory    string
+	Credentials  []credential.Slot
 }
 
 // Engine declares one contained engine working directory and version range.
@@ -63,6 +65,8 @@ type metadata struct {
 type spec struct {
 	Engines engines `yaml:"engines"`
 	Outputs outputs `yaml:"outputs"`
+
+	Credentials yaml.Node `yaml:"credentials,omitempty"`
 }
 
 type engines struct {
@@ -141,8 +145,13 @@ func load(path string, requireMatchingBasename bool) (Contract, error) {
 	if !bytes.Contains(readme, []byte("tofu ")) {
 		return Contract{}, errors.New("template README must document direct OpenTofu commands")
 	}
+	credentials, err := credential.ParseSlots(&document.Spec.Credentials)
+	if err != nil {
+		return Contract{}, err
+	}
 	contract := Contract{
-		Root: root, ManifestPath: manifestPath, Name: document.Metadata.Name,
+		Credentials: credentials,
+		Root:        root, ManifestPath: manifestPath, Name: document.Metadata.Name,
 		Version: document.Metadata.Version,
 		Tofu: Engine{
 			Directory: document.Spec.Engines.Tofu.Directory,

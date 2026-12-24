@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/projectious-work/ainfra/internal/credential"
 	"github.com/projectious-work/ainfra/internal/security"
 	"github.com/projectious-work/ainfra/internal/source"
 	"go.yaml.in/yaml/v3"
@@ -26,6 +27,8 @@ type Deployment struct {
 	Template TemplateReference
 	Inputs   Inputs
 	SSH      SSH
+	// CredentialBindings maps a slot of the template to a profile name.
+	CredentialBindings map[string]string
 }
 
 // Metadata identifies a deployment without containing engine variables.
@@ -68,6 +71,8 @@ type manifestSpec struct {
 	Template manifestTemplate `yaml:"template"`
 	Inputs   manifestInputs   `yaml:"inputs,omitempty"`
 	SSH      manifestSSH      `yaml:"ssh,omitempty"`
+
+	CredentialBindings yaml.Node `yaml:"credentialBindings,omitempty"`
 }
 
 type manifestTemplate struct {
@@ -112,8 +117,13 @@ func Load(options ResolveOptions) (Deployment, error) {
 	if err != nil {
 		return Deployment{}, err
 	}
+	bindings, err := credential.ParseBindings(&document.Spec.CredentialBindings)
+	if err != nil {
+		return Deployment{}, err
+	}
 	return Deployment{
-		Target: target,
+		CredentialBindings: bindings,
+		Target:             target,
 		Metadata: Metadata{
 			Name: document.Metadata.Name, Description: document.Metadata.Description,
 		},

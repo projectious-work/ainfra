@@ -15,5 +15,7 @@ spec:
     ansible:
       variableFiles:
         - ansible-vars.yaml
+  credentialBindings:
+    hcloud-api: hetzner-operator
   ssh:
     knownHosts: known_hosts

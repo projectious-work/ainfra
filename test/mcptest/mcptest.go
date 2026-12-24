@@ -146,13 +146,18 @@ func NewApprover(t *testing.T) Approver {
 }
 
 // Approve returns the arguments of one approved operation on root. The
-// operation is also the intent.
+// operation is also the intent, except that configure and deploy use an apply
+// plan.
 func (approver Approver) Approve(root, operation, planID, planDigest string) map[string]any {
 	approver.t.Helper()
+	intent := operation
+	if operation == "configure" || operation == "deploy" {
+		intent = "apply"
+	}
 	now := time.Now().UTC()
 	return map[string]any{"planId": planID, "caller": caller, "approval": Sign(approver.t, approver.privateKey, Grant{
 		AuthorizationID: "approval-" + rand.Text(), Issuer: issuer, Caller: caller,
-		ProjectRoot: root, Operation: operation, PlanID: planID, PlanDigest: planDigest, Intent: operation,
+		ProjectRoot: root, Operation: operation, PlanID: planID, PlanDigest: planDigest, Intent: intent,
 		ApprovedAt: now.Add(-time.Minute).Format(time.RFC3339),
 		ExpiresAt:  now.Add(time.Minute).Format(time.RFC3339)})}
 }

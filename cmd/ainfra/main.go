@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/projectious-work/ainfra/internal/app"
@@ -20,6 +22,7 @@ import (
 	operational "github.com/projectious-work/ainfra/internal/logging"
 	"github.com/projectious-work/ainfra/internal/mcpserver"
 	"github.com/projectious-work/ainfra/internal/output"
+	"github.com/projectious-work/ainfra/internal/security"
 )
 
 const (
@@ -37,7 +40,14 @@ func main() {
 		_, _ = os.Stderr.WriteString("AINFRA-E0003: initialize operational logging: " + err.Error() + "\n")
 		os.Exit(int(command.ExitOperationFailed))
 	}
+	// A first signal lets a running operation record its outcome and remove its
+	// credentials. A second one ends the process at once.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	context.AfterFunc(ctx, stop)
+	redactor := &security.Redactor{}
 	code := command.Run(os.Args[1:], command.Options{
+		Context:     ctx,
+		Redactor:    redactor,
 		Build:       build,
 		Operational: &logger,
 		Initialize:  initialize.Create,
@@ -56,67 +66,67 @@ func main() {
 			return app.TemplateUpdate(request, options)
 		},
 		Plan: func(request app.PlanRequest) (output.Plan, error) {
-			options, err := app.HostPlanOptions()
+			options, err := hostPlanOptions(redactor)
 			if err != nil {
 				return output.Plan{}, err
 			}
-			return app.Plan(context.Background(), request, options)
+			return app.Plan(ctx, request, options)
 		},
 		Apply: func(request app.ApplyRequest) (output.Execution, error) {
-			options, err := app.HostPlanOptions()
+			options, err := hostPlanOptions(redactor)
 			if err != nil {
 				return output.Execution{}, err
 			}
-			return app.Apply(context.Background(), request, options)
+			return app.Apply(ctx, request, options)
 		},
 		Destroy: func(request app.DestroyRequest) (output.Execution, error) {
-			options, err := app.HostPlanOptions()
+			options, err := hostPlanOptions(redactor)
 			if err != nil {
 				return output.Execution{}, err
 			}
-			return app.Destroy(context.Background(), request, options)
+			return app.Destroy(ctx, request, options)
 		},
 		Logs: func(request app.EvidenceRequest) (output.Logs, error) {
-			options, err := app.HostPlanOptions()
+			options, err := hostPlanOptions(redactor)
 			if err != nil {
 				return output.Logs{}, err
 			}
 			return app.Logs(request, options)
 		},
 		Status: func(request app.EvidenceRequest) (output.Status, error) {
-			options, err := app.HostPlanOptions()
+			options, err := hostPlanOptions(redactor)
 			if err != nil {
 				return output.Status{}, err
 			}
 			return app.Status(request, options)
 		},
 		Output: func(request app.ArtifactRequest) (output.Artifact, error) {
-			options, err := app.HostPlanOptions()
+			options, err := hostPlanOptions(redactor)
 			if err != nil {
 				return output.Artifact{}, err
 			}
-			return app.CollectOutput(context.Background(), request, options)
+			return app.CollectOutput(ctx, request, options)
 		},
 		Inventory: func(request app.ArtifactRequest) (output.Artifact, error) {
-			options, err := app.HostPlanOptions()
+			options, err := hostPlanOptions(redactor)
 			if err != nil {
 				return output.Artifact{}, err
 			}
-			return app.GenerateInventory(context.Background(), request, options)
+			return app.GenerateInventory(ctx, request, options)
 		},
 		Configure: func(request app.ConfigureRequest) (output.Execution, error) {
-			options, err := app.HostPlanOptions()
+			options, err := hostPlanOptions(redactor)
 			if err != nil {
 				return output.Execution{}, err
 			}
-			return app.Configure(context.Background(), request, options)
+			return app.Configure(ctx, request, options)
 		},
 		Deploy: func(request app.DeployRequest) (output.Execution, error) {
-			options, err := app.HostPlanOptions()
+			options, err := hostPlanOptions(redactor)
 			if err != nil {
 				return output.Execution{}, err
 			}
-			return app.Deploy(context.Background(), request, options)
+			return app.Deploy(ctx, request, options)
 		},
 		MCPServe: func(ctx context.Context, request app.MCPServeRequest) error {
 			return mcpserver.Serve(ctx, request, mcpserver.Options{Build: build,
@@ -133,7 +143,7 @@ func main() {
 							return app.MCPServeSession{}, err
 						}
 					}
-					planOptions, err := app.HostPlanOptions()
+					planOptions, err := hostPlanOptions(redactor)
 					if err != nil {
 						return app.MCPServeSession{}, err
 					}
@@ -209,6 +219,12 @@ func main() {
 		code = command.ExitOperationFailed
 	}
 	os.Exit(int(code))
+}
+
+func hostPlanOptions(redactor *security.Redactor) (app.PlanHostOptions, error) {
+	options, err := app.HostPlanOptions()
+	options.Redactor = redactor
+	return options, err
 }
 
 func hostOperationalLogger(arguments []string, stderr io.Writer) (operational.Logger, func() error, error) {

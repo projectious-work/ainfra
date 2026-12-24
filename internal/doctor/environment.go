@@ -11,6 +11,7 @@ import (
 func EnvironmentRegistry() Registry {
 	definitions := []Definition{
 		platformCheck(),
+		credentialLeftoverCheck(),
 		executableCheck("ansible-runner", "AINFRA-E2202", false),
 		executableCheck("git", "AINFRA-E2203", false),
 		executableCheck("ssh", "AINFRA-E2204", false),
@@ -42,6 +43,28 @@ func platformCheck() Definition {
 				Status: "pass", Component: "environment",
 				Message: fmt.Sprintf("supported platform %s/%s", input.GOOS, input.GOARCH),
 			}
+		},
+	}
+}
+
+func credentialLeftoverCheck() Definition {
+	return Definition{
+		ID: "environment.credential-leftovers", Scope: ScopeEnvironment,
+		Run: func(_ context.Context, _ Input, capabilities Capabilities) diagnostic.Diagnostic {
+			finding := diagnostic.Diagnostic{Code: "AINFRA-E6009", Severity: diagnostic.SeverityInfo,
+				Status: "pass", Component: "credentials", Message: "no stale credential delivery directory exists"}
+			if capabilities.StaleDeliveries == nil {
+				finding.Status, finding.Message = "skip", "credential delivery directories were not inspected"
+				finding.NextAction = "Run 'ainfra doctor environment' on the host."
+				return finding
+			}
+			if count := capabilities.StaleDeliveries(); count > 0 {
+				finding.Severity, finding.Status = diagnostic.SeverityWarning, "warning"
+				finding.Reconciliation = "available"
+				finding.Message = fmt.Sprintf("stale credential delivery directories: %d", count)
+				finding.NextAction = "Run 'ainfra doctor environment --reconcile' and confirm the removal."
+			}
+			return finding
 		},
 	}
 }

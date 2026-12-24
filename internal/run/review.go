@@ -172,6 +172,40 @@ func BeginOperation(reviewed Reviewed, operation string, at time.Time) error {
 	return appendOperationEvent(reviewed, operation, "started", at, nil, false)
 }
 
+// RequireNotStarted refuses a mutating stage that this run already started. The
+// exclusive event write still decides; this check only avoids obtaining
+// credentials for an execution that must be refused.
+func RequireNotStarted(reviewed Reviewed, operation string) error {
+	events, err := ReadEvents(reviewed.Root)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, event := range events {
+		if event.Operation == operation && event.State == "started" {
+			return fmt.Errorf("%s already started for this run", operation)
+		}
+	}
+	return nil
+}
+
+// RecordStageFailure records a deployment stage that failed before it started.
+// A stage that already has an event keeps its own evidence.
+func RecordStageFailure(root, operation string, at time.Time) error {
+	events, err := ReadEvents(root)
+	if err != nil {
+		return err
+	}
+	for _, event := range events {
+		if event.Operation == operation {
+			return nil
+		}
+	}
+	return AppendOperationEvent(Reviewed{Root: root}, operation, "failed", at, nil)
+}
+
 // AppendOperationEvent records a terminal post-apply stage event.
 func AppendOperationEvent(reviewed Reviewed, operation, state string, at time.Time, exitCode *int) error {
 	return appendOperationEvent(reviewed, operation, state, at, exitCode, false)

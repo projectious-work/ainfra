@@ -32,7 +32,7 @@ func TestEnvironmentRegistryIsCompleteAndDeterministic(t *testing.T) {
 		doctor.Input{GOOS: "linux", GOARCH: "arm64", Executables: map[string]string{}},
 		capabilities,
 	)
-	if report.Summary.Pass != 3 || report.Summary.Skip != 2 ||
+	if report.Summary.Pass != 3 || report.Summary.Skip != 3 ||
 		report.Summary.Warning != 0 || report.Summary.Fail != 0 {
 		t.Fatalf("summary = %#v", report.Summary)
 	}
@@ -44,6 +44,7 @@ func TestEnvironmentRegistryIsCompleteAndDeterministic(t *testing.T) {
 		}
 	}
 	want := []string{
+		"skip:environment.credential-leftovers",
 		"skip:environment.executable.ansible-runner",
 		"skip:environment.executable.ssh",
 		"pass:environment.executable.git",
@@ -66,7 +67,7 @@ func TestRequiredTofuUnavailableFailsWithoutStoppingOtherChecks(t *testing.T) {
 			return doctor.ExecutableFact{}, errors.New("missing")
 		}},
 	)
-	if report.Summary.Fail != 2 || len(report.Findings) != 5 {
+	if report.Summary.Fail != 2 || len(report.Findings) != 6 {
 		t.Fatalf("incomplete report: %#v", report)
 	}
 }
