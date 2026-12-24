@@ -31,6 +31,9 @@ schema = "schemas/plan-record.schema.json"
 key = "executables.sops"
 environment = "AINFRA_SOPS_PATH"
 schema = "schemas/machine-output.schema.json"
+# The field is optional in the schema so that older results stay valid. This
+# version always writes it.
+always_written = true
 # Profiles are not effective values. Doctor environment lists only the names of
 # files that contain them, as it does for every configuration file.
 profiles_in_doctor_environment = false
@@ -42,8 +45,8 @@ namespace = "X-Vault-Namespace"
 # MOUNT is the profile field auth.mount for login and mount for secrets. PATH
 # is the profile field path. Every path starts with /v1/.
 [openbao.operations]
-login = { method = "POST", path = "auth/MOUNT/login", request = ["role", "jwt"], response = ["auth.client_token", "auth.lease_duration", "auth.renewable"] }
-lookup = { method = "GET", path = "auth/token/lookup-self", response = ["data.entity_id", "data.policies", "data.ttl", "data.renewable"] }
+login = { method = "POST", path = "auth/MOUNT/login", request = ["role", "jwt"], response = ["auth.client_token", "auth.token_type", "auth.lease_duration", "auth.renewable"] }
+lookup = { method = "GET", path = "auth/token/lookup-self", response = ["data.entity_id", "data.policies", "data.identity_policies", "data.ttl", "data.renewable"] }
 read_kv = { method = "GET", path = "MOUNT/data/PATH", response = ["data.data.FIELD", "data.metadata.version"] }
 read_dynamic = { method = "GET", path = "MOUNT/PATH", response = ["data.FIELD", "lease_id", "lease_duration", "renewable"] }
 renew_token = { method = "POST", path = "auth/token/renew-self", response = ["auth.lease_duration"] }
@@ -56,10 +59,11 @@ uri = "ainfra://credentials/v1"
 mime_type = "application/json"
 content = "examples/credential-capabilities.json"
 
+# The code of a finding follows DCRED-059.
 [[doctor_check]]
 check = "deployment.credential-slots"
 scope = "deployment"
-code = "AINFRA-E6001"
+codes = ["AINFRA-E6001"]
 fail = "A slot is invalid, or a binding names an undeclared slot."
 warning = "A slot has no binding."
 skip = "The template is not locked, or declares no slot."
@@ -67,29 +71,29 @@ skip = "The template is not locked, or declares no slot."
 [[doctor_check]]
 check = "deployment.credential-profiles"
 scope = "deployment"
-code = "AINFRA-E6002"
-fail = "A bound profile is missing or invalid, or its SOPS, token, JWT, or CA file is missing or has unsafe permissions."
+codes = ["AINFRA-E6002", "AINFRA-E6003", "AINFRA-E6005"]
+fail = "A bound profile is unknown or invalid, or one of its files is missing or unsafe."
 warning = "The variable of an environment profile is not set."
 skip = "No slot is bound."
 
 [[doctor_check]]
 check = "deployment.credential-configuration"
 scope = "deployment"
-code = "AINFRA-E6003"
+codes = ["AINFRA-E6003"]
 fail = "Profiles come from a place that is not trusted."
 skip = "No configuration file contains profiles."
 
 [[doctor_check]]
 check = "deployment.credential-executables"
 scope = "deployment"
-code = "AINFRA-E6004"
+codes = ["AINFRA-E6004"]
 fail = "A bound profile needs sops, and it is missing or older than 3.9.0."
 skip = "No bound profile needs sops."
 
 [[doctor_check]]
 check = "environment.credential-leftovers"
 scope = "environment"
-code = "AINFRA-E6009"
+codes = ["AINFRA-E6009"]
 warning = "A stale delivery directory exists. Reconciliation is available."
 
 [[diagnostic]]
@@ -105,7 +109,7 @@ meaning = "A bound profile does not exist or is invalid."
 [[diagnostic]]
 code = "AINFRA-E6003"
 exit = 4
-meaning = "Profiles come from a place that is not trusted."
+meaning = "Profiles come from a place that is not trusted, or a file of a profile is unsafe."
 
 [[diagnostic]]
 code = "AINFRA-E6004"

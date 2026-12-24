@@ -16,8 +16,7 @@ credentialProfiles:
   local-hcloud:
     provider: sops
     file: /home/operator/secrets/hetzner.enc.yaml
-    key:
-    - a"]["b
+    key: []
   shell-hcloud:
     provider: environment
     variable: HCLOUD_TOKEN

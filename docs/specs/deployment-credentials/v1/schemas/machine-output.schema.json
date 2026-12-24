@@ -465,8 +465,7 @@
             "executables.tofu",
             "executables.ansibleRunner",
             "executables.git",
-            "executables.ssh",
-            "executables.sops"
+            "executables.ssh"
           ],
           "properties": {
             "ui.format": {

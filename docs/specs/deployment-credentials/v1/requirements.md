@@ -47,8 +47,12 @@ codes, checks, and the OpenBao protocol are defined by
 
 - **DCRED-010:** A deployment binds slots to profile names in
   `spec.credentialBindings`. A binding for an undeclared slot MUST be refused.
-- **DCRED-011:** A lifecycle command MUST refuse a slot that it needs and that
-  has no binding.
+- **DCRED-011:** An apply plan needs the slots of `init`, `plan`, `apply`, and
+  `output`, and also of `configure` when the template declares an inventory. A
+  destroy plan needs the slots of `init`, `plan`, and `destroy`. Planning MUST
+  refuse a needed slot that has no binding, also when the operator intends to
+  run only a part of the lifecycle. A later command needs the slots of the
+  phases that it runs.
 - **DCRED-012:** Profiles MUST come only from the system file, the user file, or
   the file selected with `--config` or `AINFRA_CONFIG`. A file that contains
   profiles MUST be outside the deployment and the template source. It MUST be
@@ -68,11 +72,12 @@ codes, checks, and the OpenBao protocol are defined by
 - **DCRED-020 (`environment`):** ainfra MUST read the named variable from its
   own environment. An unset or empty variable is an acquisition failure.
 - **DCRED-021 (`sops`):** ainfra MUST run the `sops` executable, version 3.9.0
-  or later, without a shell as `sops decrypt --extract EXPRESSION FILE`.
-  EXPRESSION is the concatenation of `["NAME"]` for a name and `[N]` for an
-  index of the `key` list. A name containing `"`, `\`, `[`, `]`, or a control
-  character MUST be refused. The output stays in memory. The child MUST be
-  stopped after 60 seconds.
+  or later, without a shell as `sops decrypt --output-type json FILE`. It MUST
+  read at most 8 MiB of output, only into memory, select the value at `key`,
+  and discard the rest. A name in `key` selects a member of a mapping and a
+  number an element of a list. A missing value, or a value that is not a
+  string, is an acquisition failure. The child MUST be stopped after 60
+  seconds.
 - **DCRED-022 (`sops`):** The child MUST receive only `HOME`, `PATH`,
   `GNUPGHOME`, `XDG_CONFIG_HOME`, `SSL_CERT_FILE`, `SSL_CERT_DIR`, and variables
   listed in the profile field `passEnvironment`.
@@ -88,30 +93,40 @@ codes, checks, and the OpenBao protocol are defined by
   status of 500 or higher. Login, renewal, and revocation follow the same rule.
 - **DCRED-026 (`openbao`):** With `auth.method: token-file`, ainfra MUST read
   the token from the file at every acquisition. With `auth.method: jwt`, it
-  MUST log in with the role and the JWT read from `auth.jwtFile`. Both files
-  MAY be symbolic links. The target MUST be a regular file of at most 64 KiB
-  that group and others cannot write. A token file MUST also not be readable by
-  others.
+  MUST log in with the role and the JWT read from `auth.jwtFile`. A login that
+  returns a batch token is an acquisition failure, because such a token cannot
+  be revoked.
 - **DCRED-027 (`openbao`):** ainfra MUST read `field` from the KV version 2
   secret or from the dynamic secret at `path`, as selected by `engine`. A
   missing field, or a field that is not a string, is an acquisition failure.
+  Within one acquisition, profiles that differ only in `field` and
+  `minimumLifetime` MUST share one login, one read, and one lease, so that
+  their values belong together. The largest `minimumLifetime` applies.
 - **DCRED-028:** A value MUST have between 8 bytes and 64 KiB and MUST NOT
   contain a NUL byte. For `environment` delivery, one trailing line break is
   removed and any other line break is refused.
+- **DCRED-029:** The files of a profile (`file`, `caFile`, `tokenFile`,
+  `jwtFile`) MAY be symbolic links. The target MUST be a regular file that is
+  owned by the current user or root and that group and others cannot write. A
+  token file MUST also not be readable by others. A token or JWT file MUST
+  have at most 64 KiB, a CA file at most 1 MiB, and a SOPS file at most 8 MiB.
+  ainfra MUST check this at every acquisition.
 
 ## Acquisition and delivery
 
 - **DCRED-030:** ainfra MUST acquire a credential only for an operation that
   needs it, and only after every check that needs no credential has passed.
 - **DCRED-031:** While planning, ainfra MUST also resolve authority and version
-  of the slots that the planned apply or destroy needs. A value acquired only
-  for this purpose MUST NOT be delivered and MUST be discarded before OpenTofu
-  starts.
+  of the needed slots that planning itself does not deliver. Such a check, and
+  the first check of `DCRED-033`, MUST NOT deliver a value. For `dynamic` it
+  consists of login and lookup and MUST NOT read the path. The value, and a
+  token that ainfra obtained, MUST be discarded and revoked before the next
+  engine starts.
 - **DCRED-032:** Through MCP, ainfra MUST acquire and compare credentials before
   it consumes the approval.
-- **DCRED-033:** Deploy MUST acquire and compare the credentials of all its
+- **DCRED-033:** Deploy MUST check and compare the credentials of all its
   phases before `tofu apply` starts, and MUST acquire and compare the
-  credentials of `output` and `configure` again directly before these stages.
+  credentials of `output` and `configure` directly before these stages.
 - **DCRED-034:** A failure before the first engine starts MUST leave the plan
   and the approval usable. A failure at a later stage MUST record that stage as
   failed and require inspection.
@@ -138,15 +153,17 @@ codes, checks, and the OpenBao protocol are defined by
 ## Plan binding
 
 - **DCRED-040:** The plan record of a template with slots MUST contain
-  `credentials` with one entry for every slot used while planning or needed by
-  the planned operation, including the later stages of deploy. The list MAY be
-  empty. An entry MUST NOT contain the value or anything derived from it.
+  `credentials` with one `credentials` with one entry for every slot that the plan needs
+  (`DCRED-011`). The list MAY be empty. The field `policies` of an OpenBao entry
+  is the sorted union, without duplicates, of the token policies and the
+  identity policies. An entry MUST NOT contain the value or anything derived from it.
 - **DCRED-041:** Apply, destroy, configure, output, and deploy MUST compare the
   current entry of every slot they use with the recorded one. A difference in
   any field except `version` MUST stop the operation with `AINFRA-E6006` before
   the affected engine starts.
 - **DCRED-042:** A difference in `version` MUST stop the operation in the same
-  way. The only exception is an `openbao` profile with `allowRotation: true`.
+  way. The only exception is an `openbao` profile with `allowRotation: true`
+  whose recorded and current `entityId` are equal and not empty.
 - **DCRED-043:** The authority of a native source MUST be reported as
   `operator-managed`. ainfra MUST NOT claim that it verified it.
 - **DCRED-044:** A plan record without the field `credentials` MUST stay valid
@@ -168,23 +185,43 @@ codes, checks, and the OpenBao protocol are defined by
 - **DCRED-052:** While the child runs, ainfra MUST renew the lease, and a token
   that it obtained itself, when two thirds of the lifetime have passed. It
   MUST NOT renew a token read from a file.
-- **DCRED-053:** When renewal has failed and less than one minute remains,
+- **DCRED-053:** When less than one minute of the lifetime remains, because
+  renewal failed, was refused, or no longer extends it,
   ainfra MUST interrupt the child, wait at least 30 seconds before it kills
   it, and require inspection. While planning, it MUST discard the run instead
   and fail with `AINFRA-E6005`.
-- **DCRED-054:** After the child ends, ainfra MUST revoke the lease and a token
-  that it obtained itself. It MUST NOT revoke a token read from a file.
+- **DCRED-054:** After the child ends, ainfra MUST revoke a token that it
+  obtained itself, which also revokes the leases of that token. With a token
+  read from a file, it MUST revoke the lease with `sync: true` and MUST NOT
+  revoke the token.
 - **DCRED-055:** A failed removal or revocation MUST be reported with
-  `AINFRA-E6008`, `ok: false`, and the unchanged `executionOutcome`. A plan is
-  still published.
+  `AINFRA-E6008` and `ok: false`, and no further engine may start:
+  - Before the first engine, the operation stops and `DCRED-034` applies.
+  - Between two stages of deploy, the next stage is recorded as failed and
+    inspection is required.
+  - After the last engine, `executionOutcome` stays unchanged, and a plan is
+    still published.
 - **DCRED-056:** When several failures occur, the exit code MUST be the first
-  that applies of: 6, 5, 4, the code of the engine failure, 1. `AINFRA-E6007`
+  that applies of: 6, 5, 4, 3, 2, 1. `AINFRA-E6007`
   replaces `AINFRA-E0006`; every other diagnostic is listed.
 
 ## Inspection
 
 - **DCRED-060:** `ainfra doctor deployment` and `ainfra doctor environment` MUST
   perform the checks in `[[doctor_check]]` without acquiring a value.
+- **DCRED-059:** Each refusal MUST use exactly the diagnostic in this table, in
+  lifecycle commands, MCP tools, and doctor. The exit codes are defined in
+  `[[diagnostic]]`.
+
+  | Refusal | Diagnostic |
+  |---|---|
+  | A document violates its schema, also in an unbound profile | The one of `ainfra@v1` for an invalid document of this kind |
+  | Reserved or duplicate destination, duplicate slot, unknown slot in a binding, needed slot without binding | `AINFRA-E6001` |
+  | Unknown bound profile, `minimumLifetime` below 2 minutes, HTTP to a remote address; the last two also in an unbound profile | `AINFRA-E6002` |
+  | Untrusted place of profiles (`DCRED-012`), unsafe owner, type, permissions, or size of a file (`DCRED-029`) | `AINFRA-E6003` |
+  | `sops` missing or too old | `AINFRA-E6004` |
+  | Missing file, unset variable, unacceptable value, timeout, changed file during decryption, or any other failure of the source | `AINFRA-E6005` |
+  | Different authority or version, or a plan record without `credentials` for a template with slots | `AINFRA-E6006` |
 - **DCRED-061:** The MCP resource `ainfra://credentials/v1` MUST equal the
   content of `examples/credential-capabilities.json`. It lists no configured
   profile.
@@ -194,7 +231,10 @@ codes, checks, and the OpenBao protocol are defined by
   teardown.
 - **DCRED-063:** The operator documentation MUST state that an OpenBao source
   must not be a resource of the deployment that uses it (`AINFRA-CRED-013`).
-  ainfra cannot check this.
+  ainfra cannot check this. It MUST also list the OpenBao policy paths that
+  ainfra needs, including `sys/leases/revoke` for a dynamic secret with a token
+  file, and state that values shorter than 8 bytes, such as short user names,
+  cannot be delivered.
 
 ## Not supported in this version
 
@@ -222,7 +262,7 @@ A credential needs only the provider rights that the template documents
 | Boundary | Authentication and authorization |
 |---|---|
 | Template and deployment to ainfra | None. Both are untrusted and can only name slots and profiles. |
-| Operator configuration to ainfra | File owner and permissions (`DCRED-012`). |
+| Operator configuration to ainfra | File owner and permissions (`DCRED-012`, `DCRED-029`). |
 | ainfra to OpenBao | TLS server certificate; token or JWT. OpenBao policies decide what the identity may read. |
 | ainfra to `sops` and engines | Executable digest; explicit environment. |
 | MCP client to ainfra | The approval of `ainfra@v1`. No request can influence a source. |

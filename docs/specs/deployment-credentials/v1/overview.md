@@ -15,7 +15,7 @@ a credential when a step needs it, hands it to that step only, and removes it.
 
 | Who | Writes | Example |
 |---|---|---|
-| Template author | A **slot**: what a tool needs, when, and how it is delivered | `hcloud-api`, in `HCLOUD_TOKEN`, for plan, apply, output, and destroy |
+| Template author | A **slot**: what a tool needs, when, and how it is delivered | `hcloud-api`, in `HCLOUD_TOKEN`, for plan, apply, and destroy |
 | Deployment author | A **binding**: slot to profile name | `hcloud-api: operator-hcloud` |
 | Operator | A **profile** in the ainfra configuration: where the value comes from | `operator-hcloud`: field `token` in OpenBao |
 
