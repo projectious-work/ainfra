@@ -14,6 +14,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   need an independent signed approval and unchanged content.
 - Added `ainfra.guide` with bundled, version-matched procedures and a
   provider-free example.
+- Added cost-free infrastructure lifecycle tests that run the Hetzner template
+  against a simulated Hetzner Cloud API with `scripts/test-infra`.
 
 ### Changed
 
