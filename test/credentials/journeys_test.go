@@ -1,6 +1,7 @@
 package credentials_test
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -219,6 +220,13 @@ func TestProfilesFromUntrustedPlacesAreRefused(t *testing.T) {
 			t.Fatal(err)
 		}
 		refused("file of another user")
+		if err := errors.Join(os.Chown(configured, 0, 0), os.Chown(filepath.Dir(configured), 12345, 0)); err != nil {
+			t.Fatal(err)
+		}
+		refused("directory of another user")
+		if err := os.Chown(filepath.Dir(configured), 0, 0); err != nil {
+			t.Fatal(err)
+		}
 	}
 	f.setProfiles(environmentProfile)
 	f.write(filepath.Join(f.project, "ainfra.config.yaml"), configuration(environmentProfile), 0o600)

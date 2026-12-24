@@ -75,8 +75,8 @@ func fileFailure(profile string, err error) error {
 }
 
 // CheckProfileSource verifies that a configuration file with profiles is
-// outside every repository-controlled root and that only its owner or root can
-// change it.
+// outside every repository-controlled root and that only the current user or
+// root can change or replace it.
 func CheckProfileSource(path string, untrustedRoots ...string) error {
 	canonical, err := filepath.EvalSymlinks(path)
 	if err != nil {
@@ -93,9 +93,9 @@ func CheckProfileSource(path string, untrustedRoots ...string) error {
 		if err != nil {
 			return fail(CodeUntrusted, "the configuration file with credential profiles cannot be inspected")
 		}
-		if candidate == canonical && !trustedOwner(info) {
+		if !trustedOwner(info) {
 			return fail(CodeUntrusted,
-				"the configuration file with credential profiles must belong to the current user or root")
+				"the configuration file with credential profiles and its directory must belong to the current user or root")
 		}
 		if info.Mode().Perm()&0o022 != 0 {
 			return fail(CodeUntrusted,

@@ -45,8 +45,8 @@ credentialProfiles:
     variable: HCLOUD_TOKEN
 ```
 
-ainfra refuses profiles in the deployment or in the template. The file must
-belong to you or root, and neither the file nor its directory may be writable by
+ainfra refuses profiles in the deployment or in the template. The file
+and its directory must belong to you or root, and neither may be writable by
 group or others. A profile in a higher
 [configuration layer](/docs/configuration/) replaces the complete profile of
 the same name.
