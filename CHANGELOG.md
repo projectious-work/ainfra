@@ -7,6 +7,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+
+- Added cost-free infrastructure lifecycle tests that run the Hetzner template
+  against a simulated Hetzner Cloud API with `scripts/test-infra`.
+
 ### Changed
 
 - Specifications moved to `docs/specs/`, development notes to
