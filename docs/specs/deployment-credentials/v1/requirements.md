@@ -115,7 +115,10 @@ codes, checks, and the OpenBao protocol are defined by
 ## Acquisition and delivery
 
 - **DCRED-030:** ainfra MUST acquire a credential only for an operation that
-  needs it, and only after every check that needs no credential has passed.
+  needs it, and only after every check that needs no credential has passed. It
+  MUST acquire once per phase: the child processes of one phase in
+  `DCRED-007` share the values, the lease, and the delivered files. The phase
+  ends with its last child process.
 - **DCRED-031:** While planning, ainfra MUST also resolve authority and version
   of the needed slots that planning itself does not deliver. Such a check, and
   the first check of `DCRED-033`, MUST NOT deliver a value. For `dynamic` it
@@ -137,7 +140,7 @@ codes, checks, and the OpenBao protocol are defined by
   its path. The directory MUST be below `XDG_RUNTIME_DIR` when that directory
   is owned by the current user with mode 0700, and otherwise below the run
   storage. It MUST NOT be in the run workspace or the deployment.
-- **DCRED-037:** ainfra MUST remove delivered files when the child ends, after
+- **DCRED-037:** ainfra MUST remove delivered files when the phase ends, after
   success, failure, cancellation, and a handled signal.
 - **DCRED-038:** The owning process MUST keep a lock on the delivery directory.
   A directory whose lock can be acquired is stale. The next command that
@@ -153,7 +156,7 @@ codes, checks, and the OpenBao protocol are defined by
 ## Plan binding
 
 - **DCRED-040:** The plan record of a template with slots MUST contain
-  `credentials` with one `credentials` with one entry for every slot that the plan needs
+  `credentials` with exactly one entry for every slot that the plan needs
   (`DCRED-011`). The list MAY be empty. The field `policies` of an OpenBao entry
   is the sorted union, without duplicates, of the token policies and the
   identity policies. An entry MUST NOT contain the value or anything derived from it.
@@ -182,21 +185,24 @@ codes, checks, and the OpenBao protocol are defined by
   the lifetime ends before `minimumLifetime` and renewal does not reach it,
   ainfra MUST stop before the engine starts. `minimumLifetime` MUST be at least
   2 minutes; the default is 15 minutes.
-- **DCRED-052:** While the child runs, ainfra MUST renew the lease, and a token
+- **DCRED-052:** While the phase runs, ainfra MUST renew the lease, and a token
   that it obtained itself, when two thirds of the lifetime have passed. It
-  MUST NOT renew a token read from a file.
-- **DCRED-053:** When less than one minute of the lifetime remains, because
-  renewal failed, was refused, or no longer extends it,
+  MUST NOT renew a token read from a file. Instead, it MUST repeat the lookup
+  of that token at the same time, and again before it interrupts a child, and
+  use the current `ttl`.
+- **DCRED-053:** When less than one minute of the lifetime remains, for any reason,
   ainfra MUST interrupt the child, wait at least 30 seconds before it kills
   it, and require inspection. While planning, it MUST discard the run instead
   and fail with `AINFRA-E6005`.
-- **DCRED-054:** After the child ends, ainfra MUST revoke a token that it
+- **DCRED-054:** After the phase ends, ainfra MUST revoke a token that it
   obtained itself, which also revokes the leases of that token. With a token
   read from a file, it MUST revoke the lease with `sync: true` and MUST NOT
   revoke the token.
 - **DCRED-055:** A failed removal or revocation MUST be reported with
   `AINFRA-E6008` and `ok: false`, and no further engine may start:
   - Before the first engine, the operation stops and `DCRED-034` applies.
+  - Between two phases of planning, the run is discarded and no plan is
+    published.
   - Between two stages of deploy, the next stage is recorded as failed and
     inspection is required.
   - After the last engine, `executionOutcome` stays unchanged, and a plan is
@@ -215,13 +221,16 @@ codes, checks, and the OpenBao protocol are defined by
 
   | Refusal | Diagnostic |
   |---|---|
-  | A document violates its schema, also in an unbound profile | The one of `ainfra@v1` for an invalid document of this kind |
-  | Reserved or duplicate destination, duplicate slot, unknown slot in a binding, needed slot without binding | `AINFRA-E6001` |
-  | Unknown bound profile, `minimumLifetime` below 2 minutes, HTTP to a remote address; the last two also in an unbound profile | `AINFRA-E6002` |
+  | Schema violation in `spec.credentials` or `spec.credentialBindings`, reserved or duplicate destination, duplicate slot, unknown slot in a binding, needed slot without binding | `AINFRA-E6001` |
+  | Unknown bound profile. Also in an unbound profile: schema violation, `minimumLifetime` below 2 minutes, HTTP to a remote address | `AINFRA-E6002` |
   | Untrusted place of profiles (`DCRED-012`), unsafe owner, type, permissions, or size of a file (`DCRED-029`) | `AINFRA-E6003` |
   | `sops` missing or too old | `AINFRA-E6004` |
   | Missing file, unset variable, unacceptable value, timeout, changed file during decryption, or any other failure of the source | `AINFRA-E6005` |
   | Different authority or version, or a plan record without `credentials` for a template with slots | `AINFRA-E6006` |
+
+  Other schema violations keep the behavior of `ainfra@v1`. In `ainfra doctor
+  environment`, `DCRED-014` takes precedence. Doctor reports the code in a
+  finding and keeps the exit status rules of `ainfra@v1`.
 - **DCRED-061:** The MCP resource `ainfra://credentials/v1` MUST equal the
   content of `examples/credential-capabilities.json`. It lists no configured
   profile.
@@ -249,8 +258,8 @@ Documentation MUST NOT claim support for anything in this section.
 
 | Data | Class | Handling and retention |
 |---|---|---|
-| Credential value, OpenBao token, JWT | restricted | Memory of the ainfra process and of the consuming child. With `file` delivery also in a private file until the child ends. Never in arguments, configuration, records, results, or logs. |
-| Profile (address, path, role, file names) | internal | Operator configuration. Results in text, JSON, and MCP contain only the profile name and provider. |
+| Credential value, OpenBao token, JWT | restricted | Memory of the ainfra process and of the consuming child. With `file` delivery also in a private file until the phase ends. Never in arguments, configuration, records, results, or logs. |
+| Profile (address, path, role, file names) | internal | Operator configuration. Results in text, JSON, and MCP contain no field of a profile. A diagnostic message MAY name the slot, the profile, and the provider, and nothing else. |
 | Plan binding (authority and version) | internal | Owner-only run evidence, kept and deleted with the run. |
 
 A credential needs only the provider rights that the template documents

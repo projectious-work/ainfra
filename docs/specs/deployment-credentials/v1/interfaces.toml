@@ -66,15 +66,15 @@ scope = "deployment"
 codes = ["AINFRA-E6001"]
 fail = "A slot is invalid, or a binding names an undeclared slot."
 warning = "A slot has no binding."
-skip = "The template is not locked, or declares no slot."
+skip = "The template is not locked, or neither slots nor bindings exist."
 
 [[doctor_check]]
 check = "deployment.credential-profiles"
 scope = "deployment"
 codes = ["AINFRA-E6002", "AINFRA-E6003", "AINFRA-E6005"]
-fail = "A bound profile is unknown or invalid, or one of its files is missing or unsafe."
+fail = "A bound profile is unknown, any profile is invalid, or a file of a bound profile is missing or unsafe."
 warning = "The variable of an environment profile is not set."
-skip = "No slot is bound."
+skip = "No configuration file contains profiles, and no slot is bound."
 
 [[doctor_check]]
 check = "deployment.credential-configuration"
