@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -117,7 +116,7 @@ printf '%s\n' '{"event":"playbook_on_stats","event_data":{"changed":{},"dark":{}
 				}
 				return len(value), nil
 			}},
-		now: func() time.Time { return now }, authorizationUses: &sync.Map{},
+		now: func() time.Time { return now },
 	}
 	deploymentContract := session.InspectDeployment()
 	if deploymentContract.Name != "mcp-plan" ||
@@ -391,7 +390,7 @@ spec:
 	now := time.Date(2026, 8, 16, 12, 0, 0, 0, time.UTC)
 	session := MCPServeSession{Project: output.Deployment{Name: "mcp-template-race", Root: projectRoot},
 		project: deployment, cacheRoot: filepath.Join(root, "cache"), now: func() time.Time { return now },
-		authorizationUses: &sync.Map{}}
+		runsRoot: filepath.Join(t.TempDir(), "runs")}
 	plan, err := session.PlanTemplateLock(context.Background(), "lock")
 	if err != nil {
 		t.Fatal(err)
@@ -435,7 +434,7 @@ spec:
 	now := time.Date(2026, 8, 16, 12, 0, 0, 0, time.UTC)
 	session := MCPServeSession{Project: output.Deployment{Name: "mcp-reconcile", Root: root},
 		project: deployment, cacheRoot: t.TempDir(), now: func() time.Time { return now },
-		authorizationUses: &sync.Map{}}
+		runsRoot: filepath.Join(t.TempDir(), "runs")}
 	plan, err := session.PlanReconciliation()
 	if err != nil {
 		t.Fatal(err)

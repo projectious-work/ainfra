@@ -114,9 +114,10 @@ var topics = []Topic{
 		Procedure: []string{
 			"Call ainfra.doctor.deployment and resolve every failure.",
 			"Call ainfra.plan.create with intent apply.",
+			"Call ainfra.plan.explain for the number of changes. The approver must still review the saved plan.",
 			approvalStep,
 			"After any change to the template, lock, or inputs, discard the plan and create a new one."},
-		NextOperations: []string{"ainfra.doctor.deployment", "ainfra.plan.create", "ainfra.status"},
+		NextOperations: []string{"ainfra.doctor.deployment", "ainfra.plan.create", "ainfra.plan.explain"},
 		Evidence:       []string{"The result contains runId, planDigest, templateDigest and inputDigest."},
 		References:     []Reference{planSchema}},
 	{Entry: Entry{"deploy", "Execute one approved plan and inspect the result."}, Session: deploymentSession,
@@ -142,11 +143,12 @@ var topics = []Topic{
 	{Entry: Entry{"recover", "Handle failed or interrupted operations safely."}, Session: "ainfra mcp serve --stdio --project PATH",
 		Prerequisites: []string{"The retained run directory. Do not delete it."},
 		Procedure: []string{
-			"Call ainfra.status and ainfra.doctor.run.",
-			"Treat inspection-required as unknown: infrastructure may have changed. Never repeat the operation automatically.",
+			"Call ainfra.operation.inspect with the operation ID, also after a lost session. Without an ID, call ainfra.status.",
+			"Call ainfra.doctor.run.",
+			"Treat inspection-required and unresolved as unknown: infrastructure may have changed. Never repeat the operation automatically.",
 			"Have an operator compare the provider and the OpenTofu backend with the expected result.",
 			"Then create a new plan. Do not reuse the old plan or approval."},
-		NextOperations: []string{"ainfra.status", "ainfra.doctor.run", "ainfra.plan.create"},
+		NextOperations: []string{"ainfra.operation.inspect", "ainfra.status", "ainfra.doctor.run", "ainfra.plan.create"},
 		Evidence:       []string{"The operator confirmed the actual provider state before a new plan was approved."},
 		References:     []Reference{runSchema}},
 }

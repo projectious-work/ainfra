@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/projectious-work/ainfra/internal/app"
 	operational "github.com/projectious-work/ainfra/internal/logging"
 )
 
@@ -28,6 +29,8 @@ var (
 type requestLimiter struct {
 	slots chan struct{}
 	audit *requestAudit
+	// session selects the next actions that results may offer.
+	session app.MCPServeSession
 }
 
 func newRequestLimiter(limit int) *requestLimiter {
@@ -48,6 +51,7 @@ func (limiter *requestLimiter) release() { <-limiter.slots }
 func addBoundedTool[In, Out any](server *mcp.Server, limiter *requestLimiter,
 	tool *mcp.Tool, handler mcp.ToolHandlerFor[In, Out],
 ) {
+	classify(tool)
 	mcp.AddTool(server, tool, boundedToolHandler(limiter, tool.Name, handler))
 }
 
@@ -67,6 +71,9 @@ func boundedToolHandler[In, Out any](limiter *requestLimiter,
 			return nil, zero, auditErr
 		}
 		result, output, handlerErr := handler(ctx, request, input)
+		if value, ok := any(&output).(guided); ok {
+			value.guide(limiter.session, tool, input)
+		}
 		failed := handlerErr != nil || result != nil && result.IsError
 		runID := mcpRunID(input)
 		if runID == "" {
@@ -80,21 +87,23 @@ func boundedToolHandler[In, Out any](limiter *requestLimiter,
 func addBoundedResource(server *mcp.Server, limiter *requestLimiter,
 	resource *mcp.Resource, handler mcp.ResourceHandler,
 ) {
-	server.AddResource(resource, func(ctx context.Context,
-		request *mcp.ReadResourceRequest,
-	) (*mcp.ReadResourceResult, error) {
+	server.AddResource(resource, boundedResourceHandler(limiter, resource.URI, handler))
+}
+
+func boundedResourceHandler(limiter *requestLimiter, name string, handler mcp.ResourceHandler) mcp.ResourceHandler {
+	return func(ctx context.Context, request *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
 		if err := limiter.acquire(ctx); err != nil {
 			return nil, err
 		}
 		defer limiter.release()
-		requestID, auditErr := limiter.audit.start(resource.URI, "")
+		requestID, auditErr := limiter.audit.start(name, "")
 		if auditErr != nil {
 			return nil, auditErr
 		}
 		result, handlerErr := handler(ctx, request)
-		auditErr = limiter.audit.finish(resource.URI, "", requestID, handlerErr != nil)
+		auditErr = limiter.audit.finish(name, "", requestID, handlerErr != nil)
 		return result, errors.Join(handlerErr, auditErr)
-	})
+	}
 }
 
 type requestAudit struct {
@@ -144,6 +153,10 @@ func mcpRunID(input any) string {
 	case ApplyInput:
 		if safeCorrelationID(value.PlanID) {
 			return value.PlanID
+		}
+	case OperationInput:
+		if safeCorrelationID(value.OperationID) {
+			return value.OperationID
 		}
 	}
 	return ""

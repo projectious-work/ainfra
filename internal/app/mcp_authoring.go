@@ -112,7 +112,7 @@ func prepareMCPAuthoring(ctx context.Context, request MCPServeRequest,
 	return MCPServeSession{Project: output.Deployment{Name: "authoring", Root: workspace.Root()},
 		workspace: &workspace, settings: settings, environmentDoctor: environment.Result,
 		capabilities: capabilities, authorization: options.Authorization, now: now,
-		authorizationUses: &sync.Map{}, planOptions: clonePlanHostOptions(options.Plan)}, nil
+		runsRoot: settings.Paths.Runs, planOptions: clonePlanHostOptions(options.Plan)}, nil
 }
 
 // DeploymentBound reports whether the session serves one deployment rather
@@ -163,11 +163,17 @@ func (session MCPServeSession) PlanAuthoring(changes []authoring.Change) (author
 func (session MCPServeSession) WriteAuthoringAuthorized(ctx context.Context,
 	request MCPExecutionRequest, changes []authoring.Change,
 ) (MCPAuthoringWriteResult, error) {
+	if err := request.validate(); err != nil {
+		return MCPAuthoringWriteResult{}, err
+	}
 	workspace, err := session.authoringWorkspace()
 	if err != nil {
 		return MCPAuthoringWriteResult{}, err
 	}
-	var authorization MCPAuthorization
+	var (
+		authorization MCPAuthorization
+		finish        func(error) error
+	)
 	plan, written, err := workspace.Commit(request.PlanID, changes, func(plan authoring.Plan) error {
 		verified, err := VerifyMCPAuthorization(ctx, session.authorization, MCPMutationAuthorizationRequest{
 			Approval: request.Approval, ProjectRoot: workspace.Root(), Operation: "authoring-write",
@@ -176,12 +182,13 @@ func (session MCPServeSession) WriteAuthoringAuthorized(ctx context.Context,
 		if err != nil {
 			return err
 		}
-		if _, replay := session.authorizationUses.LoadOrStore(verified.AuthorizationID, struct{}{}); replay {
-			return errors.New("MCP authorization was already consumed")
-		}
 		authorization = verified
-		return nil
+		finish, err = session.beginLocalOperation(request, "authoring-write", plan.PlanDigest, verified)
+		return err
 	})
+	if finish != nil {
+		err = errors.Join(err, finish(err))
+	}
 	return MCPAuthoringWriteResult{Plan: plan, Written: written, Authorization: authorization}, err
 }
 

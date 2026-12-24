@@ -108,6 +108,11 @@ func TestMCPAuthoringToTeardownJourney(t *testing.T) {
 	}
 	approval := approver.Approve(workspace, "authoring-write", plan.PlanID, plan.PlanDigest)
 	author.Must("ainfra.authoring.write", with(approval, "changes", changes), nil)
+	var operation struct{ State string }
+	author.Must("ainfra.operation.inspect", map[string]any{"operationId": plan.PlanID}, &operation)
+	if operation.State != "succeeded" {
+		t.Fatalf("authoring operation = %+v", operation)
+	}
 
 	const mainFile = "templates/minimal-template/tofu/main.tf"
 	revise := func(from, to string) {
@@ -157,11 +162,46 @@ func TestMCPAuthoringToTeardownJourney(t *testing.T) {
 		lock.PlanID, lock.PlanDigest), "operation", "lock"), nil)
 	var saved mcptest.Identity
 	operator.Must("ainfra.plan.create", map[string]any{"intent": "apply"}, &saved)
-	operator.Must("ainfra.apply.execute", approver.Approve(deployment, "apply", saved.RunID, saved.PlanDigest), nil)
+	var explanation struct {
+		State, Effect string
+		Authoritative bool
+	}
+	operator.Must("ainfra.plan.explain", map[string]any{"runId": saved.RunID}, &explanation)
+	if explanation.State != "planned" || explanation.Effect != "changes" || explanation.Authoritative {
+		t.Fatalf("explanation = %+v", explanation)
+	}
+	apply := with(approver.Approve(deployment, "apply", saved.RunID, saved.PlanDigest), "correlationId", "ticket-42")
+	operator.Must("ainfra.apply.execute", apply, nil)
 	if resources := stateResources(t, statePath); resources != 1 {
 		t.Fatalf("resources after apply = %d", resources)
 	}
+
+	// A new session knows the outcome and refuses to repeat the operation.
+	if err := operator.Session.Close(); err != nil {
+		t.Fatal(err)
+	}
+	operator = connectMCP(t, ctx, home, os.Getenv("PATH"), "--project", deployment,
+		"--capability", "planning", "--capability", "deployment", "--capability", "destruction",
+		"--authorization-trust", approver.TrustPath)
+	var applied struct {
+		State     string
+		Approvals []struct{ CorrelationID string }
+	}
+	operator.Must("ainfra.operation.inspect", map[string]any{"operationId": saved.RunID}, &applied)
+	if applied.State != "succeeded" || len(applied.Approvals) != 1 || applied.Approvals[0].CorrelationID != "ticket-42" {
+		t.Fatalf("operation after session loss = %+v", applied)
+	}
+	for _, repeated := range []map[string]any{apply, approver.Approve(deployment, "apply", saved.RunID, saved.PlanDigest)} {
+		if operator.Call("ainfra.apply.execute", repeated, nil) {
+			t.Fatal("an applied plan ran twice")
+		}
+	}
+	operator.Must("ainfra.operation.inspect", map[string]any{"operationId": saved.RunID}, &applied)
+	if applied.State != "succeeded" {
+		t.Fatalf("a refused repetition changed the outcome: %+v", applied)
+	}
 	operator.Must("ainfra.status", map[string]any{}, nil)
+	operator.Must("ainfra.doctor.run", map[string]any{}, nil)
 	operator.Must("ainfra.plan.create", map[string]any{"intent": "destroy"}, &saved)
 	if operator.Call("ainfra.destroy.execute", approver.Approve(deployment, "apply", saved.RunID, saved.PlanDigest), nil) {
 		t.Fatal("apply approval authorized destruction")
@@ -185,7 +225,7 @@ func TestMCPAuthoringReportsMissingToolAsSkippedAndHidesDeploymentTools(t *testi
 	}
 	client := connectMCP(t, ctx, home, t.TempDir(), "--authoring-workspace", workspace, "--capability", "authoring")
 	tools, err := client.Session.ListTools(ctx, nil)
-	if err != nil || len(tools.Tools) != 8 {
+	if err != nil || len(tools.Tools) != 9 {
 		t.Fatalf("authoring registry=%+v err=%v", tools, err)
 	}
 	for _, tool := range tools.Tools {

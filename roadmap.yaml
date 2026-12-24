@@ -163,7 +163,9 @@ groups:
           agent-readable next actions, documentation and positioning, and
           adversarial tests for prompt injection, tool poisoning, shadowing,
           authority escalation, session loss, and self-approval.
-        status: planned
+        status: in_progress
+        specs: [ainfra@v1]
+        devNote: docs/dev-notes/11-agent-native-interface-hardening.md
       - id: "12"
         kind: phase
         title: Deployment credential acquisition and delivery hardening

@@ -1,7 +1,6 @@
 package run
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -29,6 +28,8 @@ type AuthorizationRecord struct {
 	Issuer          string `json:"issuer"`
 	ExpiresAt       string `json:"expiresAt"`
 	RecordedAt      string `json:"recordedAt"`
+	// CorrelationID is opaque caller metadata and grants no authority.
+	CorrelationID string `json:"correlationId,omitempty"`
 }
 
 // LoadAuthorizationBinding strictly reads a plan record without invoking an
@@ -80,16 +81,10 @@ func RecordOperationAuthorization(runsRoot, name string, record AuthorizationRec
 	if err != nil {
 		return fmt.Errorf("resolve authorization evidence: %w", err)
 	}
-	contents, err := json.MarshalIndent(record, "", "  ")
-	if err != nil {
-		return err
-	}
-	file, err := security.CreatePrivateFile(root, name)
-	if err != nil {
+	if err := writePrivate(root, name, record); err != nil {
 		return fmt.Errorf("create authorization evidence: %w", err)
 	}
-	_, writeErr := file.Write(append(contents, '\n'))
-	return errors.Join(writeErr, file.Sync(), file.Close())
+	return nil
 }
 
 // NewAuthorizationRecord builds the closed evidence shape after application
