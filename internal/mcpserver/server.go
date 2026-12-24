@@ -19,6 +19,11 @@ import (
 
 const protocolVersion = "2026-07-28"
 
+var (
+	errUnknownTopic         = errors.New("unknown guide topic")
+	errIncompleteValidation = errors.New("one or more required checks failed or were skipped")
+)
+
 // Options contains composition-root dependencies for one stdio server.
 type Options struct {
 	Build       app.Build
@@ -300,7 +305,7 @@ func Serve(ctx context.Context, request app.MCPServeRequest, options Options) er
 func New(session app.MCPServeSession, options Options) *mcp.Server {
 	logger := slog.New(slog.NewTextHandler(options.Stderr, &slog.HandlerOptions{}))
 	server := mcp.NewServer(&mcp.Implementation{Name: "ainfra", Version: options.Build.Version},
-		&mcp.ServerOptions{Instructions: "Read-only ainfra tools are exposed by default.", Logger: logger})
+		&mcp.ServerOptions{Instructions: "Read-only ainfra tools are exposed by default. Call ainfra.guide for procedures.", Logger: logger})
 	limiter := newRequestLimiter(maxConcurrentRequests)
 	limiter.audit = newRequestAudit(options.Operational, options.Now, session.Project.Name)
 	addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra.version",
@@ -312,6 +317,13 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 			return nil, VersionResult{APIVersion: output.APIVersion, Tool: "ainfra.version",
 				OK: true, Result: app.Version(options.Build), Diagnostics: []diagnostic.Diagnostic{}}, nil
 		})
+	addDoctorEnvironment(server, limiter, session)
+	addGuide(server, limiter)
+	addContractResources(server, limiter)
+	if !session.DeploymentBound() {
+		addAuthoringTools(server, limiter, session)
+		return server
+	}
 	addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra.project.inspect",
 		Description: "Return the immutable project identity selected at server startup.",
 		Annotations: &mcp.ToolAnnotations{Title: "inspect ainfra project", ReadOnlyHint: true,
@@ -440,24 +452,6 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 			}
 			return &mcp.CallToolResult{IsError: len(failed) > 0}, DoctorTemplateResult{
 				APIVersion: output.APIVersion, Tool: "ainfra.doctor.template",
-				OK: len(failed) == 0, Result: &result, Diagnostics: failed,
-			}, nil
-		})
-	addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra.doctor.environment",
-		Description: "Return the environment diagnostic snapshot captured at startup.",
-		Annotations: &mcp.ToolAnnotations{Title: "diagnose ainfra environment", ReadOnlyHint: true,
-			IdempotentHint: true, OpenWorldHint: boolPointer(false)}},
-		func(_ context.Context, _ *mcp.CallToolRequest, _ DoctorEnvironmentInput) (*mcp.CallToolResult,
-			DoctorEnvironmentResult, error) {
-			result := session.DoctorEnvironment()
-			failed := make([]diagnostic.Diagnostic, 0, result.Summary.Fail)
-			for _, finding := range result.Findings {
-				if finding.Status == "fail" {
-					failed = append(failed, finding)
-				}
-			}
-			return &mcp.CallToolResult{IsError: len(failed) > 0}, DoctorEnvironmentResult{
-				APIVersion: output.APIVersion, Tool: "ainfra.doctor.environment",
 				OK: len(failed) == 0, Result: &result, Diagnostics: failed,
 			}, nil
 		})
@@ -709,8 +703,28 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 					Diagnostics: []diagnostic.Diagnostic{}}, nil
 			})
 	}
-	addContractResources(server, limiter)
 	return server
+}
+
+func addDoctorEnvironment(server *mcp.Server, limiter *requestLimiter, session app.MCPServeSession) {
+	addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra.doctor.environment",
+		Description: "Return the environment diagnostic snapshot captured at startup.",
+		Annotations: &mcp.ToolAnnotations{Title: "diagnose ainfra environment", ReadOnlyHint: true,
+			IdempotentHint: true, OpenWorldHint: boolPointer(false)}},
+		func(_ context.Context, _ *mcp.CallToolRequest, _ DoctorEnvironmentInput) (*mcp.CallToolResult,
+			DoctorEnvironmentResult, error) {
+			result := session.DoctorEnvironment()
+			failed := make([]diagnostic.Diagnostic, 0, result.Summary.Fail)
+			for _, finding := range result.Findings {
+				if finding.Status == "fail" {
+					failed = append(failed, finding)
+				}
+			}
+			return &mcp.CallToolResult{IsError: len(failed) > 0}, DoctorEnvironmentResult{
+				APIVersion: output.APIVersion, Tool: "ainfra.doctor.environment",
+				OK: len(failed) == 0, Result: &result, Diagnostics: failed,
+			}, nil
+		})
 }
 
 func addContractResources(server *mcp.Server, limiter *requestLimiter) {

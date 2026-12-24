@@ -35,8 +35,11 @@ The default registry provides read-only tools for:
 - build and contract versions;
 - project, deployment, and verified template inspection;
 - retained status, standardized output, and inventory;
-- deployment, run, template, and environment diagnostics; and
-- published schemas and contract resources.
+- deployment, run, template, and environment diagnostics;
+- published schemas and contract resources; and
+- `ainfra.guide`, a bundled, version-matched index of procedures. Select
+  `create`, `edit`, `validate`, `lock`, `plan`, `deploy`, `destroy`, or
+  `recover`. Guidance never authorizes an operation.
 
 ## Enable optional capabilities
 
@@ -60,6 +63,53 @@ apply, configure, and composed deploy. `destruction` adds destroy execution,
 requires `deployment`, and accepts only an approval with destroy intent.
 Enabling a capability makes tools discoverable; it does not approve a
 mutation.
+
+## Author templates and deployments
+
+An authoring session starts from a private directory instead of a deployment.
+The directory may be empty, but it must belong to a Git repository so that a
+deployment can use a local template beside it:
+
+```sh
+install -d -m 700 infrastructure
+git -C infrastructure init
+ainfra mcp serve --stdio \
+  --authoring-workspace infrastructure \
+  --capability authoring \
+  --authorization-trust path/to/mcp-trust.json
+```
+
+`authoring` cannot be combined with `--project` or another capability. The
+session offers `ainfra.guide`, environment diagnostics, schemas, a complete
+provider-free example, and these tools:
+
+| Tool | Effect |
+|---|---|
+| `ainfra.authoring.inspect` | Lists authored files and their digests. |
+| `ainfra.authoring.read` | Returns one file and its digest. |
+| `ainfra.authoring.plan` | Checks a change set and returns its plan ID and digest. Writes nothing. |
+| `ainfra.authoring.write` | Writes the identical change set after independent approval. |
+| `ainfra.authoring.validate` | Checks contracts, OpenTofu, and Ansible syntax in a private copy. |
+
+Files live below `templates/NAME/` and `deployments/NAME/`. ainfra refuses
+traversal, links, hidden files, state, plans, locks, ainfra configuration,
+key files, and content that contains a private key or a known access-token
+format. This is a safeguard, not a complete secret scan.
+
+Every change names the digest the agent observed, or `absent` for a new file.
+A concurrent edit therefore invalidates the preview. A write needs a signed
+approval with `operation` and `intent` set to `authoring-write` and
+`projectRoot` set to the workspace. If a write fails midway, the result lists
+the files that were already written.
+
+Validation never plans or applies. It does not pass provider credentials to the
+tools, but OpenTofu downloads and runs the providers that the template
+declares, and Ansible reads the template's own configuration. Approve only
+content you would run. A skipped check, for example because `ansible-playbook`
+is missing, never counts as a pass.
+
+After validation, start a separate deployment session for lock, plan, and
+execution.
 
 ## Configure signed approvals
 

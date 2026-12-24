@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/projectious-work/ainfra/internal/authoring"
 	"github.com/projectious-work/ainfra/internal/config"
 	"github.com/projectious-work/ainfra/internal/diagnostic"
 	lockfile "github.com/projectious-work/ainfra/internal/lock"
@@ -28,6 +29,7 @@ import (
 // Protocol-specific types belong to the MCP adapter and must not enter app.
 type MCPServeRequest struct {
 	ProjectPath        string
+	AuthoringWorkspace string
 	Capabilities       []string
 	AuthorizationTrust string
 }
@@ -45,6 +47,7 @@ type MCPServeOptions struct {
 // to protocol adapters. Request handlers cannot replace this root.
 type MCPServeSession struct {
 	Project           output.Deployment
+	workspace         *authoring.Workspace
 	project           project.Deployment
 	runsRoot          string
 	cacheRoot         string
@@ -60,6 +63,8 @@ type MCPServeSession struct {
 }
 
 const (
+	// MCPAuthoringCapability exposes bounded template and deployment authoring.
+	MCPAuthoringCapability = "authoring"
 	// MCPPlanningCapability exposes non-applying planning operations.
 	MCPPlanningCapability = "planning"
 	// MCPDeploymentCapability gates authorized lifecycle mutations.
@@ -747,6 +752,9 @@ func PrepareMCPServe(ctx context.Context, request MCPServeRequest,
 	if err != nil {
 		return MCPServeSession{}, err
 	}
+	if _, enabled := capabilities[MCPAuthoringCapability]; enabled || request.AuthoringWorkspace != "" {
+		return prepareMCPAuthoring(ctx, request, capabilities, options)
+	}
 	planOptions := options.Plan
 	environmentPath := planOptions.Environment["AINFRA_PROJECT"]
 	if request.ProjectPath != "" && environmentPath != "" &&
@@ -804,7 +812,7 @@ func validateMCPCapabilities(requested []string) (map[string]struct{}, error) {
 	capabilities := make(map[string]struct{}, len(requested))
 	for _, capability := range requested {
 		switch capability {
-		case MCPPlanningCapability, MCPDeploymentCapability, MCPDestructionCapability:
+		case MCPAuthoringCapability, MCPPlanningCapability, MCPDeploymentCapability, MCPDestructionCapability:
 		default:
 			return nil, fmt.Errorf("unsupported MCP capability %q", capability)
 		}

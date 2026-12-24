@@ -192,6 +192,7 @@ func runMCPServe(arguments, controlArguments []string, options Options) ExitCode
 	flags.SetOutput(io.Discard)
 	stdio := flags.Bool("stdio", false, "serve MCP over standard input and output")
 	projectPath := flags.String("project", "", "allowed project root")
+	authoringWorkspace := flags.String("authoring-workspace", "", "allowed authoring root")
 	authorizationTrust := flags.String("authorization-trust", "",
 		"trusted MCP authorization issuer store")
 	capabilities := make([]string, 0, 3)
@@ -208,11 +209,14 @@ func runMCPServe(arguments, controlArguments []string, options Options) ExitCode
 	if !*stdio {
 		return failInvocation(arguments, "mcp serve requires --stdio", options.IO)
 	}
+	if *projectPath != "" && *authoringWorkspace != "" {
+		return failInvocation(arguments, "--project and --authoring-workspace are mutually exclusive", options.IO)
+	}
 	if options.MCPServe == nil {
 		return failInvocation(arguments, "MCP server mode is unavailable", options.IO)
 	}
 	if err := options.MCPServe(context.Background(), app.MCPServeRequest{
-		ProjectPath: *projectPath, Capabilities: capabilities,
+		ProjectPath: *projectPath, AuthoringWorkspace: *authoringWorkspace, Capabilities: capabilities,
 		AuthorizationTrust: *authorizationTrust,
 	}); err != nil {
 		_, _ = fmt.Fprintf(options.IO.Stderr, "AINFRA-E5001: MCP server failed: %s\n", err)
@@ -1023,7 +1027,7 @@ func splitInvocation(arguments []string) (
 			continue
 		}
 		if argument == "--config" || argument == "--project" ||
-			argument == "--authorization-trust" || argument == "--plan" ||
+			argument == "--authorization-trust" || argument == "--authoring-workspace" || argument == "--plan" ||
 			argument == "--run" || argument == "--source" || argument == "--stream" ||
 			argument == "--capability" {
 			controlArguments = append(controlArguments, argument)
@@ -1052,6 +1056,7 @@ func stringsHasControlPrefix(argument string) bool {
 	return strings.HasPrefix(argument, "--config=") ||
 		strings.HasPrefix(argument, "--project=") ||
 		strings.HasPrefix(argument, "--authorization-trust=") ||
+		strings.HasPrefix(argument, "--authoring-workspace=") ||
 		strings.HasPrefix(argument, "--capability=") ||
 		strings.HasPrefix(argument, "--plan=") ||
 		strings.HasPrefix(argument, "--run=")

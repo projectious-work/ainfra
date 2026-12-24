@@ -113,7 +113,7 @@ func validMCPAuthorizationRequest(request MCPMutationAuthorizationRequest) bool 
 		return request.Intent == "destroy"
 	case "reconcile":
 		return request.Intent == "reconcile"
-	case "template-lock", "template-update":
+	case "template-lock", "template-update", "authoring-write":
 		return request.Intent == request.Operation
 	default:
 		return false

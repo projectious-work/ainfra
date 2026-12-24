@@ -7,6 +7,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+
+- Added MCP authoring sessions: an agent can create, revise, and validate
+  native templates and deployments in one operator-selected workspace. Writes
+  need an independent signed approval and unchanged content.
+- Added `ainfra.guide` with bundled, version-matched procedures and a
+  provider-free example.
+
 ### Changed
 
 - Specifications moved to `docs/specs/`, development notes to
