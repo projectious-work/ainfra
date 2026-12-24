@@ -336,3 +336,32 @@ groups:
           deployment provenance to current attested infrastructure without
           making ainfra the workload or secret-management authority.
         status: idea
+
+  - id: gitops-handover
+    title: GitOps handover
+    note: from provisioned cluster to self-reconciling cluster
+    items:
+      - id: "27"
+        kind: phase
+        title: GitOps bootstrap with Flux
+        summary: >-
+          Let one reviewed deployment lead to a cluster that fills itself from
+          an existing, separately operated Git repository. Template-owned
+          Ansible content installs a pinned Flux once, delivers a read-only
+          repository credential, publishes non-secret infrastructure facts to
+          the cluster, verifies the first sync, and hands ownership to Flux.
+          Teardown reports provider resources created from inside the cluster
+          before servers are destroyed. ainfra neither hosts Git nor
+          reconciles workloads.
+        status: idea
+        dependencies: ["12"]
+      - id: "28"
+        kind: phase
+        title: Argo CD bootstrap and central registration
+        summary: >-
+          Offer Argo CD as the alternative to Flux under the same handover,
+          credential, and teardown rules, either installed in the new cluster
+          or by registering that cluster with an existing central Argo CD
+          through the non-secret target description.
+        status: idea
+        dependencies: ["13", "27"]
