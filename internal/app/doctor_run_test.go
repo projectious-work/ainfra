@@ -3,94 +3,72 @@ package app_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/projectious-work/ainfra/internal/app"
 )
 
-func TestDoctorRunSkipsWhenNoEvidenceIsRetained(t *testing.T) {
+func TestDoctorRunDiagnosesLatestRunOfTheDeployment(t *testing.T) {
 	t.Parallel()
-	root := runDeployment(t)
-	response, err := app.DoctorRun(
-		app.DoctorRunRequest{Target: root}, runDoctorOptions(t),
+	const (
+		plan    = `{"schemaVersion":1,"deployment":{"name":"run-example"}}`
+		started = `{"schemaVersion":1,"operation":"apply","state":"started","occurredAt":"2026-08-12T12:00:00Z"}`
+		done    = `{"schemaVersion":1,"operation":"apply","state":"succeeded","occurredAt":"2026-08-12T12:01:00Z"}`
 	)
-	if err != nil {
-		t.Fatalf("doctor run: %v", err)
-	}
-	if response.Result.Summary.Skip != 1 ||
-		response.Result.Findings[0].Status != "skip" {
-		t.Fatalf("unexpected response: %#v", response.Result)
-	}
-}
-
-func TestDoctorRunValidatesLatestRetainedEvidence(t *testing.T) {
-	t.Parallel()
-	root := runDeployment(t)
-	runRoot := filepath.Join(root, ".ainfra", "runs", "20260812T120000Z-example")
-	if err := os.MkdirAll(runRoot, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	write(t, filepath.Join(runRoot, "run.json"), "{}\n")
-	write(t, filepath.Join(runRoot, "events.jsonl"), "{}\n")
-	if err := os.Chmod(filepath.Join(runRoot, "run.json"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(filepath.Join(runRoot, "events.jsonl"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	response, err := app.DoctorRun(
-		app.DoctorRunRequest{Target: root}, runDoctorOptions(t),
-	)
-	if err != nil {
-		t.Fatalf("doctor run: %v", err)
-	}
-	if response.Result.Summary.Pass != 1 ||
-		response.Result.Findings[0].Status != "pass" {
-		t.Fatalf("unexpected response: %#v", response.Result)
-	}
-}
-
-func TestDoctorRunRejectsNonOwnerOnlyEvidence(t *testing.T) {
-	t.Parallel()
-	root := runDeployment(t)
-	runRoot := filepath.Join(root, ".ainfra", "runs", "20260812T120000Z-example")
-	if err := os.MkdirAll(runRoot, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	write(t, filepath.Join(runRoot, "run.json"), "{}\n")
-	write(t, filepath.Join(runRoot, "events.jsonl"), "{}\n")
-	if err := os.Chmod(filepath.Join(runRoot, "run.json"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	response, err := app.DoctorRun(
-		app.DoctorRunRequest{Target: root}, runDoctorOptions(t),
-	)
-	if err != nil {
-		t.Fatalf("doctor run: %v", err)
-	}
-	if response.Result.Summary.Fail != 1 ||
-		response.Result.Findings[0].Status != "fail" {
-		t.Fatalf("unexpected response: %#v", response.Result)
-	}
-}
-
-func TestDoctorRunFailsIncompleteLatestEvidence(t *testing.T) {
-	t.Parallel()
-	root := runDeployment(t)
-	runRoot := filepath.Join(root, ".ainfra", "runs", "20260812T120000Z-example")
-	if err := os.MkdirAll(runRoot, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	write(t, filepath.Join(runRoot, "run.json"), "{}\n")
-	response, err := app.DoctorRun(
-		app.DoctorRunRequest{Target: root}, runDoctorOptions(t),
-	)
-	if err != nil {
-		t.Fatalf("doctor run: %v", err)
-	}
-	if response.Result.Summary.Fail != 1 ||
-		response.Result.Findings[0].Status != "fail" {
-		t.Fatalf("unexpected response: %#v", response.Result)
+	type files map[string]string
+	const older, newer = "20260812T120000Z-example", "20260813T120000Z-example"
+	for name, test := range map[string]struct {
+		runs   map[string]files
+		mode   os.FileMode
+		status string
+		path   string
+	}{
+		"nothing retained": {status: "skip"},
+		"planned only":     {runs: map[string]files{older: {"plan-record.json": plan, "run.json": "{}"}}, status: "pass", path: older},
+		"succeeded": {runs: map[string]files{older: {"plan-record.json": plan, "run.json": "{}",
+			"events.jsonl": started + "\n" + done + "\n"}}, status: "pass", path: older},
+		"no outcome": {runs: map[string]files{older: {"plan-record.json": plan, "run.json": "{}",
+			"events.jsonl": started + "\n"}}, status: "warning", path: older},
+		"invalid events": {runs: map[string]files{older: {"plan-record.json": plan, "run.json": "{}",
+			"events.jsonl": "{}\n"}}, status: "fail", path: older + "/events.jsonl"},
+		"incomplete": {runs: map[string]files{older: {"plan-record.json": plan}}, status: "fail", path: older + "/run.json"},
+		"not owner-only": {runs: map[string]files{older: {"plan-record.json": plan, "run.json": "{}"}},
+			mode: 0o755, status: "fail", path: older},
+		"other deployment is newer": {runs: map[string]files{
+			older: {"plan-record.json": plan, "run.json": "{}"},
+			newer: {"plan-record.json": strings.Replace(plan, "run-example", "other", 1)},
+		}, status: "pass", path: older},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			options := runDoctorOptions(t)
+			options.RunDirectory = t.TempDir()
+			for id, contents := range test.runs {
+				root := filepath.Join(options.RunDirectory, id)
+				if err := os.Mkdir(root, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				for file, content := range contents {
+					if err := os.WriteFile(filepath.Join(root, file), []byte(content), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if test.mode != 0 {
+					if err := os.Chmod(root, test.mode); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			response, err := app.DoctorRun(app.DoctorRunRequest{Target: runDeployment(t)}, options)
+			if err != nil {
+				t.Fatalf("doctor run: %v", err)
+			}
+			finding := response.Result.Findings[0]
+			if finding.Status != test.status || finding.Path != test.path {
+				t.Fatalf("finding = %+v, want status %q and path %q", finding, test.status, test.path)
+			}
+		})
 	}
 }
 

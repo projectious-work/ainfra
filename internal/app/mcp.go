@@ -264,7 +264,7 @@ func (session MCPServeSession) DoctorDeployment() (output.Doctor, error) {
 // DoctorRun validates the latest retained evidence layout beneath the fixed
 // startup project without reading infrastructure state.
 func (session MCPServeSession) DoctorRun() output.Doctor {
-	return diagnoseLatestRun(session.project.Target.Root)
+	return diagnoseLatestRun(session.runsRoot, session.Project.Name)
 }
 
 // DoctorTemplate diagnoses only the verified template bound to the startup

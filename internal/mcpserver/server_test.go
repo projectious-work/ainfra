@@ -175,7 +175,7 @@ spec:
 	}
 	value, ok = result.StructuredContent.(map[string]any)
 	runDoctor, runDoctorOK := value["result"].(map[string]any)
-	if result.IsError || !ok || !runDoctorOK || runDoctor["scope"] != "run" {
+	if !result.IsError || !ok || !runDoctorOK || runDoctor["scope"] != "run" {
 		t.Fatalf("unexpected run doctor result: %#v", result)
 	}
 	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.doctor.template"})

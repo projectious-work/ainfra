@@ -35,6 +35,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   and `ainfra destroy` reported success while all resources kept running.
 - The Hetzner Kubernetes baseline example now declares a `backend.hcl` with an
   absolute state path, so state survives across runs.
+- `ainfra doctor run` now reads the configured run directory. Previously, it
+  looked below the deployment, where ainfra stores no runs, and always
+  reported that nothing was retained. It also warns when the latest run has no
+  conclusive outcome.
 
 ## [1.0.0-alpha.9] - 2026-08-22
 
