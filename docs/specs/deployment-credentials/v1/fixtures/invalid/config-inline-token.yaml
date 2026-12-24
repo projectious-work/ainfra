@@ -1,4 +1,6 @@
-# ~/.config/ainfra/config.yaml
+# Must be refused.
+apiVersion: ainfra.projectious.work/v1
+kind: CLIConfig
 credentialProfiles:
   operator-hcloud:
     provider: openbao
@@ -7,6 +9,7 @@ credentialProfiles:
       method: jwt
       role: ainfra-deployer
       jwtFile: /run/secrets/identity.jwt
+      token: not-allowed
     engine: kv-v2
     mount: infrastructure
     path: hetzner/production
@@ -14,4 +17,9 @@ credentialProfiles:
   local-hcloud:
     provider: sops
     file: /home/operator/secrets/hetzner.enc.yaml
-    key: [hcloud, token]
+    key:
+    - hcloud
+    - token
+  shell-hcloud:
+    provider: environment
+    variable: HCLOUD_TOKEN

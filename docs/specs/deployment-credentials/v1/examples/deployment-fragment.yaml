@@ -1,4 +1,0 @@
-# ainfra.yaml
-spec:
-  credentialBindings:
-    hcloud-api: operator-hcloud

@@ -1,40 +1,65 @@
 # Requirements
 
 The words **MUST**, **MUST NOT**, and **MAY** are normative requirement levels.
-File formats are defined by the schemas in [schemas/](schemas/), result fields
-and codes by [interfaces.toml](interfaces.toml).
+File formats are defined by the schemas in [schemas/](schemas/). Result fields,
+codes, checks, and the OpenBao protocol are defined by
+[interfaces.toml](interfaces.toml).
+
+## Contract
+
+- **DCRED-001:** The schemas of this version replace the schemas of the same
+  name in `ainfra@v1`. `apiVersion` stays `ainfra.projectious.work/v1`, and the
+  plan record keeps `schemaVersion: 1`. A document without the new fields stays
+  valid and needs no migration.
+- **DCRED-002:** The binary MUST embed these schemas and serve them at the
+  existing addresses `ainfra://schemas/v1/NAME`.
 
 ## Slots
 
-- **DCRED-001:** A template MAY declare slots in `spec.credentials`. Each slot
+- **DCRED-005:** A template MAY declare slots in `spec.credentials`. Each slot
   MUST name its lifecycle phases, one consuming engine, and one delivery.
-- **DCRED-002:** Slot names and delivery destinations MUST be unique within a
-  template for the same engine.
-- **DCRED-003:** Engine `tofu` MUST accept only the phases `init`, `plan`,
-  `apply`, and `destroy`. Engine `ansible` MUST accept only `configure`, which
-  includes the check-mode verification.
-- **DCRED-004:** A destination MUST be refused when it is reserved: `HOME`,
-  `PATH`, `SHELL`, `ENV`, `BASH_ENV`, `SSL_CERT_FILE`, `SSL_CERT_DIR`; any name
-  starting with `LD_`, `DYLD_`, `PYTHON`, or `ANSIBLE_`; and any name starting
-  with `TF_` except `TF_TOKEN_*`, `TF_HTTP_USERNAME`, and `TF_HTTP_PASSWORD`.
-- **DCRED-005:** When a template declares at least one slot, its engines MUST
+- **DCRED-006:** Slot names MUST be unique within a template. Delivery
+  destinations MUST be unique within an engine.
+- **DCRED-007:** A phase MUST give its slots to exactly these child processes:
+
+  | Phase | Engine | Child processes |
+  |---|---|---|
+  | `init` | `tofu` | `tofu init` with the configured backend |
+  | `plan` | `tofu` | `tofu plan` with either intent, and `tofu show` |
+  | `apply` | `tofu` | `tofu apply` of an apply plan |
+  | `output` | `tofu` | `tofu output` |
+  | `destroy` | `tofu` | `tofu apply` of a destroy plan |
+  | `configure` | `ansible` | Ansible Runner, normal and check mode |
+
+  Every other child, including version queries, validation, doctor, and
+  authoring, MUST NOT receive a credential.
+- **DCRED-008:** A destination MUST be refused when it is reserved. Reserved
+  are, regardless of letter case: `HOME`, `PATH`, `SHELL`, `ENV`, `BASH_ENV`,
+  `IFS`, `TMPDIR`, `LANG`, `SSL_CERT_FILE`, `SSL_CERT_DIR`, `NODE_OPTIONS`; names
+  starting with `LC_`, `LD_`, `DYLD_`, `PYTHON`, `PERL`, `GIT_`, `ANSIBLE_`,
+  `AINFRA_`, or `TF_`; and names ending in `_PROXY`. Exceptions are
+  `TF_TOKEN_*`, `TF_HTTP_USERNAME`, and `TF_HTTP_PASSWORD`.
+- **DCRED-009:** When a template declares at least one slot, its engines MUST
   receive only declared credentials. When it declares none, ainfra MUST keep
   the behavior of `ainfra@v1` and pass `HCLOUD_TOKEN` to OpenTofu if it is set.
 
 ## Bindings and profiles
 
-- **DCRED-010:** A deployment MAY bind a slot to a profile name in
+- **DCRED-010:** A deployment binds slots to profile names in
   `spec.credentialBindings`. A binding for an undeclared slot MUST be refused.
-- **DCRED-011:** A slot without a binding MUST use the native source with the
-  delivery destination as its variable name.
-- **DCRED-012:** Profiles MUST be read only from the system and user
-  configuration layers and from a file selected with `--config` or
-  `AINFRA_CONFIG`. `credentialProfiles` in `ainfra.config.yaml` of a deployment
-  MUST be refused with exit code 4.
+- **DCRED-011:** A lifecycle command MUST refuse a slot that it needs and that
+  has no binding.
+- **DCRED-012:** Profiles MUST come only from the system file, the user file, or
+  the file selected with `--config` or `AINFRA_CONFIG`. A file that contains
+  profiles MUST be outside the deployment and the template source. It MUST be
+  owned by the current user or root, and neither the file nor its directory may
+  be writable by group or others.
 - **DCRED-013:** A profile defined in several layers MUST be taken completely
   from the highest layer. Fields MUST NOT be merged.
-- **DCRED-014:** When a configuration file that contains profiles is writable
-  by its group or by others, ainfra MUST refuse it with exit code 4.
+- **DCRED-014:** Lifecycle commands and `ainfra doctor deployment` MUST refuse a
+  violation of `DCRED-012` with `AINFRA-E6003`. `ainfra doctor environment` MUST
+  list `credentialProfiles` of a project file in `rejectedProjectSettings` with
+  `AINFRA-E2107`, as `ainfra@v1` defines for other prohibited settings.
 - **DCRED-015:** An MCP request, template, or deployment MUST NOT select a
   provider, address, path, file, or executable.
 
@@ -42,104 +67,189 @@ and codes by [interfaces.toml](interfaces.toml).
 
 - **DCRED-020 (`environment`):** ainfra MUST read the named variable from its
   own environment. An unset or empty variable is an acquisition failure.
-- **DCRED-021 (`sops`):** ainfra MUST run the configured `sops` executable
-  without a shell as `sops decrypt --extract EXPRESSION FILE`. It MUST build
-  EXPRESSION from the `key` list and MUST keep the output in memory.
+- **DCRED-021 (`sops`):** ainfra MUST run the `sops` executable, version 3.9.0
+  or later, without a shell as `sops decrypt --extract EXPRESSION FILE`.
+  EXPRESSION is the concatenation of `["NAME"]` for a name and `[N]` for an
+  index of the `key` list. A name containing `"`, `\`, `[`, `]`, or a control
+  character MUST be refused. The output stays in memory. The child MUST be
+  stopped after 60 seconds.
 - **DCRED-022 (`sops`):** The child MUST receive only `HOME`, `PATH`,
   `GNUPGHOME`, `XDG_CONFIG_HOME`, `SSL_CERT_FILE`, `SSL_CERT_DIR`, and variables
   listed in the profile field `passEnvironment`.
-- **DCRED-023 (`openbao`):** ainfra MUST use HTTPS with certificate
-  verification. It MUST accept plain HTTP only for a loopback address, and it
-  MUST NOT follow redirects to another origin.
-- **DCRED-024 (`openbao`):** With `auth.method: token-file`, ainfra MUST read
+- **DCRED-023 (`sops`):** ainfra MUST compute the digest of the encrypted file
+  before and after decryption and fail when they differ.
+- **DCRED-024 (`openbao`):** ainfra MUST use HTTPS with TLS 1.2 or later and
+  certificate verification. `caFile` replaces the system roots. Plain HTTP is
+  accepted only for `127.0.0.0/8`, `::1`, and `localhost`. ainfra MUST NOT
+  follow redirects and MUST NOT use a proxy.
+- **DCRED-025 (`openbao`):** ainfra MUST use the operations in
+  `[openbao.operations]`. Each request MUST time out after 10 seconds. Requests
+  that read MUST be repeated at most twice, after a connection error or a
+  status of 500 or higher. Login, renewal, and revocation follow the same rule.
+- **DCRED-026 (`openbao`):** With `auth.method: token-file`, ainfra MUST read
   the token from the file at every acquisition. With `auth.method: jwt`, it
-  MUST log in with the role and the JWT read from `auth.jwtFile`.
-- **DCRED-025 (`openbao`):** ainfra MUST read `field` from the KV version 2
-  secret or from the dynamic secret at `path`, as selected by `engine`.
-- **DCRED-026:** A value MUST be between 1 byte and 64 KiB and MUST NOT contain
-  a NUL byte. For environment delivery, one trailing line break is removed and
-  any other line break is refused.
+  MUST log in with the role and the JWT read from `auth.jwtFile`. Both files
+  MAY be symbolic links. The target MUST be a regular file of at most 64 KiB
+  that group and others cannot write. A token file MUST also not be readable by
+  others.
+- **DCRED-027 (`openbao`):** ainfra MUST read `field` from the KV version 2
+  secret or from the dynamic secret at `path`, as selected by `engine`. A
+  missing field, or a field that is not a string, is an acquisition failure.
+- **DCRED-028:** A value MUST have between 8 bytes and 64 KiB and MUST NOT
+  contain a NUL byte. For `environment` delivery, one trailing line break is
+  removed and any other line break is refused.
 
 ## Acquisition and delivery
 
-- **DCRED-030:** ainfra MUST acquire a credential only for an operation with a
-  phase that the slot declares, and only after all other checks of that
-  operation passed.
-- **DCRED-031:** For apply, configure, deploy, and destroy through MCP, ainfra
-  MUST acquire and verify credentials before it consumes the approval.
-- **DCRED-032:** `environment` delivery MUST set the value only in the
-  consuming child process.
-- **DCRED-033:** `file` delivery MUST write the value to a new file with mode
-  0600 in a new directory with mode 0700, and set the destination variable to
-  its path. The directory MUST be below `XDG_RUNTIME_DIR` when that is set and
-  private, and otherwise below the run storage. It MUST NOT be in the run
-  workspace or the deployment.
-- **DCRED-034:** ainfra MUST remove delivered files when the child ends, after
+- **DCRED-030:** ainfra MUST acquire a credential only for an operation that
+  needs it, and only after every check that needs no credential has passed.
+- **DCRED-031:** While planning, ainfra MUST also resolve authority and version
+  of the slots that the planned apply or destroy needs. A value acquired only
+  for this purpose MUST NOT be delivered and MUST be discarded before OpenTofu
+  starts.
+- **DCRED-032:** Through MCP, ainfra MUST acquire and compare credentials before
+  it consumes the approval.
+- **DCRED-033:** Deploy MUST acquire and compare the credentials of all its
+  phases before `tofu apply` starts, and MUST acquire and compare the
+  credentials of `output` and `configure` again directly before these stages.
+- **DCRED-034:** A failure before the first engine starts MUST leave the plan
+  and the approval usable. A failure at a later stage MUST record that stage as
+  failed and require inspection.
+- **DCRED-035:** `environment` delivery MUST set the value only for the child
+  processes of `DCRED-007`.
+- **DCRED-036:** `file` delivery MUST write the value to a new file with mode
+  0600 in a new directory with mode 0700 and set the destination variable to
+  its path. The directory MUST be below `XDG_RUNTIME_DIR` when that directory
+  is owned by the current user with mode 0700, and otherwise below the run
+  storage. It MUST NOT be in the run workspace or the deployment.
+- **DCRED-037:** ainfra MUST remove delivered files when the child ends, after
   success, failure, cancellation, and a handled signal.
-- **DCRED-035:** When ainfra was killed, the next command that delivers a
-  credential, and `ainfra doctor environment`, MUST remove files left by
-  processes that no longer run.
-- **DCRED-036:** ainfra MUST redact every acquired value, also in its base64,
-  URL-encoded, and JSON-escaped form, from diagnostics, results, logs, and
-  rendered engine output. Raw engine evidence keeps the rules of `ainfra@v1`.
+- **DCRED-038:** The owning process MUST keep a lock on the delivery directory.
+  A directory whose lock can be acquired is stale. The next command that
+  delivers a credential MUST remove stale directories. `ainfra doctor
+  environment` MUST report them and remove them only with `--reconcile`.
+- **DCRED-039:** ainfra MUST redact every acquired value, OpenBao token, and JWT
+  from field values of diagnostics, results, and logs, and from rendered engine
+  output. It MUST also redact these forms of them: standard and URL-safe base64
+  with and without padding, percent-encoding in either letter case, and JSON
+  string escaping. A longer match takes precedence. Raw engine evidence keeps
+  the rules of `ainfra@v1`.
 
 ## Plan binding
 
-- **DCRED-040:** For every slot used while planning or needed by the planned
-  operation, the plan record MUST contain the slot, profile name, provider,
-  delivery, authority, and version defined in [interfaces.toml](interfaces.toml).
-  It MUST NOT contain the value or anything derived from it.
-- **DCRED-041:** Apply and destroy MUST acquire again and compare. A change of
-  profile name, provider, delivery, or authority MUST stop the operation with
-  exit code 5 before the engine starts.
-- **DCRED-042:** A change of version alone MUST stop the operation in the same
-  way unless the profile sets `allowRotation: true`.
-- **DCRED-043:** Authority of a native source MUST be reported as
+- **DCRED-040:** The plan record of a template with slots MUST contain
+  `credentials` with one entry for every slot used while planning or needed by
+  the planned operation, including the later stages of deploy. The list MAY be
+  empty. An entry MUST NOT contain the value or anything derived from it.
+- **DCRED-041:** Apply, destroy, configure, output, and deploy MUST compare the
+  current entry of every slot they use with the recorded one. A difference in
+  any field except `version` MUST stop the operation with `AINFRA-E6006` before
+  the affected engine starts.
+- **DCRED-042:** A difference in `version` MUST stop the operation in the same
+  way. The only exception is an `openbao` profile with `allowRotation: true`.
+- **DCRED-043:** The authority of a native source MUST be reported as
   `operator-managed`. ainfra MUST NOT claim that it verified it.
-- **DCRED-044:** A plan record without credential entries MUST stay valid for a
-  template without slots, and MUST be refused for a template with slots.
+- **DCRED-044:** A plan record without the field `credentials` MUST stay valid
+  for a template without slots, and MUST be refused with exit code 5 for a
+  template with slots.
+- **DCRED-045:** The entry of a SOPS source MUST contain version and digest of
+  the `sops` executable, and a change MUST stop the operation like a change of
+  authority.
 
 ## Lifetime
 
-- **DCRED-050:** When an OpenBao token or lease ends before `minimumLifetime`
-  (default 15 minutes) and cannot be renewed to reach it, ainfra MUST stop
-  before the engine starts.
-- **DCRED-051:** ainfra MUST renew a renewable token or lease when two thirds
-  of its lifetime have passed, for as long as the child runs.
-- **DCRED-052:** When a renewal fails and the remaining lifetime is below one
-  minute, ainfra MUST interrupt the child, record the operation as
-  inspection-required, and exit with code 6.
-- **DCRED-053:** After the child ends, ainfra MUST revoke a lease and a token
-  that it obtained itself. It MUST NOT revoke a token read from a token file.
-- **DCRED-054:** A failed removal or revocation MUST be reported as an error
-  with the original outcome preserved. It MUST NOT be reported as a successful
-  operation.
+- **DCRED-050:** For `kv-v2`, a token that ainfra obtained MUST be revoked
+  directly after the read. `DCRED-051` to `053` do not apply.
+- **DCRED-051:** For `dynamic`, the lifetime is the shorter one of the lease
+  and the token that issued it. A token without expiry does not limit it. When
+  the lifetime ends before `minimumLifetime` and renewal does not reach it,
+  ainfra MUST stop before the engine starts. `minimumLifetime` MUST be at least
+  2 minutes; the default is 15 minutes.
+- **DCRED-052:** While the child runs, ainfra MUST renew the lease, and a token
+  that it obtained itself, when two thirds of the lifetime have passed. It
+  MUST NOT renew a token read from a file.
+- **DCRED-053:** When renewal has failed and less than one minute remains,
+  ainfra MUST interrupt the child, wait at least 30 seconds before it kills
+  it, and require inspection. While planning, it MUST discard the run instead
+  and fail with `AINFRA-E6005`.
+- **DCRED-054:** After the child ends, ainfra MUST revoke the lease and a token
+  that it obtained itself. It MUST NOT revoke a token read from a file.
+- **DCRED-055:** A failed removal or revocation MUST be reported with
+  `AINFRA-E6008`, `ok: false`, and the unchanged `executionOutcome`. A plan is
+  still published.
+- **DCRED-056:** When several failures occur, the exit code MUST be the first
+  that applies of: 6, 5, 4, the code of the engine failure, 1. `AINFRA-E6007`
+  replaces `AINFRA-E0006`; every other diagnostic is listed.
 
 ## Inspection
 
-- **DCRED-060:** `ainfra doctor deployment` MUST check slots, bindings,
-  profiles, and required executables without acquiring a value.
-- **DCRED-061:** The MCP resource `ainfra://credentials/v1` MUST list the
-  supported providers, their authentication methods, delivery forms, and
-  whether authority and version can be verified. It MUST NOT list configured
-  profiles.
+- **DCRED-060:** `ainfra doctor deployment` and `ainfra doctor environment` MUST
+  perform the checks in `[[doctor_check]]` without acquiring a value.
+- **DCRED-061:** The MCP resource `ainfra://credentials/v1` MUST equal the
+  content of `examples/credential-capabilities.json`. It lists no configured
+  profile.
 - **DCRED-062:** The Hetzner Kubernetes baseline MUST declare the slot
-  `hcloud-api` and document the minimum token scope, the direct-tool
-  equivalent, expiry, and teardown.
+  `hcloud-api` for the phases `plan`, `apply`, and `destroy`. Its documentation
+  MUST state the minimum token scope, the direct-tool equivalent, expiry, and
+  teardown.
+- **DCRED-063:** The operator documentation MUST state that an OpenBao source
+  must not be a resource of the deployment that uses it (`AINFRA-CRED-013`).
+  ainfra cannot check this.
+
+## Not supported in this version
+
+Delivery through a pipe, standard input, a socket that ainfra opens, or a
+provider API; OpenBao login methods other than token file and JWT. Of the SOPS
+key types, only age is tested. Others may work through `passEnvironment`.
+Documentation MUST NOT claim support for anything in this section.
 
 ## Security and data
 
-| Data | Class | Handling |
-|---|---|---|
-| Credential value, OpenBao token, JWT | restricted | Memory only, except for `file` delivery (`DCRED-033`). Never in arguments, configuration, records, results, or logs. |
-| Profile (address, path, role, file names) | internal | Operator configuration. Names of profiles may appear in results; addresses and paths appear only in the plan record and in local text output, never in MCP results. |
-| Plan binding | internal | Owner-only run evidence. Contains no value and no digest of one. |
+### Data
 
-| Threat | Control |
+| Data | Class | Handling and retention |
+|---|---|---|
+| Credential value, OpenBao token, JWT | restricted | Memory of the ainfra process and of the consuming child. With `file` delivery also in a private file until the child ends. Never in arguments, configuration, records, results, or logs. |
+| Profile (address, path, role, file names) | internal | Operator configuration. Results in text, JSON, and MCP contain only the profile name and provider. |
+| Plan binding (authority and version) | internal | Owner-only run evidence, kept and deleted with the run. |
+
+A credential needs only the provider rights that the template documents
+(`DCRED-062`). Its expiry is the provider's; for dynamic secrets see
+`DCRED-051`.
+
+### Trust boundaries and access
+
+| Boundary | Authentication and authorization |
 |---|---|
-| A template or deployment redirects a slot to another secret | Profiles come only from operator configuration (`DCRED-012`, `DCRED-015`). |
-| A template injects code through a destination variable | Reserved names (`DCRED-004`). |
-| Another credential is used after review | Comparison before the engine starts (`DCRED-041`, `DCRED-042`); not detectable for native sources (`DCRED-043`). |
-| A value leaks into output | Redaction (`DCRED-036`); values never enter arguments. |
-| A value stays on disk after a crash | Private runtime directory and removal at the next start (`DCRED-033`, `DCRED-035`). |
-| A provider or template reads the value it was given | Not preventable. OpenTofu providers and Ansible run the template's code. Approve only templates you would run, and use narrowly scoped credentials. |
+| Template and deployment to ainfra | None. Both are untrusted and can only name slots and profiles. |
+| Operator configuration to ainfra | File owner and permissions (`DCRED-012`). |
+| ainfra to OpenBao | TLS server certificate; token or JWT. OpenBao policies decide what the identity may read. |
+| ainfra to `sops` and engines | Executable digest; explicit environment. |
+| MCP client to ainfra | The approval of `ainfra@v1`. No request can influence a source. |
+
+Cryptography: TLS 1.2 or later for OpenBao and SHA-256 for digests of
+encrypted files and executables. ainfra implements no decryption; SOPS does.
+A delivered file is plaintext. It lies in the memory-backed runtime directory
+of the user where one exists; otherwise the operator must provide disk
+encryption for the run storage, and the documentation MUST say so.
+
+Not applicable, because ainfra is a local program of one user: tenant
+boundaries, passwords for test access (`SDC-005`), and a key store
+(`SDC-021`), since ainfra owns no key. The delivery
+directory is temporary and must be excluded from backups (`SDC-014`); the
+documentation MUST say so.
+
+### Threats
+
+| STRIDE | Threat | Control |
+|---|---|---|
+| Spoofing | A false OpenBao server collects tokens | `DCRED-024` |
+| Tampering | A template or deployment redirects a slot to another secret | `DCRED-012`, `DCRED-015` |
+| Tampering | A template injects code through a destination variable | `DCRED-008` |
+| Tampering | Another credential is used after review | `DCRED-041`, `DCRED-042`; not detectable for native sources (`DCRED-043`) |
+| Repudiation | Nobody knows which authority was used | `DCRED-040` |
+| Information disclosure | A value leaks into output | `DCRED-039`; values never enter arguments |
+| Information disclosure | A value stays on disk after a crash | `DCRED-036`, `DCRED-038` |
+| Information disclosure | A provider or template reads the value it was given | Not preventable: OpenTofu providers and Ansible run the template's code. Approve only templates you would run and use narrowly scoped credentials. |
+| Denial of service | A source hangs or a lease ends during apply | `DCRED-021`, `DCRED-025`, `DCRED-051` to `053` |
+| Elevation of privilege | Rotation widens the authority | `DCRED-041`, `DCRED-042` |

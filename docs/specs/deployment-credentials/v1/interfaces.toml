@@ -5,48 +5,97 @@ schema = 1
 platforms = ["linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64"]
 not_supported = ["windows"]
 
-[files]
-template = { path = "ainfra-template.yaml", field = "spec.credentials", schema = "schemas/credential-slots.schema.json" }
-deployment = { path = "ainfra.yaml", field = "spec.credentialBindings", schema = "schemas/credential-bindings.schema.json" }
-configuration = { path = "config.yaml", field = "credentialProfiles", schema = "schemas/credential-profiles.schema.json" }
-plan_record = { path = "plan-record.json", field = "credentials", schema = "schemas/credential-plan-binding.schema.json" }
+[[document]]
+path = "ainfra-template.yaml"
+field = "spec.credentials"
+schema = "schemas/template-manifest.schema.json"
+
+[[document]]
+path = "ainfra.yaml"
+field = "spec.credentialBindings"
+schema = "schemas/ainfra.schema.json"
+
+[[document]]
+path = "config.yaml"
+field = "credentialProfiles"
+schema = "schemas/config.schema.json"
+
+[[document]]
+path = "plan-record.json"
+field = "credentials"
+schema = "schemas/plan-record.schema.json"
 
 [configuration]
-# New optional executable. Default: "sops" on PATH.
-executables = ["sops"]
-minimum_lifetime_default = "15m"
-allow_rotation_default = false
+# The executable is a user or system setting like executables.tofu. Default:
+# "sops" on PATH. Doctor environment shows it as effective value.
+key = "executables.sops"
+environment = "AINFRA_SOPS_PATH"
+schema = "schemas/machine-output.schema.json"
+# Profiles are not effective values. Doctor environment lists only the names of
+# files that contain them, as it does for every configuration file.
+profiles_in_doctor_environment = false
 
-[providers.environment]
-authority = "operator-managed"
-authority_verified = false
-version = "none"
+[openbao.headers]
+token = "X-Vault-Token"
+namespace = "X-Vault-Namespace"
 
-[providers.sops]
-# The digest covers the encrypted file, never the value.
-authority = "absolute file path and key list"
-authority_verified = false
-version = "sha256 digest of the encrypted file"
-
-[providers.openbao]
-authentication = ["token-file", "jwt"]
-engines = ["kv-v2", "dynamic"]
-authority = "address, namespace, authentication method, mount, role, entity ID, sorted policies, secret path, field"
-authority_verified = true
-version = "KV version number; none for a dynamic secret"
-
-[delivery]
-forms = ["environment", "file"]
+# MOUNT is the profile field auth.mount for login and mount for secrets. PATH
+# is the profile field path. Every path starts with /v1/.
+[openbao.operations]
+login = { method = "POST", path = "auth/MOUNT/login", request = ["role", "jwt"], response = ["auth.client_token", "auth.lease_duration", "auth.renewable"] }
+lookup = { method = "GET", path = "auth/token/lookup-self", response = ["data.entity_id", "data.policies", "data.ttl", "data.renewable"] }
+read_kv = { method = "GET", path = "MOUNT/data/PATH", response = ["data.data.FIELD", "data.metadata.version"] }
+read_dynamic = { method = "GET", path = "MOUNT/PATH", response = ["data.FIELD", "lease_id", "lease_duration", "renewable"] }
+renew_token = { method = "POST", path = "auth/token/renew-self", response = ["auth.lease_duration"] }
+renew_lease = { method = "POST", path = "sys/leases/renew", request = ["lease_id"], response = ["lease_duration"] }
+revoke_token = { method = "POST", path = "auth/token/revoke-self" }
+revoke_lease = { method = "POST", path = "sys/leases/revoke", request = ["lease_id", "sync"] }
 
 [[mcp_resource]]
 uri = "ainfra://credentials/v1"
 mime_type = "application/json"
-schema = "schemas/credential-capabilities.schema.json"
+content = "examples/credential-capabilities.json"
+
+[[doctor_check]]
+check = "deployment.credential-slots"
+scope = "deployment"
+code = "AINFRA-E6001"
+fail = "A slot is invalid, or a binding names an undeclared slot."
+warning = "A slot has no binding."
+skip = "The template is not locked, or declares no slot."
+
+[[doctor_check]]
+check = "deployment.credential-profiles"
+scope = "deployment"
+code = "AINFRA-E6002"
+fail = "A bound profile is missing or invalid, or its SOPS, token, JWT, or CA file is missing or has unsafe permissions."
+warning = "The variable of an environment profile is not set."
+skip = "No slot is bound."
+
+[[doctor_check]]
+check = "deployment.credential-configuration"
+scope = "deployment"
+code = "AINFRA-E6003"
+fail = "Profiles come from a place that is not trusted."
+skip = "No configuration file contains profiles."
+
+[[doctor_check]]
+check = "deployment.credential-executables"
+scope = "deployment"
+code = "AINFRA-E6004"
+fail = "A bound profile needs sops, and it is missing or older than 3.9.0."
+skip = "No bound profile needs sops."
+
+[[doctor_check]]
+check = "environment.credential-leftovers"
+scope = "environment"
+code = "AINFRA-E6009"
+warning = "A stale delivery directory exists. Reconciliation is available."
 
 [[diagnostic]]
 code = "AINFRA-E6001"
 exit = 2
-meaning = "A slot or binding is invalid."
+meaning = "A slot or binding is invalid, or a needed slot has no binding."
 
 [[diagnostic]]
 code = "AINFRA-E6002"
@@ -61,17 +110,17 @@ meaning = "Profiles come from a place that is not trusted."
 [[diagnostic]]
 code = "AINFRA-E6004"
 exit = 3
-meaning = "The executable of a source is missing."
+meaning = "The executable of a source is missing or too old."
 
 [[diagnostic]]
 code = "AINFRA-E6005"
 exit = 1
-meaning = "A credential could not be acquired or does not live long enough. No engine was started."
+meaning = "A credential could not be acquired or does not live long enough. The affected engine was not started, or the plan was discarded."
 
 [[diagnostic]]
 code = "AINFRA-E6006"
 exit = 5
-meaning = "The credential differs from the reviewed plan. No engine was started."
+meaning = "The credential differs from the reviewed plan. The affected engine was not started."
 
 [[diagnostic]]
 code = "AINFRA-E6007"
@@ -81,4 +130,9 @@ meaning = "Renewal failed while the engine ran. Inspection is required."
 [[diagnostic]]
 code = "AINFRA-E6008"
 exit = 1
-meaning = "A delivered file or lease could not be removed. The result keeps the outcome of the operation."
+meaning = "A delivered file, lease, or token could not be removed. The result keeps the outcome of the operation."
+
+[[diagnostic]]
+code = "AINFRA-E6009"
+exit = 0
+meaning = "A stale delivery directory exists."

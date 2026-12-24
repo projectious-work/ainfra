@@ -1,5 +1,15 @@
-# ainfra-template.yaml
+apiVersion: ainfra.projectious.work/v1
+kind: Template
+metadata:
+  name: hetzner-example
+  version: 1.0.0
 spec:
+  engines:
+    tofu:
+      directory: tofu
+      version: "1.10.6"
+  outputs:
+    inventory: none
   credentials:
     - name: hcloud-api
       description: Hetzner Cloud API token with read and write access to one project
