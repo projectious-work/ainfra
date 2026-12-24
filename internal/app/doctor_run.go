@@ -1,14 +1,18 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"sort"
+	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/projectious-work/ainfra/internal/diagnostic"
 	"github.com/projectious-work/ainfra/internal/output"
 	"github.com/projectious-work/ainfra/internal/project"
+	runstate "github.com/projectious-work/ainfra/internal/run"
 	"github.com/projectious-work/ainfra/internal/security"
 )
 
@@ -40,7 +44,7 @@ func DoctorRun(
 	if err != nil {
 		return DoctorEnvironmentResponse{}, err
 	}
-	result := diagnoseLatestRun(deployment.Target.Root)
+	result := diagnoseLatestRun(effective.Settings.Paths.Runs, deployment.Metadata.Name)
 	return DoctorEnvironmentResponse{
 		Result: result, Format: effective.Settings.UI.Format,
 		OutputStyle: effective.Settings.UI.OutputStyle,
@@ -48,8 +52,8 @@ func DoctorRun(
 	}, nil
 }
 
-func diagnoseLatestRun(deploymentRoot string) output.Doctor {
-	finding := latestRunFinding(deploymentRoot)
+func diagnoseLatestRun(runsRoot, deploymentName string) output.Doctor {
+	finding := latestRunFinding(runsRoot, deploymentName)
 	summary := output.DoctorSummary{}
 	switch finding.Status {
 	case "pass":
@@ -65,87 +69,57 @@ func diagnoseLatestRun(deploymentRoot string) output.Doctor {
 		Findings: []diagnostic.Diagnostic{finding}}
 }
 
-func latestRunFinding(deploymentRoot string) diagnostic.Diagnostic {
-	base := diagnostic.Diagnostic{
-		Code: "AINFRA-E2501", Check: "run.latest-evidence", Scope: "run",
-		Component: "run", Reconciliation: "not_available",
+// latestRunFinding checks the newest run that the shared runs directory holds
+// for one deployment. Paths in the finding are relative to that directory.
+func latestRunFinding(runsRoot, deploymentName string) diagnostic.Diagnostic {
+	finding := func(severity diagnostic.Severity, status, path, message, next string) diagnostic.Diagnostic {
+		return diagnostic.Diagnostic{Code: "AINFRA-E2501", Check: "run.latest-evidence", Scope: "run",
+			Component: "run", Reconciliation: "not_available", Severity: severity, Status: status,
+			Path: path, Message: message, NextAction: next}
 	}
-	root, err := os.OpenRoot(deploymentRoot)
-	if err != nil {
-		base.Severity, base.Status = diagnostic.SeverityError, "fail"
-		base.Message = "deployment root is unreadable"
-		base.NextAction = "Correct deployment-directory permissions."
-		return base
+	entries, err := os.ReadDir(runsRoot)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return finding(diagnostic.SeverityError, "fail", "", "retained run directory is unreadable",
+			"Correct local run-directory permissions.")
 	}
-	defer func() { _ = root.Close() }()
-	runsDirectory, err := root.Open(".ainfra/runs")
-	if errors.Is(err, os.ErrNotExist) {
-		base.Severity, base.Status = diagnostic.SeverityInfo, "skip"
-		base.Message = "no retained run is available"
-		base.NextAction = "Run a lifecycle command before diagnosing retained run evidence."
-		return base
-	}
-	defer func() { _ = runsDirectory.Close() }()
-	entries, err := runsDirectory.ReadDir(-1)
-	if err != nil {
-		base.Severity, base.Status = diagnostic.SeverityError, "fail"
-		base.Message = "retained run directory is unreadable"
-		base.NextAction = "Correct local run-directory permissions."
-		return base
-	}
-	if err != nil {
-		base.Severity, base.Status = diagnostic.SeverityError, "fail"
-		base.Message, base.NextAction = "retained run directory is unreadable", "Correct local run-directory permissions."
-		return base
-	}
-	names := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		if entry.IsDir() && entry.Type()&os.ModeSymlink == 0 {
-			names = append(names, entry.Name())
+	// Run IDs start with their UTC creation time, so the last entry is the newest.
+	for _, entry := range slices.Backward(entries) {
+		if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
+			continue
 		}
-	}
-	if len(names) == 0 {
-		base.Severity, base.Status = diagnostic.SeverityInfo, "skip"
-		base.Message, base.NextAction = "no retained run is available", "Run a lifecycle command before diagnosing retained run evidence."
-		return base
-	}
-	sort.Strings(names)
-	latestName := names[len(names)-1]
-	latestInformation, err := root.Stat(".ainfra/runs/" + latestName)
-	if err != nil || latestInformation.Mode().Perm()&0o077 != 0 {
-		base.Severity, base.Status = diagnostic.SeverityError, "fail"
-		base.Path = ".ainfra/runs/" + latestName
-		base.Message = "latest retained run directory is not owner-only"
-		base.NextAction = "Restrict the retained run directory before reading evidence."
-		return base
-	}
-	for _, file := range []string{"run.json", "events.jsonl"} {
-		path := ".ainfra/runs/" + latestName + "/" + file
-		handle, openErr := root.Open(path)
-		if openErr != nil {
-			base.Severity, base.Status = diagnostic.SeverityError, "fail"
-			base.Path = path
-			base.Message = fmt.Sprintf("latest retained run is missing valid %s", file)
-			base.NextAction = "Preserve the run directory and inspect the interrupted evidence manually."
-			return base
+		id := entry.Name()
+		root := filepath.Join(runsRoot, id)
+		information, err := os.Lstat(root)
+		if err != nil || information.Mode().Perm()&0o077 != 0 {
+			return finding(diagnostic.SeverityError, "fail", id, "retained run directory is not owner-only",
+				"Restrict the retained run directory before reading evidence.")
 		}
-		information, statErr := handle.Stat()
-		closeErr := handle.Close()
-		if statErr != nil || closeErr != nil || !information.Mode().IsRegular() ||
-			information.Mode().Perm()&0o077 != 0 {
-			base.Severity, base.Status = diagnostic.SeverityError, "fail"
-			base.Path = path
-			base.Message = fmt.Sprintf(
-				"latest retained run has missing, invalid, or non-owner-only %s", file,
-			)
-			base.NextAction = "Preserve the run directory and inspect the interrupted evidence manually."
-			return base
+		var plan runstate.PlanRecord
+		if contents, err := readPrivateArtifact(root, "plan-record.json", 1<<20); err != nil ||
+			json.Unmarshal(contents, &plan) != nil || plan.Deployment.Name != deploymentName {
+			// Planning failed before it could bind the run to a deployment.
+			continue
 		}
+		const preserve = "Preserve the run directory and inspect the interrupted evidence manually."
+		if _, err := readPrivateArtifact(root, "run.json", 1<<20); err != nil {
+			return finding(diagnostic.SeverityError, "fail", id+"/run.json",
+				"latest retained run has missing, invalid, or non-owner-only run.json", preserve)
+		}
+		events, err := runstate.ReadEvents(root)
+		if err != nil {
+			return finding(diagnostic.SeverityError, "fail", id+"/events.jsonl",
+				"latest retained run has invalid or non-owner-only events.jsonl", preserve)
+		}
+		if runstate.Unresolved(events) {
+			return finding(diagnostic.SeverityWarning, "warning", id,
+				"latest retained run did not record a conclusive outcome; infrastructure may have changed",
+				"Compare the provider and the OpenTofu backend with the expected result, then create a new plan.")
+		}
+		return finding(diagnostic.SeverityInfo, "pass", id,
+			"latest retained run has the required local evidence files", "")
 	}
-	base.Severity, base.Status = diagnostic.SeverityInfo, "pass"
-	base.Path = ".ainfra/runs/" + latestName
-	base.Message = "latest retained run has the required local evidence files"
-	return base
+	return finding(diagnostic.SeverityInfo, "skip", "", "no retained run is available",
+		"Run a lifecycle command before diagnosing retained run evidence.")
 }
 
 func classifyDoctorLoad(subject string, err error) error {

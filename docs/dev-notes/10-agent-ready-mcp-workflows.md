@@ -10,7 +10,7 @@ Status: in progress. Baseline: `ainfra@v1`.
 | `AINFRA-MCP-014` | `internal/guide` tests; the journey starts from the guide |
 | `AINFRA-MCP-015` | Provider-free journey passes with the compiled server, a real MCP client, and OpenTofu. The certified Hetzner template passes the same journey against the simulated API (`TestHetznerLifecycleThroughMCP`, `scripts/test-infra`). **Open:** a cost-approved lifecycle of the certified provider template |
 
-## Decisions
+## 2026-12-24 Decisions
 
 - One approval covers one complete change set, so an agent does not need an
   approval per file.

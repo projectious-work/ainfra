@@ -12,14 +12,14 @@ import (
 	"github.com/projectious-work/ainfra/internal/output"
 )
 
-// Envelope is the shared versioned result contract of guide and authoring
-// tools.
+// Envelope is the shared versioned result contract of every tool.
 type Envelope[T any] struct {
 	APIVersion  string                  `json:"apiVersion"`
 	Tool        string                  `json:"tool"`
 	OK          bool                    `json:"ok"`
 	Result      *T                      `json:"result"`
 	Diagnostics []diagnostic.Diagnostic `json:"diagnostics"`
+	Guidance    Guidance                `json:"guidance"`
 }
 
 // GuideInput optionally selects one bundled topic.
@@ -59,6 +59,7 @@ type AuthoringWriteInput struct {
 	PlanID   string            `json:"planId" jsonschema:"reviewed authoring plan ID"`
 	Caller   string            `json:"caller" jsonschema:"authenticated caller ID"`
 	Approval string            `json:"approval" jsonschema:"opaque independent approval artifact"`
+	CorrelationInput
 }
 
 // AuthoringValidateInput selects authored objects to validate.
@@ -159,7 +160,7 @@ func addAuthoringTools(server *mcp.Server, limiter *requestLimiter, session app.
 			DestructiveHint: boolPointer(true), IdempotentHint: false, OpenWorldHint: boolPointer(false)}},
 		func(ctx context.Context, _ *mcp.CallToolRequest, input AuthoringWriteInput) (*mcp.CallToolResult, Envelope[app.MCPAuthoringWriteResult], error) {
 			result, err := session.WriteAuthoringAuthorized(ctx, app.MCPExecutionRequest{PlanID: input.PlanID,
-				Caller: input.Caller, Approval: input.Approval}, authoringChanges(input.Changes))
+				Caller: input.Caller, Approval: input.Approval, CorrelationID: input.CorrelationID}, authoringChanges(input.Changes))
 			if err != nil && len(result.Written) == 0 {
 				return envelope[app.MCPAuthoringWriteResult]("ainfra.authoring.write", nil, err, code, component,
 					"Preview the current change set and obtain fresh independent approval.")

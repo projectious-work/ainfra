@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -150,7 +149,7 @@ esac
 				}
 				return len(value), nil
 			}},
-		now: func() time.Time { return now }, authorizationUses: &sync.Map{},
+		now: func() time.Time { return now },
 	}
 	plan, err := session.CreatePlan(context.Background(), "apply")
 	if err != nil {
