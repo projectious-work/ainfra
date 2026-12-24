@@ -12,6 +12,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added cost-free infrastructure lifecycle tests that run the Hetzner template
   against a simulated Hetzner Cloud API with `scripts/test-infra`.
 
+### Fixed
+
+- `ainfra plan --destroy` now refuses a plan that deletes nothing. Previously,
+  a backend that did not resolve to the existing state produced an empty plan,
+  and `ainfra destroy` reported success while all resources kept running.
+- The Hetzner Kubernetes baseline example now declares a `backend.hcl` with an
+  absolute state path, so state survives across runs.
+
 ## [1.0.0-alpha.9] - 2026-08-22
 
 ### Added
