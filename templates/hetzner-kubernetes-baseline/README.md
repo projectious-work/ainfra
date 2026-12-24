@@ -38,6 +38,18 @@ Nodes have public IPv4 only for outbound package and tunnel connectivity. The
 node firewall has no public inbound TCP rule; generated inventory uses private
 addresses. The bastion has only explicitly allowlisted TCP/22 ingress.
 
+### Pod network access
+
+The firewall on each node lets pods reach other pods, services, and external
+addresses. On the nodes themselves, pods reach only the Kubernetes API (6443)
+and the kubelet (10250), not SSH or etcd. The private network cannot open
+connections to pods through a NodePort or load balancer service. Publish
+applications through the tunnel, or add an explicit rule in a derivative.
+
+A deployment configured before this rule set blocked all pod traffic. Lock the
+updated template, then plan, apply, and configure again. Pods keep running
+while the new rules load.
+
 ## Variables and costs
 
 The complete versioned native API is in
