@@ -1,0 +1,13 @@
+apiVersion: ainfra.projectious.work/v1
+kind: Template
+metadata:
+  name: minimal-template
+  version: 1.0.0
+  description: Provider-free authoring starting point
+spec:
+  engines:
+    tofu:
+      directory: tofu
+      version: ">=1.10.0 <2.0.0"
+  outputs:
+    inventory: none

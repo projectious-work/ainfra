@@ -68,10 +68,11 @@ func helpFor(topic string) (output.Help, bool) {
 			Subcommands: []output.HelpNamedItem{
 				{Name: "serve", Summary: "Serve the allowlisted registry."},
 			}, Arguments: []output.HelpArgument{}, Options: options()},
-		"mcp.serve": command("mcp.serve", "ainfra mcp serve --stdio [--project PATH] [--capability GROUP] [--authorization-trust PATH]",
+		"mcp.serve": command("mcp.serve", "ainfra mcp serve --stdio [--project PATH | --authoring-workspace PATH] [--capability GROUP] [--authorization-trust PATH]",
 			"Serve read-only MCP tools over standard input and output.", nil,
 			output.HelpOption{Names: []string{"--stdio"}, Summary: "Use newline-delimited stdio transport."},
 			output.HelpOption{Names: []string{"--project"}, ValueName: "PATH", Summary: "Select the allowed project root."},
+			output.HelpOption{Names: []string{"--authoring-workspace"}, ValueName: "PATH", Summary: "Select the authoring root; requires --capability authoring."},
 			output.HelpOption{Names: []string{"--capability"}, ValueName: "GROUP", Summary: "Enable an optional capability group."},
 			output.HelpOption{Names: []string{"--authorization-trust"}, ValueName: "PATH", Summary: "Trust Ed25519 MCP approval issuers."}),
 		"init":               command("init", "ainfra init [DEPLOYMENT] [options]", "Create a minimal deployment definition.", argument("DEPLOYMENT", "Deployment directory.", false)),

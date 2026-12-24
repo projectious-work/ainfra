@@ -323,7 +323,7 @@ func (adapter Adapter) execute(ctx context.Context, root, directory string, argu
 		return result, context.Canceled
 	}
 	if result.ExitCode != 0 {
-		return result, fmt.Errorf("ansible-runner exited with status %d", result.ExitCode)
+		return result, fmt.Errorf("ansible child process exited with status %d", result.ExitCode)
 	}
 	return result, nil
 }

@@ -81,3 +81,10 @@ func findRepositoryRoot(start string) (string, bool, error) {
 		}
 	}
 }
+
+// InRepository reports whether a directory belongs to a Git repository, which
+// is the approved root for local sources outside a deployment.
+func InRepository(directory string) bool {
+	_, found, err := findRepositoryRoot(directory)
+	return err == nil && found
+}

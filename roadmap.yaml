@@ -144,7 +144,9 @@ groups:
           independent authorization, configuration, inspection, and exact
           destruction. Provide concise, version-matched how-to guidance on
           demand. Prove the complete journey with an MCP client before beta.
-        status: planned
+        status: in_progress
+        specs: [ainfra@v1]
+        devNote: docs/dev-notes/10-agent-ready-mcp-workflows.md
 
   - id: agent-native-operation
     title: Agent-native operation

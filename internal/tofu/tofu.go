@@ -80,6 +80,22 @@ func (adapter Adapter) Init(ctx context.Context, root, directory string, backend
 	return adapter.execute(ctx, root, directory, arguments)
 }
 
+// FormatCheck reports whether native files are canonically formatted.
+func (adapter Adapter) FormatCheck(ctx context.Context, root, directory string) (Outcome, error) {
+	return adapter.execute(ctx, root, directory, []string{"fmt", "-check", "-recursive", "-no-color"})
+}
+
+// InitWithoutBackend resolves providers and modules without configuring or
+// contacting a state backend.
+func (adapter Adapter) InitWithoutBackend(ctx context.Context, root, directory string) (Outcome, error) {
+	return adapter.execute(ctx, root, directory, []string{"init", "-backend=false", "-input=false", "-no-color"})
+}
+
+// Validate checks an initialized native module without planning a change.
+func (adapter Adapter) Validate(ctx context.Context, root, directory string) (Outcome, error) {
+	return adapter.execute(ctx, root, directory, []string{"validate", "-no-color"})
+}
+
 // Plan creates an apply or destroy saved plan with variable files in order.
 func (adapter Adapter) Plan(ctx context.Context, root, directory, output string, variableFiles []string, destroy bool) (Outcome, error) {
 	if err := validateOutputPath(root, directory, output); err != nil {
