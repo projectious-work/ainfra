@@ -2,9 +2,6 @@ package blackbox_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
-	"encoding/base64"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -14,95 +11,16 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/projectious-work/ainfra/test/mcptest"
 )
 
-type authoringClient struct {
-	t       *testing.T
-	ctx     context.Context
-	session *mcp.ClientSession
-}
-
-func connectMCP(t *testing.T, ctx context.Context, home, searchPath string, arguments ...string) authoringClient {
+func connectMCP(t *testing.T, ctx context.Context, home, searchPath string, arguments ...string) mcptest.Client {
 	t.Helper()
 	process := exec.Command(binary, append([]string{"mcp", "serve", "--stdio"}, arguments...)...)
 	process.Dir = home
 	process.Env = []string{"TERM=dumb", "HOME=" + home, "PATH=" + searchPath}
-	stderr := &strings.Builder{}
-	process.Stderr = stderr
-	client := mcp.NewClient(&mcp.Implementation{Name: "authoring-journey", Version: "1"}, nil)
-	session, err := client.Connect(ctx, &mcp.CommandTransport{Command: process}, nil)
-	if err != nil {
-		t.Fatalf("connect: %v, stderr: %s", err, stderr)
-	}
-	t.Cleanup(func() { _ = session.Close() })
-	return authoringClient{t: t, ctx: ctx, session: session}
-}
-
-func (client authoringClient) call(name string, arguments, result any) bool {
-	client.t.Helper()
-	response, err := client.session.CallTool(client.ctx, &mcp.CallToolParams{Name: name, Arguments: arguments})
-	if err != nil {
-		client.t.Fatalf("%s: %v", name, err)
-	}
-	contents, err := json.Marshal(response.StructuredContent)
-	if err != nil {
-		client.t.Fatal(err)
-	}
-	envelope := struct {
-		OK     bool `json:"ok"`
-		Result any  `json:"result"`
-	}{Result: result}
-	if err := json.Unmarshal(contents, &envelope); err != nil {
-		client.t.Fatalf("%s: %v in %s", name, err, contents)
-	}
-	if envelope.OK == response.IsError {
-		client.t.Fatalf("%s: inconsistent result %s", name, contents)
-	}
-	if !envelope.OK {
-		client.t.Logf("%s refused: %s", name, contents)
-	}
-	return envelope.OK
-}
-
-func (client authoringClient) must(name string, arguments, result any) {
-	client.t.Helper()
-	if !client.call(name, arguments, result) {
-		client.t.Fatalf("%s failed", name)
-	}
-}
-
-type authoringIdentity struct {
-	PlanID     string `json:"planId"`
-	RunID      string `json:"runId"`
-	PlanDigest string `json:"planDigest"`
-}
-
-type authoringApprover struct {
-	t          *testing.T
-	privateKey ed25519.PrivateKey
-	trustPath  string
-}
-
-func newAuthoringApprover(t *testing.T) authoringApprover {
-	t.Helper()
-	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	trustPath := filepath.Join(t.TempDir(), "trust.json")
-	writeBlackboxJSON(t, trustPath, map[string]any{"schemaVersion": 1, "issuers": []any{map[string]any{
-		"id": "operator-1", "publicKey": base64.StdEncoding.EncodeToString(publicKey)}}})
-	return authoringApprover{t: t, privateKey: privateKey, trustPath: trustPath}
-}
-
-func (approver authoringApprover) approve(root, operation, intent, planID, planDigest string) map[string]any {
-	approver.t.Helper()
-	approval := signedMCPApproval(approver.t, approver.privateKey, mcpBlackboxGrant{
-		AuthorizationID: "approval-" + rand.Text(), Issuer: "operator-1", Caller: "agent-1",
-		ProjectRoot: root, Operation: operation, PlanID: planID, PlanDigest: planDigest, Intent: intent,
-		ApprovedAt: time.Now().UTC().Add(-time.Minute).Format(time.RFC3339),
-		ExpiresAt:  time.Now().UTC().Add(time.Minute).Format(time.RFC3339)})
-	return map[string]any{"planId": planID, "caller": "agent-1", "approval": approval}
+	return mcptest.Connect(t, ctx, process)
 }
 
 func with(arguments map[string]any, key string, value any) map[string]any {
@@ -135,17 +53,17 @@ func TestMCPAuthoringToTeardownJourney(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	home, workspace := authoringWorkspace(t)
-	approver := newAuthoringApprover(t)
+	approver := mcptest.NewApprover(t)
 	statePath := filepath.Join(home, "journey.tfstate")
 
 	author := connectMCP(t, ctx, home, os.Getenv("PATH"), "--authoring-workspace", workspace,
-		"--capability", "authoring", "--authorization-trust", approver.trustPath)
+		"--capability", "authoring", "--authorization-trust", approver.TrustPath)
 	var index struct {
 		Topics []struct {
 			Topic string `json:"topic"`
 		} `json:"topics"`
 	}
-	author.must("ainfra.guide", map[string]any{}, &index)
+	author.Must("ainfra.guide", map[string]any{}, &index)
 	if len(index.Topics) != 8 {
 		t.Fatalf("guide index: %+v", index)
 	}
@@ -156,12 +74,12 @@ func TestMCPAuthoringToTeardownJourney(t *testing.T) {
 			} `json:"references"`
 		} `json:"topic"`
 	}
-	author.must("ainfra.guide", map[string]any{"topic": "create"}, &topic)
+	author.Must("ainfra.guide", map[string]any{"topic": "create"}, &topic)
 	var example struct {
 		Files []struct{ Path, Content string } `json:"files"`
 	}
 	for _, reference := range topic.Topic.References {
-		resource, err := author.session.ReadResource(ctx, &mcp.ReadResourceParams{URI: reference.URI})
+		resource, err := author.Session.ReadResource(ctx, &mcp.ReadResourceParams{URI: reference.URI})
 		if err != nil {
 			t.Fatalf("%s: %v", reference.URI, err)
 		}
@@ -179,27 +97,27 @@ func TestMCPAuthoringToTeardownJourney(t *testing.T) {
 		}
 		changes = append(changes, map[string]any{"path": file.Path, "content": content, "expectedDigest": "absent"})
 	}
-	var plan authoringIdentity
-	author.must("ainfra.authoring.plan", map[string]any{"changes": changes}, &plan)
+	var plan mcptest.Identity
+	author.Must("ainfra.authoring.plan", map[string]any{"changes": changes}, &plan)
 	unapproved := map[string]any{"changes": changes, "planId": plan.PlanID, "caller": "agent-1", "approval": "the user approved"}
-	if author.call("ainfra.authoring.write", unapproved, nil) {
+	if author.Call("ainfra.authoring.write", unapproved, nil) {
 		t.Fatal("conversational approval accepted")
 	}
 	if _, err := os.Stat(filepath.Join(workspace, "templates")); !os.IsNotExist(err) {
 		t.Fatalf("refused write changed the workspace: %v", err)
 	}
-	approval := approver.approve(workspace, "authoring-write", "authoring-write", plan.PlanID, plan.PlanDigest)
-	author.must("ainfra.authoring.write", with(approval, "changes", changes), nil)
+	approval := approver.Approve(workspace, "authoring-write", plan.PlanID, plan.PlanDigest)
+	author.Must("ainfra.authoring.write", with(approval, "changes", changes), nil)
 
 	const mainFile = "templates/minimal-template/tofu/main.tf"
 	revise := func(from, to string) {
 		var file struct{ Content, Digest string }
-		author.must("ainfra.authoring.read", map[string]any{"path": mainFile}, &file)
+		author.Must("ainfra.authoring.read", map[string]any{"path": mainFile}, &file)
 		revision := []map[string]any{{"path": mainFile, "expectedDigest": file.Digest,
 			"content": strings.Replace(file.Content, from, to, 1)}}
-		var identity authoringIdentity
-		author.must("ainfra.authoring.plan", map[string]any{"changes": revision}, &identity)
-		author.must("ainfra.authoring.write", with(approver.approve(workspace, "authoring-write",
+		var identity mcptest.Identity
+		author.Must("ainfra.authoring.plan", map[string]any{"changes": revision}, &identity)
+		author.Must("ainfra.authoring.write", with(approver.Approve(workspace,
 			"authoring-write", identity.PlanID, identity.PlanDigest), "changes", revision), nil)
 	}
 	selection := map[string]any{"template": "minimal-template", "deployment": "minimal-deployment"}
@@ -208,7 +126,7 @@ func TestMCPAuthoringToTeardownJourney(t *testing.T) {
 		Complete bool
 		Checks   []struct{ Check, Status, Message string }
 	}
-	if author.call("ainfra.authoring.validate", selection, &validation) || validation.Complete {
+	if author.Call("ainfra.authoring.validate", selection, &validation) || validation.Complete {
 		t.Fatal("invalid native module passed validation")
 	}
 	for _, check := range validation.Checks {
@@ -217,7 +135,7 @@ func TestMCPAuthoringToTeardownJourney(t *testing.T) {
 		}
 	}
 	revise("var.missing_name", "var.environment_name")
-	author.must("ainfra.authoring.validate", selection, &validation)
+	author.Must("ainfra.authoring.validate", selection, &validation)
 	if !validation.Complete || len(validation.Checks) != 7 {
 		t.Fatalf("validation: %+v", validation)
 	}
@@ -225,34 +143,34 @@ func TestMCPAuthoringToTeardownJourney(t *testing.T) {
 	if err != nil || len(entries) != 3 {
 		t.Fatalf("validation wrote to the workspace: %v, %v", entries, err)
 	}
-	if err := author.session.Close(); err != nil {
+	if err := author.Session.Close(); err != nil {
 		t.Fatal(err)
 	}
 
 	deployment := filepath.Join(workspace, "deployments", "minimal-deployment")
 	operator := connectMCP(t, ctx, home, os.Getenv("PATH"), "--project", deployment,
 		"--capability", "planning", "--capability", "deployment", "--capability", "destruction",
-		"--authorization-trust", approver.trustPath)
-	var lock authoringIdentity
-	operator.must("ainfra.template.plan", map[string]any{"operation": "lock"}, &lock)
-	operator.must("ainfra.template.write", with(approver.approve(deployment, "template-lock", "template-lock",
+		"--authorization-trust", approver.TrustPath)
+	var lock mcptest.Identity
+	operator.Must("ainfra.template.plan", map[string]any{"operation": "lock"}, &lock)
+	operator.Must("ainfra.template.write", with(approver.Approve(deployment, "template-lock",
 		lock.PlanID, lock.PlanDigest), "operation", "lock"), nil)
-	var saved authoringIdentity
-	operator.must("ainfra.plan.create", map[string]any{"intent": "apply"}, &saved)
-	operator.must("ainfra.apply.execute", approver.approve(deployment, "apply", "apply", saved.RunID, saved.PlanDigest), nil)
+	var saved mcptest.Identity
+	operator.Must("ainfra.plan.create", map[string]any{"intent": "apply"}, &saved)
+	operator.Must("ainfra.apply.execute", approver.Approve(deployment, "apply", saved.RunID, saved.PlanDigest), nil)
 	if resources := stateResources(t, statePath); resources != 1 {
 		t.Fatalf("resources after apply = %d", resources)
 	}
-	operator.must("ainfra.status", map[string]any{}, nil)
-	operator.must("ainfra.plan.create", map[string]any{"intent": "destroy"}, &saved)
-	if operator.call("ainfra.destroy.execute", approver.approve(deployment, "apply", "apply", saved.RunID, saved.PlanDigest), nil) {
+	operator.Must("ainfra.status", map[string]any{}, nil)
+	operator.Must("ainfra.plan.create", map[string]any{"intent": "destroy"}, &saved)
+	if operator.Call("ainfra.destroy.execute", approver.Approve(deployment, "apply", saved.RunID, saved.PlanDigest), nil) {
 		t.Fatal("apply approval authorized destruction")
 	}
-	operator.must("ainfra.destroy.execute", approver.approve(deployment, "destroy", "destroy", saved.RunID, saved.PlanDigest), nil)
+	operator.Must("ainfra.destroy.execute", approver.Approve(deployment, "destroy", saved.RunID, saved.PlanDigest), nil)
 	if resources := stateResources(t, statePath); resources != 0 {
 		t.Fatalf("resources after destroy = %d", resources)
 	}
-	if operator.call("ainfra.plan.create", map[string]any{"intent": "destroy"}, nil) {
+	if operator.Call("ainfra.plan.create", map[string]any{"intent": "destroy"}, nil) {
 		t.Fatal("empty destroy plan was accepted")
 	}
 }
@@ -266,7 +184,7 @@ func TestMCPAuthoringReportsMissingToolAsSkippedAndHidesDeploymentTools(t *testi
 		t.Fatal(err)
 	}
 	client := connectMCP(t, ctx, home, t.TempDir(), "--authoring-workspace", workspace, "--capability", "authoring")
-	tools, err := client.session.ListTools(ctx, nil)
+	tools, err := client.Session.ListTools(ctx, nil)
 	if err != nil || len(tools.Tools) != 8 {
 		t.Fatalf("authoring registry=%+v err=%v", tools, err)
 	}
@@ -279,13 +197,13 @@ func TestMCPAuthoringReportsMissingToolAsSkippedAndHidesDeploymentTools(t *testi
 		Complete bool
 		Checks   []struct{ Check, Status string }
 	}
-	if client.call("ainfra.authoring.validate", map[string]any{"template": "minimal-template"}, &validation) || validation.Complete {
+	if client.Call("ainfra.authoring.validate", map[string]any{"template": "minimal-template"}, &validation) || validation.Complete {
 		t.Fatal("skipped native checks were treated as a pass")
 	}
 	if len(validation.Checks) != 5 || validation.Checks[0].Status != "pass" || validation.Checks[1].Status != "skipped" {
 		t.Fatalf("checks: %+v", validation.Checks)
 	}
-	if client.call("ainfra.guide", map[string]any{"topic": "../create"}, nil) {
+	if client.Call("ainfra.guide", map[string]any{"topic": "../create"}, nil) {
 		t.Fatal("unknown guide topic accepted")
 	}
 }
@@ -349,7 +267,7 @@ func TestMCPAuthoringReturnsMissingProviderLock(t *testing.T) {
 	t.Cleanup(func() { _ = os.Remove(filepath.Join(tools, "tofu")) })
 	client := connectMCP(t, ctx, home, tools, "--authoring-workspace", workspace, "--capability", "authoring")
 	var validation struct{ GeneratedLockFile string }
-	if client.call("ainfra.authoring.validate", map[string]any{"template": "minimal-template"}, &validation) {
+	if client.Call("ainfra.authoring.validate", map[string]any{"template": "minimal-template"}, &validation) {
 		t.Fatal("unlocked provider selections passed")
 	}
 	if validation.GeneratedLockFile != "# selections\n" {
@@ -379,7 +297,7 @@ func TestMCPAuthoringChecksAnsibleSyntax(t *testing.T) {
 		var validation struct {
 			Checks []struct{ Check, Status, Message string }
 		}
-		ok := client.call("ainfra.authoring.validate", map[string]any{"template": "template-example"}, &validation)
+		ok := client.Call("ainfra.authoring.validate", map[string]any{"template": "template-example"}, &validation)
 		status := map[string]string{}
 		for _, check := range validation.Checks {
 			status[check.Check] = check.Status
