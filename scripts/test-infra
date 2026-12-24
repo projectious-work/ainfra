@@ -1,17 +1,22 @@
 #!/bin/sh
-# Run the infrastructure lifecycle tests against the simulated Hetzner API.
+# Run the infrastructure lifecycle tests against the simulated Hetzner API and
+# the credential tests against a simulated OpenBao and the real sops.
 # Extra arguments go to go test, for example: scripts/test-infra -v -run Rate
 set -eu
 
 repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$repo_root"
 
-if ! command -v tofu >/dev/null 2>&1; then
-  echo 'OpenTofu (tofu) is required in PATH.' >&2
-  exit 1
-fi
+for tool in tofu sops age-keygen; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    echo "$tool is required in PATH." >&2
+    exit 1
+  fi
+done
 
 go test ./test/hcloudmock/...
-AINFRA_TEST_INFRA=1 go test -count=1 "$@" ./test/integration/...
+# Most of the time passes in tests that wait for the lifetime of a credential,
+# so more tests run at once than there are processors.
+AINFRA_TEST_INFRA=1 go test -count=1 -parallel 16 "$@" ./test/integration/... ./test/credentials/...
 
 printf '%s\n' 'infrastructure lifecycle tests passed'

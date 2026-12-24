@@ -63,6 +63,14 @@ must run compatible tools itself. A passing doctor report is not authorization
 to create billable resources; obtain explicit approval immediately before any
 live provider lifecycle.
 
+## Credentials
+
+Declare every credential that OpenTofu or Ansible needs in `spec.credentials`:
+its name, engine, phases, and the environment variable that receives the value
+or the path of a private file. A template cannot select a source. The operator
+does that with a [profile](/docs/deployment-credentials/). Document the minimum
+scope, expiry, and teardown of each credential.
+
 ## Documentation contract
 
 `docs/variables.md` contains these H2 sections, in order: **OpenTofu

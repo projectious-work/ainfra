@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/projectious-work/ainfra/internal/config"
+	"github.com/projectious-work/ainfra/internal/credential"
 	"github.com/projectious-work/ainfra/internal/diagnostic"
 	"github.com/projectious-work/ainfra/internal/doctor"
 	childexec "github.com/projectious-work/ainfra/internal/exec"
@@ -33,6 +34,8 @@ type DoctorEnvironmentRequest struct {
 	Reconcile      bool
 	NonInteractive bool
 	Yes            bool
+	// ApplyReconciliation removes what the reviewed plan listed.
+	ApplyReconciliation bool
 }
 
 // DoctorEnvironmentOptions supplies immutable host facts to the use case.
@@ -49,6 +52,12 @@ type DoctorEnvironmentOptions struct {
 		context.Context, string, string,
 	) (doctor.ExecutableFact, error)
 	ReconcilePlanner *reconcile.Planner
+	// LookPath finds a default executable without running it.
+	LookPath func(string) (string, error)
+	// ParentEnvironment is read only to tell whether a variable is set and to
+	// query the version of sops.
+	ParentEnvironment []string
+	RuntimeDirectory  string
 }
 
 // DoctorEnvironmentResponse carries the semantic result and resolved display
@@ -89,6 +98,13 @@ func DoctorEnvironmentContext(ctx context.Context, request DoctorEnvironmentRequ
 	if err != nil {
 		return DoctorEnvironmentResponse{}, err
 	}
+	staleDeliveries := func() []string {
+		return credential.StaleDeliveries(options.RuntimeDirectory, effective.Settings.Paths.Runs)
+	}
+	var removalErr error
+	if request.ApplyReconciliation {
+		removalErr = credential.RemoveStaleDeliveries(options.RuntimeDirectory, effective.Settings.Paths.Runs)
+	}
 	report := doctor.EnvironmentRegistry().Run(
 		ctx, doctor.ScopeEnvironment,
 		doctor.Input{
@@ -100,7 +116,8 @@ func DoctorEnvironmentContext(ctx context.Context, request DoctorEnvironmentRequ
 				"ssh":            effective.Settings.Executables.SSH,
 			},
 		},
-		doctor.Capabilities{InspectExecutable: options.InspectExecutable},
+		doctor.Capabilities{InspectExecutable: options.InspectExecutable,
+			StaleDeliveries: func() int { return len(staleDeliveries()) }},
 	)
 	result := output.Doctor{
 		Scope: "environment",
@@ -112,8 +129,23 @@ func DoctorEnvironmentContext(ctx context.Context, request DoctorEnvironmentRequ
 		EffectiveConfiguration: renderConfiguration(effective),
 	}
 	applyDiscoveredExecutables(result.EffectiveConfiguration, report.Findings)
+	if options.LookPath != nil {
+		if path, err := options.LookPath("sops"); err == nil {
+			markDiscovered(result.EffectiveConfiguration, "executables.sops", path)
+		}
+	}
+	var plan []reconcile.Action
+	if request.ApplyReconciliation {
+		markLeftoverRemoval(result.Findings, removalErr)
+	} else if request.Reconcile {
+		for _, path := range staleDeliveries() {
+			plan = append(plan, reconcile.Action{CheckID: credentialLeftoverCheck, Path: path,
+				Kind: reconcile.ActionRemoveCredentialDirectory, Mode: 0o700,
+				RollbackLimitation: "The removed files cannot be restored."})
+		}
+	}
 	return DoctorEnvironmentResponse{
-		Result: result, Format: effective.Settings.UI.Format,
+		Result: result, ReconciliationPlan: plan, Format: effective.Settings.UI.Format,
 		OutputStyle: effective.Settings.UI.OutputStyle,
 		Color:       effective.Settings.UI.Color,
 	}, nil
@@ -170,12 +202,34 @@ func applyDiscoveredExecutables(
 		if name == "ansible-runner" {
 			key = "executables.ansibleRunner"
 		}
-		value := effective.Values[key]
-		if value.Source == string(config.LayerDefault) {
-			value.DisplayValue = finding.Path
-			value.Source = "discovered"
-			value.OverriddenSources = []string{string(config.LayerDefault)}
-			effective.Values[key] = value
+		markDiscovered(effective, key, finding.Path)
+	}
+}
+
+func markDiscovered(effective *output.EffectiveConfiguration, key, path string) {
+	value := effective.Values[key]
+	if value.Source == string(config.LayerDefault) {
+		value.DisplayValue = path
+		value.Source = "discovered"
+		value.OverriddenSources = []string{string(config.LayerDefault)}
+		effective.Values[key] = value
+	}
+}
+
+const credentialLeftoverCheck = "environment.credential-leftovers"
+
+func markLeftoverRemoval(findings []diagnostic.Diagnostic, failure error) {
+	for index := range findings {
+		if findings[index].Check != credentialLeftoverCheck {
+			continue
+		}
+		switch {
+		case failure == nil:
+			findings[index].Reconciliation = "applied"
+		case findings[index].Status == "pass":
+			findings[index].Reconciliation = "failed"
+		default:
+			findings[index].Reconciliation = "still_failing"
 		}
 	}
 }
@@ -261,6 +315,9 @@ func HostDoctorEnvironmentOptions() (DoctorEnvironmentOptions, error) {
 		RunDirectory:      filepath.Join(homeDirectory, ".local", "state", "ainfra", "runs"),
 		Environment:       environment,
 		InspectExecutable: inspectExecutable(workingDirectory),
+		LookPath:          exec.LookPath,
+		ParentEnvironment: os.Environ(),
+		RuntimeDirectory:  os.Getenv("XDG_RUNTIME_DIR"),
 	}, nil
 }
 
@@ -327,7 +384,7 @@ func supportedEnvironment() map[string]string {
 		"AINFRA_NON_INTERACTIVE", "AINFRA_LOG_LEVEL", "AINFRA_LOG_FORMAT",
 		"AINFRA_LOG_FILE", "AINFRA_LOG_SYSLOG", "AINFRA_CACHE_DIR",
 		"AINFRA_RUN_DIR", "AINFRA_TOFU_PATH", "AINFRA_ANSIBLE_RUNNER_PATH",
-		"AINFRA_GIT_PATH", "AINFRA_SSH_PATH", "XDG_CONFIG_HOME",
+		"AINFRA_GIT_PATH", "AINFRA_SSH_PATH", "AINFRA_SOPS_PATH", "XDG_CONFIG_HOME",
 	}
 	values := make(map[string]string, len(names))
 	for _, name := range names {

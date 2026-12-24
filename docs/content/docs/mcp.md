@@ -160,6 +160,10 @@ The grant binds all authority-relevant inputs:
 }
 ```
 
+An approval is consumed directly before the first tool starts. If a
+[credential source](/docs/deployment-credentials/) fails before that, you can
+repeat the operation with the same approval.
+
 The issuer must differ from the caller. Approval must be current and match the
 startup root, canonical operation, plan identity, digest, and intent exactly.
 Opaque approval bytes are never logged, returned, or retained. Sanitized
@@ -183,6 +187,8 @@ preconditions require a new preview and approval.
 
 - Keep trust files and private keys outside the deployment and source tree.
 - Enable only the capabilities needed for the current session.
+- Run the server as a user whose credential files, environment, and run storage
+  the agent cannot read.
 - Use short approval expiries and unique authorization IDs.
 - Treat an interrupted mutation as inspection-required; consult
   `ainfra.operation.inspect` and retained logs before retrying.

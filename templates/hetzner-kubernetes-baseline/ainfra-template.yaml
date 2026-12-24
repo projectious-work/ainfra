@@ -13,5 +13,12 @@ spec:
       directory: ansible
       playbook: site.yml
       version: ">=2.18.0 <3.0.0"
+  credentials:
+    - name: hcloud-api
+      description: Hetzner Cloud API token with read and write access to one project
+      phases: [plan, apply, destroy]
+      engine: tofu
+      delivery:
+        environment: HCLOUD_TOKEN
   outputs:
     inventory: ainfra_inventory

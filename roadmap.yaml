@@ -176,7 +176,9 @@ groups:
           phase-scoped engine-native channels, bind non-secret authority
           provenance to reviewed plans, and verify renewal, redaction,
           cleanup, headless operation, and failure behavior.
-        status: planned
+        status: in_progress
+        specs: [deployment-credentials@v1]
+        devNote: docs/dev-notes/12-deployment-credentials.md
 
   - id: expanded-template-coverage
     title: Expanded template coverage

@@ -128,5 +128,5 @@ func classifyDoctorLoad(subject string, err error) error {
 	if errors.As(err, &refusal) {
 		kind = "security"
 	}
-	return &DoctorError{Kind: kind, Message: fmt.Sprintf("load %s contract: %s", subject, err)}
+	return &DoctorError{Kind: kind, Message: fmt.Sprintf("load %s contract: %s", subject, err), Cause: err}
 }

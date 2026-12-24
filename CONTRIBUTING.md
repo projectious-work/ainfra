@@ -53,8 +53,11 @@ scripts/test-infra
 The script runs the Hetzner template through the compiled CLI, OpenTofu, and
 the real Hetzner provider against a simulated API in `test/hcloudmock/`. It
 covers plan, apply, inventory, a repeated plan, bastion removal, destroy with a
-leak check, rate limits, and recovery from partial failures. It needs OpenTofu
-and downloads the locked provider once from GitHub. No server is started, so it
+leak check, rate limits, and recovery from partial failures. It also tests
+credentials with an OpenBao simulated in `test/baomock/` and the real `sops`.
+Some of these tests wait for the end of a lease, so the script takes about 80
+seconds. It needs OpenTofu, `sops` 3.9.0 or later, and `age-keygen`, and
+downloads the locked provider once from GitHub. No server is started, so it
 does not test Ansible, K3s, or networking, and it does not replace the live
 certification of a template.
 

@@ -6,6 +6,9 @@ import (
 	"io"
 	"sort"
 	"strings"
+
+	"github.com/projectious-work/ainfra/internal/diagnostic"
+	"github.com/projectious-work/ainfra/internal/security"
 )
 
 // Style selects a human-readable presentation style.
@@ -48,10 +51,14 @@ type RenderOptions struct {
 	Style      Style
 	Color      ColorMode
 	IsTerminal bool
+	// Redactor removes acquired credentials from every field value.
+	Redactor *security.Redactor
 }
 
 // Render writes one semantic result in the selected presentation.
 func Render(writer io.Writer, envelope Envelope, options RenderOptions) error {
+	envelope.Result = options.Redactor.Value(envelope.Result)
+	envelope.Diagnostics, _ = options.Redactor.Value(envelope.Diagnostics).([]diagnostic.Diagnostic)
 	if options.Format == FormatJSON {
 		encoder := json.NewEncoder(writer)
 		encoder.SetEscapeHTML(false)

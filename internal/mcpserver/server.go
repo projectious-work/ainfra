@@ -193,14 +193,39 @@ func Serve(ctx context.Context, request app.MCPServeRequest, options Options) er
 	if err != nil {
 		return err
 	}
-	server := New(session, options)
+	server, limiter := newServer(session, options)
+	limiter.done = ctx.Done()
 	reader := newFrameLimitReadCloser(options.Stdin, maxStdioFrameBytes)
-	return server.Run(ctx, &mcp.IOTransport{Reader: reader, Writer: options.Stdout})
+	finished := make(chan error, 1)
+	go func() {
+		finished <- server.Run(ctx, &mcp.IOTransport{Reader: reader, Writer: options.Stdout})
+	}()
+	select {
+	case err = <-finished:
+	case <-ctx.Done():
+		// A blocked read of standard input must not delay the end.
+		err = ctx.Err()
+	}
+	// Running tools must record their outcome and remove their credentials.
+	limiter.drain()
+	return err
 }
 
 // New constructs the default-deny server registry.
 func New(session app.MCPServeSession, options Options) *mcp.Server {
-	logger := slog.New(slog.NewTextHandler(options.Stderr, &slog.HandlerOptions{}))
+	server, _ := newServer(session, options)
+	return server
+}
+
+func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requestLimiter) {
+	redactor := session.Redactor()
+	logger := slog.New(slog.NewTextHandler(options.Stderr, &slog.HandlerOptions{
+		ReplaceAttr: func(_ []string, attribute slog.Attr) slog.Attr {
+			if kind := attribute.Value.Kind(); kind == slog.KindString || kind == slog.KindAny {
+				return slog.String(attribute.Key, redactor.String(attribute.Value.String()))
+			}
+			return attribute
+		}}))
 	server := mcp.NewServer(&mcp.Implementation{Name: "ainfra", Version: options.Build.Version},
 		&mcp.ServerOptions{Instructions: serverInstructions, Logger: logger})
 	limiter := newRequestLimiter(maxConcurrentRequests)
@@ -222,7 +247,7 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 	addOperationTools(server, limiter, session)
 	if !session.DeploymentBound() {
 		addAuthoringTools(server, limiter, session)
-		return server
+		return server, limiter
 	}
 	addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra.project.inspect",
 		Description: "Return the immutable project identity selected at server startup.",
@@ -254,9 +279,9 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 			if err != nil {
 				return &mcp.CallToolResult{IsError: true}, TemplateInspectResult{
 					APIVersion: output.APIVersion, Tool: "ainfra.template.inspect", OK: false,
-					Diagnostics: []diagnostic.Diagnostic{{Code: "AINFRA-E2400",
+					Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: "AINFRA-E2400",
 						Severity: diagnostic.SeverityError, Message: err.Error(), Component: "template",
-						NextAction: "Inspect the deployment binding, lock, and verified template cache."}},
+						NextAction: "Inspect the deployment binding, lock, and verified template cache."}),
 				}, nil
 			}
 			return nil, TemplateInspectResult{APIVersion: output.APIVersion,
@@ -273,9 +298,9 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 			if err != nil {
 				return &mcp.CallToolResult{IsError: true}, StatusResult{
 					APIVersion: output.APIVersion, Tool: "ainfra.status", OK: false,
-					Diagnostics: []diagnostic.Diagnostic{{Code: "AINFRA-E4601",
+					Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: "AINFRA-E4601",
 						Severity: diagnostic.SeverityError, Message: err.Error(), Component: "status",
-						NextAction: "Inspect retained run evidence and deployment configuration."}},
+						NextAction: "Inspect retained run evidence and deployment configuration."}),
 				}, nil
 			}
 			return nil, StatusResult{APIVersion: output.APIVersion,
@@ -297,8 +322,8 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 				}
 				return &mcp.CallToolResult{IsError: true}, DoctorDeploymentResult{
 					APIVersion: output.APIVersion, Tool: "ainfra.doctor.deployment", OK: false,
-					Diagnostics: []diagnostic.Diagnostic{{Code: code,
-						Severity: diagnostic.SeverityError, Message: err.Error(), Component: "doctor"}},
+					Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: code,
+						Severity: diagnostic.SeverityError, Message: err.Error(), Component: "doctor"}),
 				}, nil
 			}
 			failed := make([]diagnostic.Diagnostic, 0, result.Summary.Fail)
@@ -340,8 +365,8 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 			if err != nil {
 				return &mcp.CallToolResult{IsError: true}, DoctorTemplateResult{
 					APIVersion: output.APIVersion, Tool: "ainfra.doctor.template", OK: false,
-					Diagnostics: []diagnostic.Diagnostic{{Code: "AINFRA-E2400",
-						Severity: diagnostic.SeverityError, Message: err.Error(), Component: "doctor"}},
+					Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: "AINFRA-E2400",
+						Severity: diagnostic.SeverityError, Message: err.Error(), Component: "doctor"}),
 				}, nil
 			}
 			failed := make([]diagnostic.Diagnostic, 0, result.Summary.Fail)
@@ -365,9 +390,9 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 			if err != nil {
 				return &mcp.CallToolResult{IsError: true}, OutputResult{
 					APIVersion: output.APIVersion, Tool: "ainfra.output.read", OK: false,
-					Diagnostics: []diagnostic.Diagnostic{{Code: "AINFRA-E4101",
+					Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: "AINFRA-E4101",
 						Severity: diagnostic.SeverityError, Message: err.Error(), Component: "output",
-						NextAction: "Inspect the applied run binding and retained artifacts."}},
+						NextAction: "Inspect the applied run binding and retained artifacts."}),
 				}, nil
 			}
 			return nil, OutputResult{APIVersion: output.APIVersion, Tool: "ainfra.output.read",
@@ -383,9 +408,9 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 			if err != nil {
 				return &mcp.CallToolResult{IsError: true}, InventoryResult{
 					APIVersion: output.APIVersion, Tool: "ainfra.inventory.read", OK: false,
-					Diagnostics: []diagnostic.Diagnostic{{Code: "AINFRA-E4101",
+					Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: "AINFRA-E4101",
 						Severity: diagnostic.SeverityError, Message: err.Error(), Component: "inventory",
-						NextAction: "Inspect the applied run binding and retained artifacts."}},
+						NextAction: "Inspect the applied run binding and retained artifacts."}),
 				}, nil
 			}
 			return nil, InventoryResult{APIVersion: output.APIVersion,
@@ -403,8 +428,8 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 				if err != nil {
 					return &mcp.CallToolResult{IsError: true}, ReconciliationPlanResult{
 						APIVersion: output.APIVersion, Tool: "ainfra.reconciliation.plan", OK: false,
-						Diagnostics: []diagnostic.Diagnostic{{Code: "AINFRA-E2300",
-							Severity: diagnostic.SeverityError, Message: err.Error(), Component: "doctor"}},
+						Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: "AINFRA-E2300",
+							Severity: diagnostic.SeverityError, Message: err.Error(), Component: "doctor"}),
 					}, nil
 				}
 				return nil, ReconciliationPlanResult{APIVersion: output.APIVersion,
@@ -422,9 +447,9 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 				if err != nil {
 					return &mcp.CallToolResult{IsError: true}, TemplatePlanResult{
 						APIVersion: output.APIVersion, Tool: "ainfra.template.plan", OK: false,
-						Diagnostics: []diagnostic.Diagnostic{{Code: "AINFRA-E3001",
+						Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: "AINFRA-E3001",
 							Severity: diagnostic.SeverityError, Message: err.Error(), Component: "template",
-							NextAction: "Correct the template source, lock state, or requested operation."}},
+							NextAction: "Correct the template source, lock state, or requested operation."}),
 					}, nil
 				}
 				return nil, TemplatePlanResult{APIVersion: output.APIVersion,
@@ -442,9 +467,9 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 				if err != nil {
 					return &mcp.CallToolResult{IsError: true}, TemplateMigrationPlanResult{
 						APIVersion: output.APIVersion, Tool: "ainfra.template.migration.plan", OK: false,
-						Diagnostics: []diagnostic.Diagnostic{{Code: "AINFRA-E3002",
+						Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: "AINFRA-E3002",
 							Severity: diagnostic.SeverityError, Message: err.Error(), Component: "migration",
-							NextAction: "Select a supported explicit target for a local template working copy."}},
+							NextAction: "Select a supported explicit target for a local template working copy."}),
 					}, nil
 				}
 				return nil, TemplateMigrationPlanResult{APIVersion: output.APIVersion,
@@ -460,11 +485,16 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 				CreatePlanResult, error) {
 				result, err := session.CreatePlan(ctx, input.Intent)
 				if err != nil {
+					var published *output.Plan
+					var failure *app.PlanFailure
+					if errors.As(err, &failure) {
+						published = &result
+					}
 					return &mcp.CallToolResult{IsError: true}, CreatePlanResult{
-						APIVersion: output.APIVersion, Tool: "ainfra.plan.create", OK: false,
-						Diagnostics: []diagnostic.Diagnostic{{Code: "AINFRA-E4001",
+						APIVersion: output.APIVersion, Tool: "ainfra.plan.create", OK: false, Result: published,
+						Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: "AINFRA-E4001",
 							Severity: diagnostic.SeverityError, Message: err.Error(), Component: "plan",
-							NextAction: "Correct the deployment, lock, or OpenTofu configuration."}},
+							NextAction: "Correct the deployment, lock, or OpenTofu configuration."}),
 					}, nil
 				}
 				return nil, CreatePlanResult{APIVersion: output.APIVersion,
@@ -487,9 +517,9 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 				if err != nil {
 					return &mcp.CallToolResult{IsError: true}, TemplateWriteResult{
 						APIVersion: output.APIVersion, Tool: "ainfra.template.write", OK: false,
-						Result: &result, Diagnostics: []diagnostic.Diagnostic{{Code: "AINFRA-E3001",
+						Result: &result, Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: "AINFRA-E3001",
 							Severity: diagnostic.SeverityError, Message: err.Error(), Component: "template",
-							NextAction: "Review a current template plan and obtain fresh independent approval."}},
+							NextAction: "Review a current template plan and obtain fresh independent approval."}),
 					}, nil
 				}
 				return nil, TemplateWriteResult{APIVersion: output.APIVersion,
@@ -509,9 +539,9 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 				if err != nil {
 					return &mcp.CallToolResult{IsError: true}, ReconciliationExecuteResult{
 						APIVersion: output.APIVersion, Tool: "ainfra.reconciliation.execute", OK: false,
-						Result: &result, Diagnostics: []diagnostic.Diagnostic{{Code: "AINFRA-E2300",
+						Result: &result, Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: "AINFRA-E2300",
 							Severity: diagnostic.SeverityError, Message: err.Error(), Component: "doctor",
-							NextAction: "Review a current reconciliation plan and obtain fresh independent approval."}},
+							NextAction: "Review a current reconciliation plan and obtain fresh independent approval."}),
 					}, nil
 				}
 				return nil, ReconciliationExecuteResult{APIVersion: output.APIVersion,
@@ -531,9 +561,9 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 				if err != nil {
 					return &mcp.CallToolResult{IsError: true}, ConfigureResult{
 						APIVersion: output.APIVersion, Tool: "ainfra.configure.execute", OK: false,
-						Result: &result, Diagnostics: []diagnostic.Diagnostic{{Code: "AINFRA-E4301",
+						Result: &result, Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: "AINFRA-E4301",
 							Severity: diagnostic.SeverityError, Message: err.Error(), Component: "configure",
-							NextAction: "Reverify retained artifacts and obtain fresh configuration approval."}},
+							NextAction: "Reverify retained artifacts and obtain fresh configuration approval."}),
 					}, nil
 				}
 				return nil, ConfigureResult{APIVersion: output.APIVersion,
@@ -553,9 +583,9 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 				if err != nil {
 					return &mcp.CallToolResult{IsError: true}, DeployResult{
 						APIVersion: output.APIVersion, Tool: "ainfra.deploy.execute", OK: false,
-						Result: &result, Diagnostics: []diagnostic.Diagnostic{{Code: "AINFRA-E4501",
+						Result: &result, Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: "AINFRA-E4501",
 							Severity: diagnostic.SeverityError, Message: err.Error(), Component: "deploy",
-							NextAction: "Inspect retained stage evidence and obtain fresh deployment approval."}},
+							NextAction: "Inspect retained stage evidence and obtain fresh deployment approval."}),
 					}, nil
 				}
 				return nil, DeployResult{APIVersion: output.APIVersion,
@@ -575,9 +605,9 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 				if err != nil {
 					return &mcp.CallToolResult{IsError: true}, ApplyResult{
 						APIVersion: output.APIVersion, Tool: "ainfra.apply.execute", OK: false,
-						Result: &result, Diagnostics: []diagnostic.Diagnostic{{Code: "AINFRA-E4002",
+						Result: &result, Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: "AINFRA-E4002",
 							Severity: diagnostic.SeverityError, Message: err.Error(), Component: "apply",
-							NextAction: "Reverify the saved plan and obtain fresh independent approval."}},
+							NextAction: "Reverify the saved plan and obtain fresh independent approval."}),
 					}, nil
 				}
 				return nil, ApplyResult{APIVersion: output.APIVersion,
@@ -599,9 +629,9 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 				if err != nil {
 					return &mcp.CallToolResult{IsError: true}, DestroyResult{
 						APIVersion: output.APIVersion, Tool: "ainfra.destroy.execute", OK: false,
-						Result: &result, Diagnostics: []diagnostic.Diagnostic{{Code: "AINFRA-E4402",
+						Result: &result, Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: "AINFRA-E4402",
 							Severity: diagnostic.SeverityError, Message: err.Error(), Component: "destroy",
-							NextAction: "Reverify the destroy plan and obtain fresh destroy approval."}},
+							NextAction: "Reverify the destroy plan and obtain fresh destroy approval."}),
 					}, nil
 				}
 				return nil, DestroyResult{APIVersion: output.APIVersion,
@@ -609,7 +639,14 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 					Diagnostics: []diagnostic.Diagnostic{}}, nil
 			})
 	}
-	return server
+	return server, limiter
+}
+
+// failureDiagnostics keeps the code of every credential failure. base describes
+// the remaining causes.
+func failureDiagnostics(err error, base diagnostic.Diagnostic) []diagnostic.Diagnostic {
+	diagnostics, _, _ := app.FailureDiagnostics(err, base)
+	return diagnostics
 }
 
 func addDoctorEnvironment(server *mcp.Server, limiter *requestLimiter, session app.MCPServeSession) {
@@ -650,6 +687,10 @@ func addContractResources(server *mcp.Server, limiter *requestLimiter) {
 				}}}, nil
 			})
 	}
+	addTextResource(server, limiter, &mcp.Resource{Name: "ainfra-credentials-v1",
+		Title:       "ainfra credential sources",
+		Description: "Supported credential providers, authentication, and delivery. Lists no configured profile.",
+		MIMEType:    "application/json", URI: "ainfra://credentials/v1"}, contracts.CredentialCapabilities)
 	catalog := contractCatalog()
 	const catalogURI = "ainfra://contracts/v1"
 	addBoundedResource(server, limiter, &mcp.Resource{Name: "ainfra-contracts-v1",
@@ -685,6 +726,7 @@ func contractCatalog() string {
 			{Name: "documentation", URI: "https://projectious-work.github.io/ainfra/docs/"},
 			{Name: "roadmap", URI: "https://projectious-work.github.io/ainfra/docs/roadmap/"},
 			{Name: "v1 specification", URI: "https://github.com/projectious-work/ainfra/tree/main/docs/specs/ainfra/v1"},
+			{Name: "deployment credentials specification", URI: "https://github.com/projectious-work/ainfra/tree/main/docs/specs/deployment-credentials/v1"},
 		},
 	}
 	contents, err := json.Marshal(value)

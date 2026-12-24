@@ -37,7 +37,7 @@ spec:
 	}
 	if response.Result.Scope != "deployment" || response.Result.Summary.Pass != 3 ||
 		response.Result.Summary.Warning != 1 || response.Result.Summary.Fail != 1 ||
-		response.Result.Summary.Skip != 4 || len(response.Result.Findings) != 9 ||
+		response.Result.Summary.Skip != 8 || len(response.Result.Findings) != 13 ||
 		response.Result.EffectiveConfiguration != nil {
 		t.Fatalf("unexpected response: %#v", response)
 	}
@@ -113,7 +113,7 @@ spec:
 	)
 	if err != nil || len(applied.ReconciliationPlan) != 0 ||
 		applied.Result.Summary.Warning != 0 || applied.Result.Summary.Pass != 4 ||
-		applied.Result.Summary.Fail != 1 || applied.Result.Summary.Skip != 4 {
+		applied.Result.Summary.Fail != 1 || applied.Result.Summary.Skip != 8 {
 		t.Fatalf("applied=%#v err=%v", applied, err)
 	}
 	information, err := os.Stat(filepath.Join(root, ".ainfra"))
@@ -166,7 +166,7 @@ spec:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if response.Result.Summary.Fail != 0 || response.Result.Summary.Skip != 0 ||
+	if response.Result.Summary.Fail != 0 || response.Result.Summary.Skip != 4 ||
 		response.Result.Summary.Pass != 8 || response.Result.Summary.Warning != 1 {
 		t.Fatalf("unexpected verified report: %#v", response.Result)
 	}

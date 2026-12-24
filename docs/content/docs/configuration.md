@@ -20,7 +20,7 @@ On Linux, the system and user files are `/etc/ainfra/config.yaml` and
 `~/Library/Application Support/ainfra/config.yaml`.
 
 Files are strict YAML documents using `apiVersion:
-ainfra.projectious.work/v1` and `kind: Configuration`. Unknown fields,
+ainfra.projectious.work/v1` and `kind: CLIConfig`. Unknown fields,
 unsupported versions, invalid enum values, and malformed environment values
 are rejected. Optional absent files are reported as absent; an explicitly
 selected missing file is an error.
@@ -50,6 +50,10 @@ for trusted acquisition controls. An absolute `paths.cache` selects private
 template storage, and `executables.git` selects the Git executable. Project
 configuration cannot control either value; such attempts fail closed. Git is
 resolved lazily, so local-only locking does not require it.
+
+`credentialProfiles` names the sources of
+[deployment credentials](/docs/deployment-credentials/). Project configuration
+cannot contain it.
 
 ## Operational logging
 

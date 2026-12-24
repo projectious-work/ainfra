@@ -166,22 +166,38 @@ spec:
         - backend.hcl
       variableFiles:
         - terraform.tfvars
+  credentialBindings:
+    hcloud-api: hetzner
 `)
+	d := &deployment{root: root}
+	d.setCredentialProfile(t, home, "provider: environment\nvariable: OPERATOR_TOKEN")
 	// Each run has its own workspace, so the state needs a path outside it.
 	write(t, filepath.Join(root, "backend.hcl"), fmt.Sprintf("path = %q\n", filepath.Join(home, "hetzner.tfstate")))
 
-	d := &deployment{
-		api: api, root: root, publicKey: newPublicKey(t),
-		environment: []string{
-			"HOME=" + home, "PATH=" + filepath.Dir(tofu) + string(os.PathListSeparator) + "/usr/bin:/bin",
-			"XDG_CACHE_HOME=" + filepath.Join(home, "cache"), "XDG_CONFIG_HOME=" + filepath.Join(home, "config"),
-			// The provider only checks that a token has 64 characters.
-			"HCLOUD_TOKEN=" + strings.Repeat("mock", 16),
-		},
+	d.api, d.publicKey = api, newPublicKey(t)
+	d.environment = []string{
+		"HOME=" + home, "PATH=" + filepath.Dir(tofu) + string(os.PathListSeparator) + "/usr/bin:/bin",
+		"XDG_CACHE_HOME=" + filepath.Join(home, "cache"), "XDG_CONFIG_HOME=" + filepath.Join(home, "config"),
+		// The provider only checks that a token has 64 characters.
+		"OPERATOR_TOKEN=" + providerToken,
 	}
 	d.setVariables(t)
 	d.ainfra(t, "template", "lock")
 	return d
+}
+
+// providerToken satisfies the only check of the provider, the length.
+var providerToken = strings.Repeat("mock", 16)
+
+// setCredentialProfile writes the operator configuration.
+func (d *deployment) setCredentialProfile(t *testing.T, home, profile string) {
+	t.Helper()
+	directory := filepath.Join(home, "config", "ainfra")
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(directory, "config.yaml"), "apiVersion: ainfra.projectious.work/v1\nkind: CLIConfig\n"+
+		"credentialProfiles:\n  hetzner:\n    "+strings.ReplaceAll(profile, "\n", "\n    ")+"\n")
 }
 
 // temporary returns a test directory without symbolic links, so that

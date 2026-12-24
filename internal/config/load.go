@@ -5,12 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 
+	"github.com/projectious-work/ainfra/internal/credential"
 	"github.com/projectious-work/ainfra/internal/security"
 	"go.yaml.in/yaml/v3"
 )
@@ -97,6 +100,8 @@ type Patch struct {
 	Logging     LoggingPatch     `yaml:"logging,omitempty"`
 	Paths       PathsPatch       `yaml:"paths,omitempty"`
 	Executables ExecutablesPatch `yaml:"executables,omitempty"`
+
+	CredentialProfiles yaml.Node `yaml:"credentialProfiles,omitempty"`
 }
 
 // UIPatch is the sparse UI portion of a configuration layer.
@@ -125,6 +130,7 @@ type ExecutablesPatch struct {
 	AnsibleRunner *string `yaml:"ansibleRunner,omitempty"`
 	Git           *string `yaml:"git,omitempty"`
 	SSH           *string `yaml:"ssh,omitempty"`
+	SOPS          *string `yaml:"sops,omitempty"`
 }
 
 // Resolve loads and merges configuration in the exact order supplied, then
@@ -147,6 +153,9 @@ func Resolve(options ResolveOptions) (Effective, error) {
 		if file.Layer == LayerProject {
 			rejected := prohibitedProjectKeys(patch)
 			report.Rejected = append(report.Rejected, rejected...)
+			if slices.Contains(rejected, "credentialProfiles") && !options.DiagnosticProject {
+				return Effective{}, credential.ErrProjectProfiles()
+			}
 			if len(rejected) > 0 && !options.DiagnosticProject {
 				return Effective{}, fmt.Errorf(
 					"project configuration contains prohibited keys: %v", rejected,
@@ -155,6 +164,7 @@ func Resolve(options ResolveOptions) (Effective, error) {
 			patch = safeProjectPatch(patch)
 		}
 		apply(&settings, provenanceValues, patch, file.Layer, filepath.Dir(file.Path))
+		addProfiles(&settings.Credentials, patch, file.Path)
 	}
 	environmentPatch, err := EnvironmentPatch(options.Environment)
 	if err != nil {
@@ -169,6 +179,24 @@ func Resolve(options ResolveOptions) (Effective, error) {
 	report.Entries = sortedEntries(provenanceValues)
 	sort.Strings(report.Rejected)
 	return report, nil
+}
+
+// addProfiles replaces profiles of lower layers completely. Fields of two
+// layers are never combined.
+func addProfiles(credentials *Credentials, patch Patch, path string) {
+	if patch.CredentialProfiles.IsZero() {
+		return
+	}
+	credentials.Files = append(credentials.Files, path)
+	profiles, err := credential.ParseProfiles(&patch.CredentialProfiles)
+	if err != nil {
+		credentials.Failure = errors.Join(credentials.Failure, err)
+		return
+	}
+	if credentials.Profiles == nil {
+		credentials.Profiles = map[string]credential.Profile{}
+	}
+	maps.Copy(credentials.Profiles, profiles)
 }
 
 func loadFile(file File) (Patch, string, error) {
@@ -213,6 +241,9 @@ func safeProjectPatch(patch Patch) Patch {
 
 func prohibitedProjectKeys(patch Patch) []string {
 	var rejected []string
+	if !patch.CredentialProfiles.IsZero() {
+		rejected = append(rejected, "credentialProfiles")
+	}
 	if patch.Logging.Destinations != nil {
 		rejected = append(rejected, "logging.destinations")
 	}
@@ -225,6 +256,7 @@ func prohibitedProjectKeys(patch Patch) []string {
 	for key, value := range map[string]*string{
 		"executables.ansibleRunner": patch.Executables.AnsibleRunner,
 		"executables.git":           patch.Executables.Git,
+		"executables.sops":          patch.Executables.SOPS,
 		"executables.ssh":           patch.Executables.SSH,
 		"executables.tofu":          patch.Executables.Tofu,
 	} {
@@ -257,6 +289,7 @@ func apply(settings *Settings, values map[string]provenance, patch Patch, layer 
 	setString(&settings.Executables.AnsibleRunner, patch.Executables.AnsibleRunner, "executables.ansibleRunner", layer, values, base, true)
 	setString(&settings.Executables.Git, patch.Executables.Git, "executables.git", layer, values, base, true)
 	setString(&settings.Executables.SSH, patch.Executables.SSH, "executables.ssh", layer, values, base, true)
+	setString(&settings.Executables.SOPS, patch.Executables.SOPS, "executables.sops", layer, values, base, true)
 }
 
 func resolveDestinations(destinations []Destination, base string) []Destination {
@@ -306,10 +339,13 @@ func defaultProvenance(settings Settings) map[string]provenance {
 	setProvenance(values, "executables.ansibleRunner", settings.Executables.AnsibleRunner, LayerDefault)
 	setProvenance(values, "executables.git", settings.Executables.Git, LayerDefault)
 	setProvenance(values, "executables.ssh", settings.Executables.SSH, LayerDefault)
+	setProvenance(values, "executables.sops", settings.Executables.SOPS, LayerDefault)
 	return values
 }
 
 func cloneSettings(settings Settings) Settings {
 	settings.Logging.Destinations = append([]Destination(nil), settings.Logging.Destinations...)
+	settings.Credentials.Profiles = maps.Clone(settings.Credentials.Profiles)
+	settings.Credentials.Files = slices.Clone(settings.Credentials.Files)
 	return settings
 }

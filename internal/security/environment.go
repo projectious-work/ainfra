@@ -59,6 +59,25 @@ func BuildEnvironment(parent []string, allowed []string, explicit map[string]str
 	return Environment{values: values}, nil
 }
 
+// With returns a copy that additionally contains the given variables.
+func (environment Environment) With(extra map[string]string) (Environment, error) {
+	if len(extra) == 0 {
+		return environment, nil
+	}
+	values := make(map[string]string, len(environment.values)+len(extra))
+	for _, entry := range environment.values {
+		name, value, _ := strings.Cut(entry, "=")
+		values[name] = value
+	}
+	for name, value := range extra {
+		if _, exists := values[name]; exists {
+			return Environment{}, &Refusal{Policy: "environment", Reason: "duplicate explicit variable"}
+		}
+		values[name] = value
+	}
+	return BuildEnvironment(nil, nil, values)
+}
+
 // Values returns a defensive copy suitable for os/exec.Cmd.Env.
 func (environment Environment) Values() []string {
 	values := make([]string, len(environment.values))
@@ -71,7 +90,8 @@ func validEnvironmentName(name string) bool {
 		return false
 	}
 	for index, character := range name {
-		if character == '_' || character >= 'A' && character <= 'Z' || index > 0 && character >= '0' && character <= '9' {
+		if character == '_' || character >= 'A' && character <= 'Z' ||
+			character >= 'a' && character <= 'z' || index > 0 && character >= '0' && character <= '9' {
 			continue
 		}
 		return false

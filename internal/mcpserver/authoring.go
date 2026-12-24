@@ -74,7 +74,7 @@ func envelope[T any](tool string, result *T, err error, code, component, next st
 	if err == nil {
 		return nil, value, nil
 	}
-	value.Diagnostics = append(value.Diagnostics, diagnostic.Diagnostic{Code: code,
+	value.Diagnostics = failureDiagnostics(err, diagnostic.Diagnostic{Code: code,
 		Severity: diagnostic.SeverityError, Message: err.Error(), Component: component, NextAction: next})
 	return &mcp.CallToolResult{IsError: true}, value, nil
 }

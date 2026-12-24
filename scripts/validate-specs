@@ -19,6 +19,19 @@ SCHEMAS = f"{SPEC}/schemas"
 EXAMPLES = f"{SPEC}/examples"
 FIXTURES = f"{SPEC}/fixtures"
 EMBEDDED = "internal/contracts/schemas"
+# A feature specification replaces schemas of the same name.
+FEATURE = "docs/specs/deployment-credentials/v1"
+FEATURE_VALID = [
+    ("ainfra", [f"{FEATURE}/examples/ainfra.yaml"]),
+    ("config", [f"{FEATURE}/examples/config.yaml"]),
+    ("plan-record", [f"{FEATURE}/examples/plan-record-*.json"]),
+    ("template-manifest", [f"{FEATURE}/examples/ainfra-template.yaml"]),
+]
+FEATURE_INVALID = [
+    ("config", f"{FEATURE}/fixtures/invalid/config-*.yaml"),
+    ("ainfra", f"{FEATURE}/fixtures/invalid/deployment-*.yaml"),
+    ("template-manifest", f"{FEATURE}/fixtures/invalid/template-*.yaml"),
+]
 
 VALID = [
     ("ainfra", [f"{EXAMPLES}/deployment/ainfra.yaml",
@@ -107,14 +120,30 @@ def main():
             expect(1, f"must be rejected: {fixture}", "--schemafile",
                    f"{SCHEMAS}/{name}.schema.json", fixture)
 
+    # The binary uses the embedded schemas. They must accept every older
+    # document and the documents of the feature.
+    expect(0, "embedded metaschema", "--check-metaschema",
+           *expand([f"{EMBEDDED}/*.json"]))
+    for name, patterns in VALID + FEATURE_VALID:
+        expect(0, f"embedded {name}", "--schemafile",
+               f"{EMBEDDED}/{name}.schema.json", *expand(patterns))
+    for name, pattern in INVALID + FEATURE_INVALID:
+        for fixture in expand([pattern]):
+            expect(1, f"must be rejected: {fixture}", "--schemafile",
+                   f"{EMBEDDED}/{name}.schema.json", fixture)
+
     count += 1
     published = {Path(p).name: (ROOT / p).read_bytes()
-                 for p in expand([f"{SCHEMAS}/*.json"])}
+                 for p in expand([f"{SCHEMAS}/*.json",
+                                  f"{FEATURE}/schemas/*.json"])}
+    published["credential-capabilities.json"] = (
+        ROOT / FEATURE / "examples/credential-capabilities.json").read_bytes()
     embedded = {Path(p).name: (ROOT / p).read_bytes()
-                for p in expand([f"{EMBEDDED}/*.json"])}
+                for p in expand([f"{EMBEDDED}/*.json",
+                                 "internal/contracts/*.json"])}
     for name in sorted(published.keys() | embedded.keys()):
         if published.get(name) != embedded.get(name):
-            errors.append(f"{EMBEDDED}/{name} differs from {SCHEMAS}/{name}")
+            errors.append(f"{EMBEDDED}/{name} differs from the published file")
 
     if errors:
         raise SystemExit("\n".join(errors))

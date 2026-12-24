@@ -82,7 +82,7 @@ if [ "$status" -ne 2 ]; then
 fi
 
 uv run --frozen --offline check-jsonschema \
-  --schemafile docs/specs/ainfra/v1/schemas/machine-output.schema.json \
+  --schemafile internal/contracts/schemas/machine-output.schema.json \
   "$temporary"/*.json
 
 printf '%s\n' 'implemented CLI machine results conform to the v1 schema'

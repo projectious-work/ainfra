@@ -29,6 +29,8 @@ type IO struct {
 
 // Options supplies immutable composition facts to Run.
 type Options struct {
+	// Context ends when the process receives a signal.
+	Context           context.Context
 	Build             app.Build
 	IO                IO
 	DoctorEnvironment func(app.DoctorEnvironmentRequest) (app.DoctorEnvironmentResponse, error)
@@ -49,12 +51,17 @@ type Options struct {
 	Deploy            func(app.DeployRequest) (output.Execution, error)
 	MCPServe          func(context.Context, app.MCPServeRequest) error
 	Initialize        func(string) (initialize.Result, error)
-	Operational       *operational.Logger
-	Now               func() time.Time
+	// Redactor knows every credential that this process acquires.
+	Redactor    *security.Redactor
+	Operational *operational.Logger
+	Now         func() time.Time
 }
 
 // Run parses one CLI invocation, renders its result, and returns its exit code.
 func Run(arguments []string, options Options) (exit ExitCode) {
+	if options.Context == nil {
+		options.Context = context.Background()
+	}
 	if options.Operational != nil {
 		now := time.Now
 		if options.Now != nil {
@@ -83,6 +90,7 @@ func Run(arguments []string, options Options) (exit ExitCode) {
 	}
 	renderArguments, controlArguments, positional, helpRequested := splitInvocation(arguments)
 	renderOptions, err := parseRenderOptions(renderArguments, options.IO.IsTerminal)
+	renderOptions.Redactor = options.Redactor
 	if err != nil {
 		return failInvocation(arguments, err.Error(), options.IO)
 	}
@@ -215,7 +223,7 @@ func runMCPServe(arguments, controlArguments []string, options Options) ExitCode
 	if options.MCPServe == nil {
 		return failInvocation(arguments, "MCP server mode is unavailable", options.IO)
 	}
-	if err := options.MCPServe(context.Background(), app.MCPServeRequest{
+	if err := options.MCPServe(options.Context, app.MCPServeRequest{
 		ProjectPath: *projectPath, AuthoringWorkspace: *authoringWorkspace, Capabilities: capabilities,
 		AuthorizationTrust: *authorizationTrust,
 	}); err != nil {
@@ -252,28 +260,13 @@ func runDeploy(arguments, controlArguments, positional []string, renderOptions o
 		}
 		return ExitSuccess
 	}
-	diagnosticValue := diagnostic.Diagnostic{Code: "AINFRA-E4301", Severity: diagnostic.SeverityError,
+	base := diagnostic.Diagnostic{Code: "AINFRA-E4301", Severity: diagnostic.SeverityError,
 		Message: err.Error(), Component: "deploy", NextAction: "Inspect completed-stage evidence before resuming."}
 	var failure *app.DeployFailure
 	if errors.As(err, &failure) {
-		result = failure.Result
-		if renderOptions.Format == output.FormatJSON {
-			if output.Render(options.IO.Stdout, output.PartialFailure(output.CommandDeploy, result, diagnosticValue), renderOptions) != nil {
-				return ExitOperationFailed
-			}
-		} else {
-			_, _ = fmt.Fprintf(options.IO.Stderr, "%s: %s\n", diagnosticValue.Code, err)
-		}
-		return ExitOperationFailed
+		return failExecution(output.CommandDeploy, base, failure.Result, err, renderOptions, options.IO)
 	}
-	if renderOptions.Format == output.FormatJSON {
-		if output.Render(options.IO.Stdout, output.Failure(output.CommandDeploy, diagnosticValue), renderOptions) != nil {
-			return ExitOperationFailed
-		}
-	} else {
-		_, _ = fmt.Fprintf(options.IO.Stderr, "%s: %s\n", diagnosticValue.Code, err)
-	}
-	return ExitOperationFailed
+	return fail(output.CommandDeploy, base, ExitOperationFailed, nil, err, renderOptions, options.IO)
 }
 
 func runConfigure(arguments, controlArguments, positional []string, renderOptions output.RenderOptions, options Options) ExitCode {
@@ -304,32 +297,13 @@ func runConfigure(arguments, controlArguments, positional []string, renderOption
 		}
 		return ExitSuccess
 	}
-	diagnosticValue := diagnostic.Diagnostic{Code: "AINFRA-E4201", Severity: diagnostic.SeverityError,
+	base := diagnostic.Diagnostic{Code: "AINFRA-E4201", Severity: diagnostic.SeverityError,
 		Message: err.Error(), Component: "configure", NextAction: "Inspect generated inventory and Ansible Runner evidence."}
-	exit := ExitOperationFailed
 	var failure *app.ConfigureFailure
 	if errors.As(err, &failure) {
-		result = failure.Result
-		if result.ExecutionOutcome == "interrupted" {
-			diagnosticValue.Code, exit = "AINFRA-E0006", ExitInterrupted
-		}
-		if renderOptions.Format == output.FormatJSON {
-			if output.Render(options.IO.Stdout, output.PartialFailure(output.CommandConfigure, result, diagnosticValue), renderOptions) != nil {
-				return ExitOperationFailed
-			}
-		} else {
-			_, _ = fmt.Fprintf(options.IO.Stderr, "%s: %s\n", diagnosticValue.Code, err)
-		}
-		return exit
+		return failExecution(output.CommandConfigure, base, failure.Result, err, renderOptions, options.IO)
 	}
-	if renderOptions.Format == output.FormatJSON {
-		if output.Render(options.IO.Stdout, output.Failure(output.CommandConfigure, diagnosticValue), renderOptions) != nil {
-			return ExitOperationFailed
-		}
-	} else {
-		_, _ = fmt.Fprintf(options.IO.Stderr, "%s: %s\n", diagnosticValue.Code, err)
-	}
-	return exit
+	return fail(output.CommandConfigure, base, ExitOperationFailed, nil, err, renderOptions, options.IO)
 }
 
 func runArtifact(arguments, controlArguments, positional []string, renderOptions output.RenderOptions, options Options) ExitCode {
@@ -359,17 +333,15 @@ func runArtifact(arguments, controlArguments, positional []string, renderOptions
 	}
 	result, err := operation(request)
 	if err != nil {
-		diagnosticValue := diagnostic.Diagnostic{Code: "AINFRA-E4101", Severity: diagnostic.SeverityError,
+		base := diagnostic.Diagnostic{Code: "AINFRA-E4101", Severity: diagnostic.SeverityError,
 			Message: err.Error(), Component: positional[0],
 			NextAction: "Inspect the applied run binding and retained artifacts."}
-		if renderOptions.Format == output.FormatJSON {
-			if output.Render(options.IO.Stdout, output.Failure(command, diagnosticValue), renderOptions) != nil {
-				return ExitOperationFailed
-			}
-		} else {
-			_, _ = fmt.Fprintf(options.IO.Stderr, "%s: %s\n", diagnosticValue.Code, err)
+		var published any
+		var failure *app.ArtifactFailure
+		if errors.As(err, &failure) {
+			published = failure.Result
 		}
-		return ExitOperationFailed
+		return fail(command, base, ExitOperationFailed, published, err, renderOptions, options.IO)
 	}
 	if err := output.Render(options.IO.Stdout, output.Success(command, result), renderOptions); err != nil {
 		return ExitOperationFailed
@@ -405,37 +377,14 @@ func runApply(arguments, controlArguments, positional []string, renderOptions ou
 		}
 		return ExitSuccess
 	}
-	diagnosticValue := diagnostic.Diagnostic{Code: "AINFRA-E4002",
+	base := diagnostic.Diagnostic{Code: "AINFRA-E4002",
 		Severity: diagnostic.SeverityError, Message: err.Error(), Component: "apply",
 		NextAction: "Inspect the reviewed plan binding and retained run evidence."}
-	exit := ExitStaleBinding
 	var failure *app.ApplyFailure
 	if errors.As(err, &failure) {
-		result = failure.Result
-		exit = ExitOperationFailed
-		if result.ExecutionOutcome == "interrupted" {
-			diagnosticValue.Code = "AINFRA-E0006"
-			exit = ExitInterrupted
-		}
-		if renderOptions.Format == output.FormatJSON {
-			if output.Render(options.IO.Stdout,
-				output.PartialFailure(output.CommandApply, result, diagnosticValue), renderOptions) != nil {
-				return ExitOperationFailed
-			}
-		} else {
-			_, _ = fmt.Fprintf(options.IO.Stderr, "%s: %s\n", diagnosticValue.Code, err)
-		}
-		return exit
+		return failExecution(output.CommandApply, base, failure.Result, err, renderOptions, options.IO)
 	}
-	if renderOptions.Format == output.FormatJSON {
-		if output.Render(options.IO.Stdout,
-			output.Failure(output.CommandApply, diagnosticValue), renderOptions) != nil {
-			return ExitOperationFailed
-		}
-	} else {
-		_, _ = fmt.Fprintf(options.IO.Stderr, "%s: %s\n", diagnosticValue.Code, err)
-	}
-	return exit
+	return fail(output.CommandApply, base, ExitStaleBinding, nil, err, renderOptions, options.IO)
 }
 
 func runDestroy(arguments, controlArguments, positional []string, renderOptions output.RenderOptions, options Options) ExitCode {
@@ -465,36 +414,14 @@ func runDestroy(arguments, controlArguments, positional []string, renderOptions 
 		}
 		return ExitSuccess
 	}
-	diagnosticValue := diagnostic.Diagnostic{Code: "AINFRA-E4402",
+	base := diagnostic.Diagnostic{Code: "AINFRA-E4402",
 		Severity: diagnostic.SeverityError, Message: err.Error(), Component: "destroy",
 		NextAction: "Inspect the reviewed destroy-plan binding and retained run evidence."}
-	exit := ExitStaleBinding
 	var failure *app.DestroyFailure
 	if errors.As(err, &failure) {
-		result = failure.Result
-		exit = ExitOperationFailed
-		if result.ExecutionOutcome == "interrupted" {
-			diagnosticValue.Code, exit = "AINFRA-E0006", ExitInterrupted
-		}
-		if renderOptions.Format == output.FormatJSON {
-			if output.Render(options.IO.Stdout,
-				output.PartialFailure(output.CommandDestroy, result, diagnosticValue), renderOptions) != nil {
-				return ExitOperationFailed
-			}
-		} else {
-			_, _ = fmt.Fprintf(options.IO.Stderr, "%s: %s\n", diagnosticValue.Code, err)
-		}
-		return exit
+		return failExecution(output.CommandDestroy, base, failure.Result, err, renderOptions, options.IO)
 	}
-	if renderOptions.Format == output.FormatJSON {
-		if output.Render(options.IO.Stdout,
-			output.Failure(output.CommandDestroy, diagnosticValue), renderOptions) != nil {
-			return ExitOperationFailed
-		}
-	} else {
-		_, _ = fmt.Fprintf(options.IO.Stderr, "%s: %s\n", diagnosticValue.Code, err)
-	}
-	return exit
+	return fail(output.CommandDestroy, base, ExitStaleBinding, nil, err, renderOptions, options.IO)
 }
 
 func runLogs(arguments, controlArguments, positional []string, renderOptions output.RenderOptions, options Options) ExitCode {
@@ -599,16 +526,9 @@ func runStatus(arguments, controlArguments, positional []string, renderOptions o
 }
 
 func failCommand(command output.Command, code, component string, err error, renderOptions output.RenderOptions, streams IO) ExitCode {
-	diagnosticValue := diagnostic.Diagnostic{Code: code, Severity: diagnostic.SeverityError,
+	base := diagnostic.Diagnostic{Code: code, Severity: diagnostic.SeverityError,
 		Message: err.Error(), Component: component, NextAction: "Inspect retained run evidence and deployment configuration."}
-	if renderOptions.Format == output.FormatJSON {
-		if output.Render(streams.Stdout, output.Failure(command, diagnosticValue), renderOptions) != nil {
-			return ExitOperationFailed
-		}
-	} else {
-		_, _ = fmt.Fprintf(streams.Stderr, "%s: %s\n", code, err)
-	}
-	return ExitInvalidInput
+	return fail(command, base, ExitInvalidInput, nil, err, renderOptions, streams)
 }
 
 func runPlan(arguments, controlArguments, positional []string, renderOptions output.RenderOptions, options Options) ExitCode {
@@ -630,17 +550,15 @@ func runPlan(arguments, controlArguments, positional []string, renderOptions out
 	result, err := options.Plan(app.PlanRequest{Target: target, ProjectPath: *projectPath,
 		ConfigPath: *configPath, Destroy: *destroy})
 	if err != nil {
-		diagnosticValue := diagnostic.Diagnostic{Code: "AINFRA-E4001", Severity: diagnostic.SeverityError,
+		base := diagnostic.Diagnostic{Code: "AINFRA-E4001", Severity: diagnostic.SeverityError,
 			Message: err.Error(), Component: "plan",
 			NextAction: "Correct the deployment, lock, or OpenTofu configuration and rerun 'ainfra plan'."}
-		if renderOptions.Format == output.FormatJSON {
-			if output.Render(options.IO.Stdout, output.Failure(output.CommandPlan, diagnosticValue), renderOptions) != nil {
-				return ExitOperationFailed
-			}
-		} else {
-			_, _ = fmt.Fprintf(options.IO.Stderr, "%s: %s\n", diagnosticValue.Code, err)
+		var published any
+		var failure *app.PlanFailure
+		if errors.As(err, &failure) {
+			published = failure.Result
 		}
-		return ExitOperationFailed
+		return fail(output.CommandPlan, base, ExitOperationFailed, published, err, renderOptions, options.IO)
 	}
 	if err := output.Render(options.IO.Stdout, output.Success(output.CommandPlan, result), renderOptions); err != nil {
 		return ExitOperationFailed
@@ -728,23 +646,12 @@ func runTemplateLock(
 		if errors.As(err, &refusal) {
 			exit, code = ExitSecurity, "AINFRA-E3004"
 		}
-		diagnosticValue := diagnostic.Diagnostic{
+		base := diagnostic.Diagnostic{
 			Code: code, Severity: diagnostic.SeverityError,
 			Message: err.Error(), Component: "template-lock",
 			NextAction: "Correct the source or lock state and rerun 'ainfra template " + operation + "'.",
 		}
-		if renderOptions.Format == output.FormatJSON {
-			if renderErr := output.Render(
-				options.IO.Stdout,
-				output.Failure(commandName, diagnosticValue),
-				renderOptions,
-			); renderErr != nil {
-				return ExitOperationFailed
-			}
-		} else {
-			_, _ = fmt.Fprintf(options.IO.Stderr, "%s: %s\n", code, err)
-		}
-		return exit
+		return fail(commandName, base, exit, nil, err, renderOptions, options.IO)
 	}
 	if err := output.Render(
 		options.IO.Stdout, output.Success(commandName, result), renderOptions,
@@ -802,6 +709,7 @@ func runDoctorTarget(
 				code = "AINFRA-E2604"
 			}
 		}
+		code, exit = credentialOutcome(err, code, exit)
 		return failDoctorWithExit(arguments, commandName, code, err.Error(), options.IO, exit)
 	}
 	if common.Reconcile && len(response.ReconciliationPlan) > 0 {
@@ -914,6 +822,7 @@ func runDoctorTemplate(
 			exit = ExitSecurity
 			code = "AINFRA-E2405"
 		}
+		code, exit = credentialOutcome(err, code, exit)
 		return failDoctorWithExit(
 			arguments, output.CommandDoctorTemplate, code, err.Error(), options.IO, exit,
 		)
@@ -955,6 +864,7 @@ func runDoctorDeployment(
 			exit = ExitSecurity
 			code = "AINFRA-E2304"
 		}
+		code, exit = credentialOutcome(err, code, exit)
 		return failDoctorWithExit(
 			arguments, output.CommandDoctorDeployment, code, err.Error(), options.IO, exit,
 		)
@@ -1078,27 +988,18 @@ func runDoctorEnvironment(
 	if err != nil {
 		return failDoctor(arguments, output.CommandDoctorEnvironment, err.Error(), options.IO)
 	}
-	renderOptions.Format = output.Format(response.Format)
-	renderOptions.Style = output.Style(response.OutputStyle)
-	renderOptions.Color = output.ColorMode(response.Color)
-	envelope := output.Success(output.CommandDoctorEnvironment, response.Result)
-	exitCode := ExitSuccess
-	if response.Result.Summary.Fail > 0 {
-		failed := make([]diagnostic.Diagnostic, 0, response.Result.Summary.Fail)
-		for _, finding := range response.Result.Findings {
-			if finding.Status == "fail" {
-				failed = append(failed, finding)
-			}
+	if request.Reconcile && len(response.ReconciliationPlan) > 0 {
+		if !confirmReconciliation(response.ReconciliationPlan, request, options.IO) {
+			return failDoctorWithExit(arguments, output.CommandDoctorEnvironment, "AINFRA-E2002",
+				"reconciliation requires confirmation", options.IO, ExitInvalidInput)
 		}
-		envelope = output.PartialFailure(
-			output.CommandDoctorEnvironment, response.Result, failed...,
-		)
-		exitCode = ExitDependency
+		request.ApplyReconciliation = true
+		if response, err = options.DoctorEnvironment(request); err != nil {
+			return failDoctorWithExit(arguments, output.CommandDoctorEnvironment, "AINFRA-E2003",
+				err.Error(), options.IO, ExitOperationFailed)
+		}
 	}
-	if err := output.Render(options.IO.Stdout, envelope, renderOptions); err != nil {
-		return ExitOperationFailed
-	}
-	return exitCode
+	return renderDoctorResponse(output.CommandDoctorEnvironment, response, renderOptions, options.IO)
 }
 
 func parseDoctorEnvironmentRequest(
