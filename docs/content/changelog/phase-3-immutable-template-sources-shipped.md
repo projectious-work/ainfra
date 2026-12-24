@@ -24,6 +24,6 @@ operation.
 - Deterministic source, lock, digest, and cache drift diagnostics.
 
 Read the complete
-[Phase 3 development note](https://github.com/projectious-work/ainfra/blob/v1.x-dev/dev-notes/phase-03-immutable-template-sources.md)
+[Phase 3 development note](https://github.com/projectious-work/ainfra/blob/main/docs/dev-notes/phase-03-immutable-template-sources.md)
 or inspect
 [v1.0.0-alpha.3](https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.3).

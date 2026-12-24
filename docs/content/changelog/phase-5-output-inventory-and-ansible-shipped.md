@@ -24,6 +24,6 @@ configuration.
 - Zero-change infrastructure and configuration convergence checks.
 
 Read the complete
-[Phase 5 development note](https://github.com/projectious-work/ainfra/blob/v1.x-dev/dev-notes/phase-05-output-inventory-and-ansible.md)
+[Phase 5 development note](https://github.com/projectious-work/ainfra/blob/main/docs/dev-notes/phase-05-output-inventory-and-ansible.md)
 or inspect
 [v1.0.0-alpha.5](https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.5).

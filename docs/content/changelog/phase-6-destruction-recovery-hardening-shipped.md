@@ -23,6 +23,6 @@ Phase 6 closed the destructive lifecycle and retained-evidence boundaries.
 - Stronger binding, cache, permission, symlink, and hostile-input defenses.
 
 Read the complete
-[Phase 6 development note](https://github.com/projectious-work/ainfra/blob/v1.x-dev/dev-notes/phase-06-destruction-recovery-hardening.md)
+[Phase 6 development note](https://github.com/projectious-work/ainfra/blob/main/docs/dev-notes/phase-06-destruction-recovery-hardening.md)
 or inspect
 [v1.0.0-alpha.6](https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.6).

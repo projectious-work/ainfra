@@ -15,7 +15,7 @@ module:
       target: layouts
     - source: static
       target: static
-    - source: ../spec/doc/v1/roadmap.yaml
+    - source: ../roadmap.yaml
       target: data/roadmap.yaml
     - source: node_modules/@tabler/icons/icons/outline
       target: assets/tabler-icons/outline
@@ -126,7 +126,7 @@ params:
   build:
     tailwind: true
   editURL:
-    default: https://github.com/projectious-work/ainfra/edit/v1.x-dev/docs/content/
+    default: https://github.com/projectious-work/ainfra/edit/main/docs/content/
 
 markup:
   goldmark:

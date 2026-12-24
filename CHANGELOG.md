@@ -7,6 +7,16 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Changed
+
+- Specifications moved to `docs/specs/`, development notes to
+  `docs/dev-notes/`, and the roadmap to `roadmap.yaml`. `main` is now the v1
+  line; `lts/v0` keeps v0 with bug fixes only.
+
+### Removed
+
+- The internal roadmap schema is no longer published as an MCP resource.
+
 ### Fixed
 
 - `ainfra plan --destroy` now refuses a plan that deletes nothing. Previously,

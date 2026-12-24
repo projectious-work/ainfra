@@ -98,7 +98,7 @@
   white-space: nowrap;
 }
 
-.status-shipped .ainfra-roadmap__status,
+.status-released .ainfra-roadmap__status,
 .status-done .ainfra-roadmap__status {
   color: var(--color-success-fg);
   background: var(--color-success-bg);

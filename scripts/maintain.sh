@@ -113,10 +113,10 @@ case "${1:-}" in
       exit 1
     }
     git -C "$repo_root" fetch --prune origin
-    open_prs=$(gh pr list --state open --base v1.x-dev \
+    open_prs=$(gh pr list --state open --base main \
       --json number --jq length)
     [ "$open_prs" -eq 0 ] || {
-      printf 'release freeze failed: %s pull request(s) still target v1.x-dev\n' \
+      printf 'release freeze failed: %s pull request(s) still target main\n' \
         "$open_prs" >&2
       exit 1
     }

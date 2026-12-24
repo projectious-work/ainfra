@@ -1,0 +1,269 @@
+# Interface catalog of ainfra v1. Behavior is normative in the numbered chapters.
+schema = 1
+
+[targets]
+platforms = ["linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64"]
+not_supported = ["windows"]
+
+[diagnostics]
+# Codes the implementation emits; callers rely on the code, not on the text.
+pattern = "AINFRA-E[0-9]{4}"
+codes = [
+  "AINFRA-E0001", "AINFRA-E0003", "AINFRA-E0006", "AINFRA-E1001",
+  "AINFRA-E2001", "AINFRA-E2002", "AINFRA-E2003", "AINFRA-E2107",
+  "AINFRA-E2200", "AINFRA-E2201", "AINFRA-E2202", "AINFRA-E2203",
+  "AINFRA-E2204", "AINFRA-E2300", "AINFRA-E2301", "AINFRA-E2302",
+  "AINFRA-E2303", "AINFRA-E2304", "AINFRA-E2305", "AINFRA-E2306",
+  "AINFRA-E2310", "AINFRA-E2311", "AINFRA-E2312", "AINFRA-E2313",
+  "AINFRA-E2314", "AINFRA-E2400", "AINFRA-E2401", "AINFRA-E2402",
+  "AINFRA-E2403", "AINFRA-E2404", "AINFRA-E2405", "AINFRA-E2406",
+  "AINFRA-E2407", "AINFRA-E2408", "AINFRA-E2409", "AINFRA-E2500",
+  "AINFRA-E2501", "AINFRA-E2504", "AINFRA-E2600", "AINFRA-E2601",
+  "AINFRA-E2602", "AINFRA-E2604", "AINFRA-E3001", "AINFRA-E3002",
+  "AINFRA-E3004", "AINFRA-E4001", "AINFRA-E4002", "AINFRA-E4101",
+  "AINFRA-E4201", "AINFRA-E4301", "AINFRA-E4402", "AINFRA-E4501",
+  "AINFRA-E4601", "AINFRA-E5001",
+]
+
+[[command]]
+usage = "ainfra help [TOPIC]"
+effect = "Show static help for ainfra, a command group, or a canonical leaf command without resolving a deployment or invoking child tools."
+
+[[command]]
+usage = "ainfra init [DEPLOYMENT]"
+effect = "Create a minimal deployment definition at an explicit path without overwriting existing files or creating infrastructure."
+
+[[command]]
+usage = "ainfra doctor [--reconcile]"
+effect = "Shorthand for `ainfra doctor all` against the nearest deployment."
+
+[[command]]
+usage = "ainfra doctor all [TARGET] [--reconcile]"
+effect = "Diagnose the applicable execution environment, deployment, resolved template, and latest-run contracts together."
+
+[[command]]
+usage = "ainfra doctor deployment [TARGET] [--reconcile]"
+effect = "Diagnose a selected deployment definition, native inputs, template lock, and referenced paths."
+
+[[command]]
+usage = "ainfra doctor template [TARGET] [--reconcile]"
+effect = "Diagnose a template layout, contract compatibility, documentation, fixtures, and available local child-tool checks."
+
+[[command]]
+usage = "ainfra doctor run [TARGET] [--reconcile]"
+effect = "Diagnose run evidence, saved-plan bindings, interruption state, and safe resumability."
+
+[[command]]
+usage = "ainfra doctor environment [--reconcile]"
+effect = "Diagnose operating-system, architecture, executable, version, and capability prerequisites required by ainfra."
+
+[[command]]
+usage = "ainfra template lock [DEPLOYMENT]"
+effect = "Resolve the selected template source and record its immutable revision and content digest."
+
+[[command]]
+usage = "ainfra template update [DEPLOYMENT]"
+effect = "Resolve an explicitly requested newer template revision and update the lock after compatibility checks."
+
+[[command]]
+usage = "ainfra template migrate SOURCE --to VERSION [--write]"
+effect = "Analyze a template-contract migration and optionally apply safe deterministic changes to a local working copy."
+
+[[command]]
+usage = "ainfra plan [DEPLOYMENT] [--destroy]"
+effect = "Create a saved apply or destroy plan bound to the deployment, opaque native inputs, template, and tool versions."
+
+[[command]]
+usage = "ainfra apply [DEPLOYMENT] --plan RUN_ID"
+effect = "Verify all bindings and apply the exact reviewed OpenTofu apply plan."
+
+[[command]]
+usage = "ainfra configure [DEPLOYMENT] --run RUN_ID [--check]"
+effect = "Run Ansible for an applied run, optionally in check mode, using generated inventory and native variables."
+
+[[command]]
+usage = "ainfra deploy [DEPLOYMENT] --plan RUN_ID"
+effect = "Apply a reviewed plan, collect output, generate inventory, configure hosts, and verify convergence."
+
+[[command]]
+usage = "ainfra output [DEPLOYMENT] --run RUN_ID"
+effect = "Show the sanitized standardized infrastructure result recorded for a run."
+
+[[command]]
+usage = "ainfra inventory [DEPLOYMENT] --run RUN_ID"
+effect = "Show or regenerate deterministic Ansible inventory from a run's validated standardized output."
+
+[[command]]
+usage = "ainfra logs [DEPLOYMENT] --run RUN_ID [--source SOURCE] [--errors|--raw --stream STREAM]"
+effect = "Browse ainfra and engine evidence for a run, optionally selecting errors or sensitive raw child evidence."
+
+[[command]]
+usage = "ainfra status [DEPLOYMENT]"
+effect = "Summarize deployment and run state, including failures, cancellations, and recovery guidance."
+
+[[command]]
+usage = "ainfra destroy [DEPLOYMENT] --plan RUN_ID"
+effect = "Apply the exact reviewed OpenTofu destroy plan and record the engine result."
+
+[[command]]
+usage = "ainfra version"
+effect = "Print the ainfra version and machine-readable build information."
+
+[[command]]
+usage = "ainfra mcp serve --stdio [--project PATH | --authoring-workspace PATH] [--capability GROUP]"
+effect = "Serve the MCP adapter over stdio; read-only unless a capability group is enabled at start."
+
+[[exit_code]]
+code = 0
+meaning = "Successful requested operation"
+
+[[exit_code]]
+code = 1
+meaning = "Operation or child engine failed"
+
+[[exit_code]]
+code = 2
+meaning = "Invalid command or input contract"
+
+[[exit_code]]
+code = 3
+meaning = "Missing/incompatible dependency"
+
+[[exit_code]]
+code = 4
+meaning = "Security or trust refusal"
+
+[[exit_code]]
+code = 5
+meaning = "Stale binding or reviewed-plan mismatch"
+
+[[exit_code]]
+code = 6
+meaning = "Ambiguous interrupted state requiring recovery"
+
+[[mcp_tool]]
+name = "ainfra.version"
+capability = "read-only"
+
+[[mcp_tool]]
+name = "ainfra.project.inspect"
+capability = "read-only"
+
+[[mcp_tool]]
+name = "ainfra.deployment.inspect"
+capability = "read-only"
+
+[[mcp_tool]]
+name = "ainfra.template.inspect"
+capability = "read-only"
+
+[[mcp_tool]]
+name = "ainfra.status"
+capability = "read-only"
+
+[[mcp_tool]]
+name = "ainfra.doctor.deployment"
+capability = "read-only"
+
+[[mcp_tool]]
+name = "ainfra.doctor.run"
+capability = "read-only"
+
+[[mcp_tool]]
+name = "ainfra.doctor.template"
+capability = "read-only"
+
+[[mcp_tool]]
+name = "ainfra.doctor.environment"
+capability = "read-only"
+
+[[mcp_tool]]
+name = "ainfra.output.read"
+capability = "read-only"
+
+[[mcp_tool]]
+name = "ainfra.inventory.read"
+capability = "read-only"
+
+[[mcp_tool]]
+name = "ainfra.reconciliation.plan"
+capability = "planning"
+
+[[mcp_tool]]
+name = "ainfra.template.plan"
+capability = "planning"
+
+[[mcp_tool]]
+name = "ainfra.template.migration.plan"
+capability = "planning"
+
+[[mcp_tool]]
+name = "ainfra.plan.create"
+capability = "planning"
+
+[[mcp_tool]]
+name = "ainfra.template.write"
+capability = "deployment"
+
+[[mcp_tool]]
+name = "ainfra.reconciliation.execute"
+capability = "deployment"
+
+[[mcp_tool]]
+name = "ainfra.configure.execute"
+capability = "deployment"
+
+[[mcp_tool]]
+name = "ainfra.deploy.execute"
+capability = "deployment"
+
+[[mcp_tool]]
+name = "ainfra.apply.execute"
+capability = "deployment"
+
+[[mcp_tool]]
+name = "ainfra.destroy.execute"
+capability = "destruction"
+
+[[mcp_tool]]
+name = "ainfra.guide"
+capability = "read-only"
+
+[[mcp_resource]]
+uri = "ainfra://contracts/v1"
+content = "Catalog of published contracts."
+
+[[mcp_resource]]
+uri = "ainfra://schemas/v1/{name}"
+content = "One published JSON Schema."
+
+[[mcp_resource]]
+uri = "ainfra://guides/v1/{topic}"
+content = "Version-matched how-to guidance."
+
+[[document]]
+schema = "schemas/ainfra.schema.json"
+
+[[document]]
+schema = "schemas/config.schema.json"
+
+[[document]]
+schema = "schemas/engine-evidence-profile.schema.json"
+
+[[document]]
+schema = "schemas/lock.schema.json"
+
+[[document]]
+schema = "schemas/machine-output.schema.json"
+
+[[document]]
+schema = "schemas/plan-record.schema.json"
+
+[[document]]
+schema = "schemas/run-record.schema.json"
+
+[[document]]
+schema = "schemas/standard-output.schema.json"
+
+[[document]]
+schema = "schemas/template-manifest.schema.json"

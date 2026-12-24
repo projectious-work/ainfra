@@ -9,7 +9,7 @@ import (
 
 func TestDoctorTemplateReportsLocalContract(t *testing.T) {
 	t.Parallel()
-	root, err := filepath.Abs("../../spec/examples/v1/template-example")
+	root, err := filepath.Abs("../../docs/specs/ainfra/v1/examples/template-example")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestDoctorTemplateReportsLocalContract(t *testing.T) {
 
 func TestDoctorTemplateReportsCleanRoomAuthoringProof(t *testing.T) {
 	t.Parallel()
-	root, err := filepath.Abs("../../spec/examples/v1/template-clean-room")
+	root, err := filepath.Abs("../../docs/specs/ainfra/v1/examples/template-clean-room")
 	if err != nil {
 		t.Fatal(err)
 	}

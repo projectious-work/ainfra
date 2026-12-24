@@ -11,10 +11,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/projectious-work/ainfra/internal/app"
+	"github.com/projectious-work/ainfra/internal/contracts"
 	"github.com/projectious-work/ainfra/internal/diagnostic"
 	operational "github.com/projectious-work/ainfra/internal/logging"
 	"github.com/projectious-work/ainfra/internal/output"
-	contracts "github.com/projectious-work/ainfra/spec"
 )
 
 const protocolVersion = "2026-07-28"
@@ -764,7 +764,7 @@ func contractCatalog() string {
 		Documentation: []reference{
 			{Name: "documentation", URI: "https://projectious-work.github.io/ainfra/docs/"},
 			{Name: "roadmap", URI: "https://projectious-work.github.io/ainfra/docs/roadmap/"},
-			{Name: "v1 specification", URI: "https://github.com/projectious-work/ainfra/tree/v1.x-dev/spec/doc/v1"},
+			{Name: "v1 specification", URI: "https://github.com/projectious-work/ainfra/tree/main/docs/specs/ainfra/v1"},
 		},
 	}
 	contents, err := json.Marshal(value)

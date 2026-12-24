@@ -37,11 +37,17 @@ func TestMain(m *testing.M) {
 		}
 		moduleCache = strings.TrimSpace(string(output))
 	}
+	// The build cache is content addressed, so sharing it cannot hide a stale
+	// binary; an empty one would recompile every dependency on each run.
+	buildCache, err := exec.Command("go", "env", "GOCACHE").Output()
+	if err != nil {
+		panic(err)
+	}
 	build := exec.Command("go", "build", "-o", binary, "../../cmd/ainfra")
 	build.Env = []string{
 		"PATH=" + os.Getenv("PATH"),
 		"HOME=" + temporary,
-		"GOCACHE=" + filepath.Join(temporary, "go-build"),
+		"GOCACHE=" + strings.TrimSpace(string(buildCache)),
 		"GOMODCACHE=" + moduleCache,
 		"GOPROXY=off",
 		"GOTOOLCHAIN=local",
@@ -201,7 +207,7 @@ spec:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(resources.Resources) != 11 {
+	if len(resources.Resources) != 10 {
 		t.Fatalf("unexpected resources: %+v", resources.Resources)
 	}
 	catalog, err := session.ReadResource(ctx,
@@ -1084,7 +1090,7 @@ func TestTemplateLockLocalJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	templateRoot := filepath.Join(root, "template-example")
-	if err := os.CopyFS(templateRoot, os.DirFS("../../spec/examples/v1/template-example")); err != nil {
+	if err := os.CopyFS(templateRoot, os.DirFS("../../docs/specs/ainfra/v1/examples/template-example")); err != nil {
 		t.Fatal(err)
 	}
 	deployment := filepath.Join(root, "deployment")
@@ -1168,7 +1174,7 @@ func TestReviewedPlanApplyAndStalePlanRefusal(t *testing.T) {
 		t.Fatal(err)
 	}
 	templateRoot := filepath.Join(root, "template")
-	if err := os.CopyFS(templateRoot, os.DirFS("../../spec/examples/v1/template-example")); err != nil {
+	if err := os.CopyFS(templateRoot, os.DirFS("../../docs/specs/ainfra/v1/examples/template-example")); err != nil {
 		t.Fatal(err)
 	}
 	deployment := filepath.Join(root, "deployment")
@@ -1584,7 +1590,7 @@ spec:
 
 func TestDoctorTemplateJSON(t *testing.T) {
 	t.Parallel()
-	root, err := filepath.Abs("../../spec/examples/v1/template-example")
+	root, err := filepath.Abs("../../docs/specs/ainfra/v1/examples/template-example")
 	if err != nil {
 		t.Fatal(err)
 	}

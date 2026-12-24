@@ -86,7 +86,7 @@ class ReleaseIntegrityTest(unittest.TestCase):
         (evidence / "grype.json").write_text('{"matches": []}\n')
 
     def test_freeze_rejects_misaligned_release_lane(self) -> None:
-        self._git("update-ref", "refs/remotes/origin/v1.x-release", "HEAD^")
+        self._git("update-ref", "refs/remotes/origin/main", "HEAD^")
 
         with self.assertRaisesRegex(integrity.IntegrityError, "not aligned"):
             integrity.freeze(self.repo, self.version)

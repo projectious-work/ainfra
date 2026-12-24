@@ -25,6 +25,6 @@ authors to inspect ainfra implementation source.
 - GitHub Pages documentation for authoring, validation, and security boundaries.
 
 Read the complete
-[Phase 8 development note](https://github.com/projectious-work/ainfra/blob/v1.x-dev/dev-notes/phase-08-template-authoring-conformance.md)
+[Phase 8 development note](https://github.com/projectious-work/ainfra/blob/main/docs/dev-notes/phase-08-template-authoring-conformance.md)
 or inspect
 [v1.0.0-alpha.8](https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.8).
