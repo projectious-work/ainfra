@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/projectious-work/ainfra/internal/authoring"
@@ -58,7 +57,6 @@ type MCPServeSession struct {
 	environmentDoctor output.Doctor
 	capabilities      map[string]struct{}
 	authorization     MCPAuthorizationProvider
-	authorizationUses *sync.Map
 	now               func() time.Time
 }
 
@@ -184,6 +182,16 @@ type MCPExecutionRequest struct {
 	PlanID   string
 	Caller   string
 	Approval string
+	// CorrelationID is an optional opaque reference of the caller. It is only
+	// retained as evidence and never grants authority.
+	CorrelationID string
+}
+
+func (request MCPExecutionRequest) validate() error {
+	if request.CorrelationID != "" && !validAuthorizationID(request.CorrelationID) {
+		return errors.New("correlation ID is invalid")
+	}
+	return nil
 }
 
 // MCPApplyRequest preserves the initial apply-adapter request name.
@@ -358,7 +366,10 @@ func sanitizeMCPDoctor(result output.Doctor, projectRoot string) output.Doctor {
 // deployment operation lock before the first write.
 func (session MCPServeSession) ReconcileAuthorized(ctx context.Context,
 	request MCPExecutionRequest,
-) (MCPReconciliationResult, error) {
+) (result MCPReconciliationResult, err error) {
+	if err := request.validate(); err != nil {
+		return MCPReconciliationResult{}, err
+	}
 	plan, native, err := session.reconciliationPlan()
 	if err != nil {
 		return MCPReconciliationResult{}, err
@@ -373,12 +384,11 @@ func (session MCPServeSession) ReconcileAuthorized(ctx context.Context,
 	if err != nil {
 		return MCPReconciliationResult{}, err
 	}
-	if session.authorizationUses == nil {
-		return MCPReconciliationResult{}, errors.New("MCP authorization replay guard is unavailable")
+	finish, err := session.beginLocalOperation(request, "reconcile", plan.PlanDigest, authorization)
+	if err != nil {
+		return MCPReconciliationResult{}, err
 	}
-	if _, replay := session.authorizationUses.LoadOrStore(authorization.AuthorizationID, struct{}{}); replay {
-		return MCPReconciliationResult{}, errors.New("MCP authorization was already consumed")
-	}
+	defer func() { err = errors.Join(err, finish(err)) }()
 	now := session.now
 	if now == nil {
 		now = time.Now
@@ -391,7 +401,7 @@ func (session MCPServeSession) ReconcileAuthorized(ctx context.Context,
 		return MCPReconciliationResult{}, err
 	}
 	applied, err := session.reconcilePlanner.Apply(native, reconcile.FileLocker{})
-	result := MCPReconciliationResult{PlanID: plan.PlanID, PlanDigest: plan.PlanDigest,
+	result = MCPReconciliationResult{PlanID: plan.PlanID, PlanDigest: plan.PlanDigest,
 		Authorization: authorization, Results: make([]MCPReconciliationActionResult, len(applied))}
 	failed := false
 	for index, actionResult := range applied {
@@ -502,7 +512,10 @@ func (session MCPServeSession) templateLockPlan(ctx context.Context,
 // independent approval and an under-lock source/precondition recheck.
 func (session MCPServeSession) WriteTemplateAuthorized(ctx context.Context, operation string,
 	request MCPExecutionRequest,
-) (MCPTemplateWriteResult, error) {
+) (result MCPTemplateWriteResult, err error) {
+	if err := request.validate(); err != nil {
+		return MCPTemplateWriteResult{}, err
+	}
 	plan, _, err := session.templateLockPlan(ctx, operation)
 	if err != nil {
 		return MCPTemplateWriteResult{}, err
@@ -517,12 +530,11 @@ func (session MCPServeSession) WriteTemplateAuthorized(ctx context.Context, oper
 	if err != nil {
 		return MCPTemplateWriteResult{}, err
 	}
-	if session.authorizationUses == nil {
-		return MCPTemplateWriteResult{}, errors.New("MCP authorization replay guard is unavailable")
+	finish, err := session.beginLocalOperation(request, "template-"+operation, plan.PlanDigest, authorization)
+	if err != nil {
+		return MCPTemplateWriteResult{}, err
 	}
-	if _, replay := session.authorizationUses.LoadOrStore(authorization.AuthorizationID, struct{}{}); replay {
-		return MCPTemplateWriteResult{}, errors.New("MCP authorization was already consumed")
-	}
+	defer func() { err = errors.Join(err, finish(err)) }()
 	unlock, err := (reconcile.FileLocker{}).Lock(session.Project.Root, project.ManifestName)
 	if err != nil {
 		return MCPTemplateWriteResult{}, fmt.Errorf("acquire deployment operation lock: %w", err)
@@ -571,6 +583,9 @@ func (session MCPServeSession) ApplyAuthorized(ctx context.Context,
 func (session MCPServeSession) ConfigureAuthorized(ctx context.Context,
 	request MCPExecutionRequest,
 ) (MCPExecutionResult, error) {
+	if err := request.validate(); err != nil {
+		return MCPExecutionResult{}, err
+	}
 	binding, err := runstate.LoadAuthorizationBinding(session.runsRoot,
 		request.PlanID, session.Project.Name, "apply")
 	if err != nil {
@@ -598,6 +613,7 @@ func (session MCPServeSession) ConfigureAuthorized(ctx context.Context,
 	record := runstate.NewAuthorizationRecord(authorization.AuthorizationID, "configure",
 		binding.PlanID, binding.PlanDigest, authorization.Caller, authorization.Issuer,
 		authorization.ExpiresAt, current)
+	record.CorrelationID = request.CorrelationID
 	if err := runstate.RecordOperationAuthorization(session.runsRoot,
 		"authorization-configure.json", record); err != nil {
 		return MCPExecutionResult{}, err
@@ -622,6 +638,9 @@ func (session MCPServeSession) ConfigureAuthorized(ctx context.Context,
 func (session MCPServeSession) DeployAuthorized(ctx context.Context,
 	request MCPExecutionRequest,
 ) (MCPExecutionResult, error) {
+	if err := request.validate(); err != nil {
+		return MCPExecutionResult{}, err
+	}
 	binding, err := runstate.LoadAuthorizationBinding(session.runsRoot,
 		request.PlanID, session.Project.Name, "apply")
 	if err != nil {
@@ -657,6 +676,7 @@ func (session MCPServeSession) DeployAuthorized(ctx context.Context,
 		record := runstate.NewAuthorizationRecord(authorization.AuthorizationID, "deploy",
 			binding.PlanID, binding.PlanDigest, authorization.Caller, authorization.Issuer,
 			authorization.ExpiresAt, current)
+		record.CorrelationID = request.CorrelationID
 		if err := runstate.RecordOperationAuthorization(session.runsRoot,
 			"authorization-deploy.json", record); err != nil {
 			return err
@@ -689,6 +709,9 @@ func (session MCPServeSession) executeAuthorizedPlan(ctx context.Context,
 	request MCPExecutionRequest, operation, intent string,
 	execute func(func() error) (output.Execution, error),
 ) (MCPExecutionResult, error) {
+	if err := request.validate(); err != nil {
+		return MCPExecutionResult{}, err
+	}
 	binding, err := runstate.LoadAuthorizationBinding(session.runsRoot,
 		request.PlanID, session.Project.Name, intent)
 	if err != nil {
@@ -715,6 +738,7 @@ func (session MCPServeSession) executeAuthorizedPlan(ctx context.Context,
 		record := runstate.NewAuthorizationRecord(authorization.AuthorizationID, operation,
 			binding.PlanID, binding.PlanDigest, authorization.Caller, authorization.Issuer,
 			authorization.ExpiresAt, current)
+		record.CorrelationID = request.CorrelationID
 		if recordErr := runstate.RecordAuthorization(session.runsRoot, record); recordErr != nil {
 			return recordErr
 		}
@@ -792,9 +816,8 @@ func PrepareMCPServe(ctx context.Context, request MCPServeRequest,
 	}, project: deployment, runsRoot: settings.Paths.Runs, settings: settings,
 		cacheRoot: settings.Paths.Cache, environmentDoctor: environment.Result,
 		capabilities: capabilities, authorization: options.Authorization, now: now,
-		authorizationUses: &sync.Map{},
-		planOptions:       clonePlanHostOptions(planOptions),
-		templateOptions:   cloneTemplateLockOptions(options.Template)}, nil
+		planOptions:     clonePlanHostOptions(planOptions),
+		templateOptions: cloneTemplateLockOptions(options.Template)}, nil
 }
 
 func cloneTemplateLockOptions(options TemplateLockOptions) TemplateLockOptions {

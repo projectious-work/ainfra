@@ -76,7 +76,7 @@ spec:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(tools.Tools) != 12 {
+	if len(tools.Tools) != 14 {
 		t.Fatalf("unexpected default tools: %+v", tools.Tools)
 	}
 	for _, tool := range tools.Tools {
@@ -88,7 +88,7 @@ spec:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(resources.Resources) != 19 {
+	if len(resources.Resources) != 20 {
 		t.Fatalf("unexpected resources: %+v", resources.Resources)
 	}
 	catalog, err := session.ReadResource(ctx,
@@ -264,7 +264,7 @@ spec:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(tools.Tools) != 16 {
+	if len(tools.Tools) != 18 {
 		t.Fatalf("planning registry: %+v", tools.Tools)
 	}
 	var createPlan *mcp.Tool
@@ -409,7 +409,7 @@ spec:
 				tool.Annotations.DestructiveHint != nil && *tool.Annotations.DestructiveHint
 		}
 	}
-	if len(tools.Tools) != 17 || !foundApply || !foundConfigure || !foundDeploy ||
+	if len(tools.Tools) != 19 || !foundApply || !foundConfigure || !foundDeploy ||
 		!foundReconcile || !foundTemplate {
 		t.Fatalf("deployment registry: %+v", tools.Tools)
 	}

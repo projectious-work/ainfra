@@ -17,6 +17,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added cost-free infrastructure lifecycle tests that run the Hetzner template
   against a simulated Hetzner Cloud API with `scripts/test-infra`, through the
   CLI and through an MCP client.
+- Added `ainfra.operation.inspect`, which reports the state of an operation
+  even after the MCP session was lost, and `ainfra.plan.explain`.
+- Added `guidance` to every MCP result: next tools, approval requirement,
+  operation ID, and whether an operator must inspect the infrastructure.
+- Added the side effect, required capability, and approval requirement to every
+  MCP tool definition and as the resource `ainfra://tools/v1`.
+- Added an optional `correlationId` to MCP mutations.
 
 ### Changed
 
@@ -30,6 +37,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- An MCP approval for an authoring, template, or reconciliation change now
+  works only once even if the server restarts.
 - `ainfra plan --destroy` now refuses a plan that deletes nothing. Previously,
   a backend that did not resolve to the existing state produced an empty plan,
   and `ainfra destroy` reported success while all resources kept running.

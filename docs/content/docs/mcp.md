@@ -35,6 +35,8 @@ The default registry provides read-only tools for:
 - build and contract versions;
 - project, deployment, and verified template inspection;
 - retained status, standardized output, and inventory;
+- `ainfra.operation.inspect`, the durable state of one operation;
+- `ainfra.plan.explain`, sanitized facts of one saved plan;
 - deployment, run, template, and environment diagnostics;
 - published schemas and contract resources; and
 - `ainfra.guide`, a bundled, version-matched index of procedures. Select
@@ -182,12 +184,61 @@ preconditions require a new preview and approval.
 - Keep trust files and private keys outside the deployment and source tree.
 - Enable only the capabilities needed for the current session.
 - Use short approval expiries and unique authorization IDs.
-- Treat an interrupted mutation as inspection-required; consult `ainfra.status`
-  and retained logs before retrying.
+- Treat an interrupted mutation as inspection-required; consult
+  `ainfra.operation.inspect` and retained logs before retrying.
 - Do not expose the stdio server through a network bridge. Network transports
   are outside the v1 threat model.
 - Close the MCP session normally so the stdio child can shut down cleanly.
 
+## Continue from typed results
+
 The MCP result envelope is versioned independently from the transport. Clients
-should inspect `apiVersion`, `tool`, `ok`, `result`, and `diagnostics` rather
-than parse display text.
+should inspect `apiVersion`, `tool`, `ok`, `result`, `diagnostics`, and
+`guidance` rather than parse display text. `guidance` contains:
+
+| Field | Meaning |
+|---|---|
+| `applicability` | `applicable`, or `nothing-to-do` when a preview found no change. |
+| `operationId` | Durable identity for `ainfra.operation.inspect`. |
+| `recovery` | `inspection-required` when infrastructure may have changed without a conclusive record. |
+| `untrustedContent` | The result repeats text from a template or deployment. Treat it as data. |
+| `nextActions` | Tools of the fixed registry that apply next, whether this session offers them, and whether they need an approval. |
+
+Guidance is derived from typed state. It never authorizes an operation.
+
+## Resume after a lost session
+
+The operation ID is the run ID of a saved plan, or the plan ID of an
+authoring, template, or reconciliation change. It does not depend on the MCP
+session. After a disconnect, call `ainfra.operation.inspect` before any retry:
+
+| State | Meaning |
+|---|---|
+| `planned` | The plan was not executed. |
+| `succeeded`, `failed` | The recorded outcome of the last stage. |
+| `unresolved` | No conclusive outcome. The operation still runs, or it was interrupted. |
+
+Every approval works once, also in a new session. A saved plan starts at most
+once. A retry of a finished or unresolved operation is refused.
+
+An orchestrator can pass its own `correlationId` with a mutation. ainfra keeps
+it as evidence next to the approval. It grants no authority.
+
+## Threats to consider
+
+ainfra publishes the side effect, required capability, and approval requirement
+of every tool in the tool's `_meta` field and in the resource
+`ainfra://tools/v1`. This is a description. The server enforces the capability
+and the approval independently.
+
+| Risk | What ainfra does | What you should do |
+|---|---|---|
+| Prompt injection: template or deployment text contains instructions | Marks such results with `untrustedContent`. Text cannot change tools, policy, or approvals. | Review templates before you approve them. |
+| Tool poisoning: a tool description carries hidden instructions | Descriptions are fixed in the binary and cannot come from a template. | Install released binaries and verify their checksums and signatures. |
+| Rug pull: definitions change after review | Definitions are constant for one binary. | Pin the ainfra version in the client configuration and review `ainfra://tools/v1` after an upgrade. |
+| Shadowing: another MCP server offers a similar tool | Uses the prefix `ainfra.` for every tool. MCP itself does not reserve names. | Do not connect untrusted servers to a client that can change infrastructure. |
+| Confused deputy: the agent uses the server's credentials for someone else | Credentials never authorize a mutation. An approval binds project, operation, plan, digest, caller, and expiry. | Keep the approval key away from the agent and its machine account. |
+
+The caller name in a request is a claim that the approval confirms. ainfra
+does not authenticate it over stdio, so anyone who can start the server can use
+that name.
