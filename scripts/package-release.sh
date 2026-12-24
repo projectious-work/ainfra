@@ -35,7 +35,7 @@ version="${version#v}"
 
 cd "$repo_root"
 
-for tool in git go tar gzip syft sha256sum; do
+for tool in git go python3 tar gzip syft sha256sum; do
   command -v "$tool" >/dev/null 2>&1 || die \
     "[DEVCONTAINER ONLY] missing tool: $tool; return to the ainfra devcontainer and rerun release-package; do not install Go on the host"
 done
@@ -92,6 +92,11 @@ package_target() {
     -ldflags "-X main.injectedVersion=$version" \
     -o "$package_root/ainfra" ./cmd/ainfra
   cp LICENSE README.md "$package_root/"
+  CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" \
+    GOCACHE="$staging/.go-build-cache" \
+    GOMODCACHE="$staging/.go-module-cache" \
+    python3 scripts/validate-licences \
+    --notices "$package_root/THIRD_PARTY_NOTICES"
 
   printf '+ archive %s\n' "${archive##*/}"
   tar --sort=name \

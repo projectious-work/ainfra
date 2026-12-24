@@ -44,11 +44,11 @@ Full standard: `.standards/secrets-data-and-cryptography.md`. Sections:
 ## Software supply chain standard
 
 Every direct dependency has a purpose; applications pin it in a committed
-lockfile, libraries declare ranges; test upgrades. Check every licence
-against the table. Dependency alerts and security updates are host
-settings; static security analysis runs locally on pull requests; no CI.
-Published artifacts ship an SBOM, checksums, and signatures or attestations;
-verify the published artifact. Fix vulnerabilities within the deadlines.
+lockfile, libraries declare ranges; test upgrades. Check licences against the
+table, except programs users get from their producer. Dependency alerts and
+updates are host settings; static security analysis runs locally on pull
+requests; no CI. Published artifacts ship an SBOM, checksums, and signatures or
+attestations; verify them once published. Fix vulnerabilities within the deadlines.
 
 Full standard: `.standards/software-supply-chain.md`. Sections:
 

@@ -15,7 +15,7 @@ groups:
         status: done
         specs: [ainfra@v1]
         prerelease: v1.0.0-alpha.1
-        devNote: docs/dev-notes/phase-00-product-specification.md
+        devNote: docs/dev-notes/0-product-specification.md
       - id: "1"
         kind: phase
         title: Go project foundation
@@ -26,7 +26,7 @@ groups:
         status: done
         specs: [ainfra@v1]
         prerelease: v1.0.0-alpha.1
-        devNote: docs/dev-notes/phase-01-go-project-foundation.md
+        devNote: docs/dev-notes/1-go-project-foundation.md
       - id: "2"
         kind: phase
         title: Contracts and doctor
@@ -37,7 +37,7 @@ groups:
         status: done
         specs: [ainfra@v1]
         prerelease: v1.0.0-alpha.2
-        devNote: docs/dev-notes/phase-02-contracts-and-doctor.md
+        devNote: docs/dev-notes/2-contracts-and-doctor.md
       - id: "3"
         kind: phase
         title: Immutable template sources
@@ -48,7 +48,7 @@ groups:
         status: done
         specs: [ainfra@v1]
         prerelease: v1.0.0-alpha.3
-        devNote: docs/dev-notes/phase-03-immutable-template-sources.md
+        devNote: docs/dev-notes/3-immutable-template-sources.md
 
   - id: infrastructure-lifecycle
     title: Infrastructure lifecycle
@@ -63,7 +63,7 @@ groups:
         status: done
         specs: [ainfra@v1]
         prerelease: v1.0.0-alpha.4
-        devNote: docs/dev-notes/phase-04-reviewed-opentofu-plans.md
+        devNote: docs/dev-notes/4-reviewed-opentofu-plans.md
       - id: "5"
         kind: phase
         title: Output, inventory, and Ansible
@@ -74,7 +74,7 @@ groups:
         status: done
         specs: [ainfra@v1]
         prerelease: v1.0.0-alpha.5
-        devNote: docs/dev-notes/phase-05-output-inventory-and-ansible.md
+        devNote: docs/dev-notes/5-output-inventory-and-ansible.md
       - id: "6"
         kind: phase
         title: Destruction, recovery, and hardening
@@ -85,7 +85,7 @@ groups:
         status: done
         specs: [ainfra@v1]
         prerelease: v1.0.0-alpha.6
-        devNote: docs/dev-notes/phase-06-destruction-recovery-hardening.md
+        devNote: docs/dev-notes/6-destruction-recovery-hardening.md
 
   - id: automation-interface
     title: Automation interface
@@ -102,7 +102,7 @@ groups:
         status: done
         specs: [ainfra@v1]
         prerelease: v1.0.0-alpha.7
-        devNote: docs/dev-notes/phase-07-guarded-mcp-server-mode.md
+        devNote: docs/dev-notes/7-guarded-mcp-server-mode.md
 
   - id: template-authoring
     title: Template authoring
@@ -118,7 +118,7 @@ groups:
         status: done
         specs: [ainfra@v1]
         prerelease: v1.0.0-alpha.8
-        devNote: docs/dev-notes/phase-08-template-authoring-conformance.md
+        devNote: docs/dev-notes/8-template-authoring-conformance.md
 
   - id: template-coverage
     title: Template coverage
@@ -133,7 +133,7 @@ groups:
         status: done
         specs: [ainfra@v1]
         prerelease: v1.0.0-alpha.9
-        devNote: docs/dev-notes/phase-09-initial-production-template.md
+        devNote: docs/dev-notes/9-initial-production-template.md
       - id: "10"
         kind: phase
         title: Agent-ready MCP workflows

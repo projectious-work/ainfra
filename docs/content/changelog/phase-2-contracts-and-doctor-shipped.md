@@ -24,6 +24,6 @@ safe to reconcile without contacting providers.
 - Negative tests for malformed, ambiguous, and unsafe inputs.
 
 Read the complete
-[Phase 2 development note](https://github.com/projectious-work/ainfra/blob/main/docs/dev-notes/phase-02-contracts-and-doctor.md)
+[Phase 2 development note](https://github.com/projectious-work/ainfra/blob/main/docs/dev-notes/2-contracts-and-doctor.md)
 or inspect
 [v1.0.0-alpha.2](https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.2).

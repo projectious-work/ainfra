@@ -1,0 +1,98 @@
+# Licence policy and recorded reviews, checked by scripts/validate-licences.
+#
+# The categories copy the table of the software supply chain standard
+# (SSC-008 to SSC-010). A licence in no category fails the check until it is
+# classified here (SSC-011). A review of a weak-copyleft licence states how the
+# component is linked, modified, and distributed. A restricted licence needs
+# `approved_by`: the person who approved it and the date. Only a person can
+# give that approval; an agent never adds it on its own.
+#
+# In a review, `licence` replaces a licence that the check cannot read.
+
+[licences]
+permissive = [
+  "MIT", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "ISC", "Zlib", "0BSD",
+  "BSL-1.0", "PSF-2.0", "CC0-1.0", "Unicode-3.0",
+  # Classified here: the same grants as MIT and 0BSD, without a notice duty.
+  "MIT-0", "Unlicense",
+]
+weak_copyleft = [
+  "LGPL-2.1-only", "LGPL-2.1-or-later", "LGPL-3.0-only", "LGPL-3.0-or-later",
+  "MPL-2.0", "EPL-2.0",
+]
+restricted = [
+  "GPL-2.0-only", "GPL-2.0-or-later", "GPL-3.0-only", "GPL-3.0-or-later",
+  "AGPL-3.0-only", "AGPL-3.0-or-later", "BUSL-1.1",
+]
+
+[[review]]
+ecosystem = "go"
+names = [
+  "github.com/hashicorp/go-immutable-radix/v2",
+  "github.com/hashicorp/go-version",
+  "github.com/hashicorp/golang-lru/v2",
+  "github.com/hashicorp/hcl",
+  "go-simpler.org/musttag",
+  "go-simpler.org/sloglint",
+]
+reason = "Linked only into golangci-lint. Unmodified, not distributed."
+
+[[review]]
+ecosystem = "go"
+names = ["github.com/golangci/gofmt"]
+licence = "BSD-3-Clause"
+reason = """The module ships no licence file. It is a copy of gofmt, and its
+source headers name the BSD licence of the Go project. Part of golangci-lint,
+not distributed."""
+
+[[review]]
+ecosystem = "go"
+names = [
+  "github.com/OpenPeeDeeP/depguard/v2",
+  "github.com/denis-tingaikin/go-header",
+  "github.com/firefart/nonamedreturns",
+  "github.com/golangci/golangci-lint/v2",
+  "github.com/ldez/structtags",
+  "github.com/leonklingele/grouper",
+  "github.com/xen0n/gosmopolitan",
+]
+reason = """golangci-lint and linters built into it. They run as a separate
+development program, are unmodified, and are neither linked into ainfra nor
+distributed."""
+
+[[review]]
+ecosystem = "python"
+names = ["ansible-core", "ansible-lint", "yamllint"]
+reason = """Development tools that validate the templates as separate
+programs. Unmodified, not distributed. Users install Ansible themselves."""
+
+[[review]]
+ecosystem = "python"
+names = ["certifi", "fqdn", "pathspec"]
+reason = "Used only by development tools. Unmodified, not distributed."
+
+[[review]]
+ecosystem = "python"
+names = ["colorama"]
+licence = "BSD-3-Clause"
+reason = """Locked for Windows only, so the check cannot read it from the
+installed packages. Development only, not distributed."""
+
+[[review]]
+ecosystem = "npm"
+names = [
+  "lightningcss",
+  "lightningcss-android-arm64",
+  "lightningcss-darwin-arm64",
+  "lightningcss-darwin-x64",
+  "lightningcss-freebsd-x64",
+  "lightningcss-linux-arm-gnueabihf",
+  "lightningcss-linux-arm64-gnu",
+  "lightningcss-linux-arm64-musl",
+  "lightningcss-linux-x64-gnu",
+  "lightningcss-linux-x64-musl",
+  "lightningcss-win32-arm64-msvc",
+  "lightningcss-win32-x64-msvc",
+]
+reason = """Used by Tailwind to build the documentation site. Unmodified. Only
+the generated CSS is published, not the program."""

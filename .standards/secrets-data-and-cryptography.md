@@ -34,6 +34,14 @@ and review by the [application security standard](application-security.md).
   Privilege*: the narrowest scope, resource, and audience that the task
   needs, and an expiry. Long-lived tokens need a documented reason and a
   rotation date.
+- **SDC-024** An agent that reads untrusted content SHOULD NOT be able to read
+  the credentials it works with: they stay outside its environment, for
+  example inserted by a gateway. Where the environment cannot do this, the
+  credentials are short-lived and limited to the task, and the security model
+  or the agent definition names the remaining risk. This applies to
+  unattended agents and to agents on a developer's machine.
+- **SDC-025** Outbound network access of an agent that reads untrusted
+  content SHOULD be limited to named destinations.
 - **SDC-005** Passwords for test access MUST be random, generated per use,
   and temporary; they are removed or expire when the test ends.
 - **SDC-007** Test fixtures MUST use synthetic data: reserved domains (for

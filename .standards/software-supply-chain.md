@@ -37,12 +37,27 @@ Supported dependency versions are tested in the release test matrix
 
 ## Licences
 
+- **SSC-030** The licence rules (`SSC-007` to `SSC-012`, and the licence
+  review of `SSC-013`) apply to what the repository distributes and to what
+  its software depends on:
+  - linked, bundled, and vendored components, and the contents of published
+    packages, archives, and container images; and
+  - every declared dependency (`SSC-003`), also one that a package manager
+    fetches for the user and one that is used only for development, build, or
+    test.
+
+  They do not apply to a separate program that the repository only references
+  and that the user obtains directly from its producer, for example through an
+  install script or a template the user selects. Such a program needs no
+  licence review, approval, or exception. Parts copied from it into the
+  repository are vendored content (`SSC-006`), and a published image that
+  contains it distributes it. All other rules still apply to it.
 - **SSC-007** Every dependency and vendored item MUST have a licence that
   fits this table, identified by its SPDX identifier where one exists:
 
   | ID | Category | Examples | Use |
   |---|---|---|---|
-  | **SSC-008** | Permissive | MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, Zlib, 0BSD, BSL-1.0 (Boost), PSF-2.0, CC0-1.0; for fonts and media also OFL-1.1 and CC-BY-4.0 | Allowed, with the required notices. |
+  | **SSC-008** | Permissive | MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, Zlib, 0BSD, BSL-1.0 (Boost), PSF-2.0, CC0-1.0, Unicode-3.0; for fonts and media also OFL-1.1 and CC-BY-4.0 | Allowed, with the required notices. |
   | **SSC-009** | Weak copyleft | LGPL-2.1-only, LGPL-2.1-or-later, LGPL-3.0-only, LGPL-3.0-or-later, MPL-2.0, EPL-2.0 | Allowed after a recorded review of how the component is linked, modified, and distributed. |
   | **SSC-010** | Strong or network copyleft, source-available | GPL-2.0-only, GPL-2.0-or-later, GPL-3.0-only, GPL-3.0-or-later, AGPL-3.0-only, AGPL-3.0-or-later, BUSL-1.1, and licences that restrict field of use | Only with recorded owner approval. |
   | **SSC-011** | Unknown or none | No licence, unclear licence, or a licence not listed here | Forbidden until classified into a row above. |
@@ -136,8 +151,8 @@ Supported dependency versions are tested in the release test matrix
 ## Agent briefing
 
 > Every direct dependency has a purpose; applications pin it in a committed
-> lockfile, libraries declare ranges; test upgrades. Check every licence
-> against the table. Dependency alerts and security updates are host
-> settings; static security analysis runs locally on pull requests; no CI.
-> Published artifacts ship an SBOM, checksums, and signatures or attestations;
-> verify the published artifact. Fix vulnerabilities within the deadlines.
+> lockfile, libraries declare ranges; test upgrades. Check licences against the
+> table, except programs users get from their producer. Dependency alerts and
+> updates are host settings; static security analysis runs locally on pull
+> requests; no CI. Published artifacts ship an SBOM, checksums, and signatures or
+> attestations; verify them once published. Fix vulnerabilities within the deadlines.
