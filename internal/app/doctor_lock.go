@@ -15,7 +15,7 @@ import (
 func deploymentTemplateFacts(
 	deployment project.Deployment,
 	cacheRoot string,
-) []doctor.DeploymentTemplateFact {
+) []doctor.DeploymentFact {
 	lockPath := filepath.Join(deployment.Target.Root, lockfile.Filename)
 	document, err := lockfile.Read(lockPath)
 	if err != nil {
@@ -23,7 +23,7 @@ func deploymentTemplateFacts(
 		if errors.Is(err, os.ErrNotExist) {
 			message = "template lock is missing"
 		}
-		facts := []doctor.DeploymentTemplateFact{
+		facts := []doctor.DeploymentFact{
 			lockFact("template.lock", "AINFRA-E2310", lockPath, "fail", message,
 				"Run 'ainfra template lock' for this deployment."),
 		}
@@ -38,7 +38,7 @@ func deploymentTemplateFacts(
 		}
 		return facts
 	}
-	facts := []doctor.DeploymentTemplateFact{
+	facts := []doctor.DeploymentFact{
 		lockFact("template.lock", "AINFRA-E2310", lockPath, "pass",
 			"template lock is structurally valid", ""),
 	}
@@ -92,7 +92,7 @@ func sourceContentFact(
 	reference source.Reference,
 	document lockfile.Document,
 	lockPath string,
-) doctor.DeploymentTemplateFact {
+) doctor.DeploymentFact {
 	if reference.Kind == source.KindGit {
 		return lockFact("template.source-content", "AINFRA-E2314", lockPath, "skip",
 			"mutable Git ref is not reacquired during doctor; locked commit and cache are checked",
@@ -119,8 +119,8 @@ func sourceContentFact(
 		"local template source content matches the lock", "")
 }
 
-func lockFact(id, code, path, status, message, next string) doctor.DeploymentTemplateFact {
-	return doctor.DeploymentTemplateFact{
+func lockFact(id, code, path, status, message, next string) doctor.DeploymentFact {
+	return doctor.DeploymentFact{
 		ID: id, Code: code, Path: path, Status: status, Message: message, NextAction: next,
 	}
 }

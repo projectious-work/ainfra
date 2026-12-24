@@ -20,6 +20,7 @@ import (
 	"github.com/projectious-work/ainfra/internal/project"
 	"github.com/projectious-work/ainfra/internal/reconcile"
 	runstate "github.com/projectious-work/ainfra/internal/run"
+	"github.com/projectious-work/ainfra/internal/security"
 	"github.com/projectious-work/ainfra/internal/source"
 	"github.com/projectious-work/ainfra/internal/template"
 )
@@ -264,9 +265,13 @@ func (session MCPServeSession) InspectTemplate() (MCPTemplateContract, error) {
 // DoctorDeployment runs the existing deployment checks against the fixed
 // startup snapshot. Reconciliation is neither planned nor applied.
 func (session MCPServeSession) DoctorDeployment() (output.Doctor, error) {
-	result, _, err := diagnoseDeployment(session.project, session.cacheRoot,
+	result, _, err := diagnoseDeployment(session.project, session.cacheRoot, session.credentialInspection(),
 		reconcile.Planner{}, false, false)
 	return result, err
+}
+
+func (session MCPServeSession) credentialInspection() *credentialInspection {
+	return &credentialInspection{settings: session.settings, parent: session.planOptions.ParentEnvironment}
 }
 
 // DoctorRun validates the latest retained evidence layout beneath the fixed
@@ -279,7 +284,7 @@ func (session MCPServeSession) DoctorRun() output.Doctor {
 // project. Missing lock/cache evidence produces the same typed skip/failure
 // findings as doctor all and never triggers source acquisition.
 func (session MCPServeSession) DoctorTemplate() (output.Doctor, error) {
-	deployment, _, err := diagnoseDeployment(session.project, session.cacheRoot,
+	deployment, _, err := diagnoseDeployment(session.project, session.cacheRoot, nil,
 		reconcile.Planner{}, false, false)
 	if err != nil {
 		return output.Doctor{}, err
@@ -294,6 +299,9 @@ func (session MCPServeSession) DoctorTemplate() (output.Doctor, error) {
 func (session MCPServeSession) DoctorEnvironment() output.Doctor {
 	return session.environmentDoctor
 }
+
+// Redactor knows every credential that this session acquires.
+func (session MCPServeSession) Redactor() *security.Redactor { return session.planOptions.Redactor }
 
 // CapabilityEnabled reports whether an optional startup capability was
 // explicitly allowlisted.
@@ -310,7 +318,7 @@ func (session MCPServeSession) PlanReconciliation() (MCPReconciliationPlan, erro
 
 func (session MCPServeSession) reconciliationPlan() (MCPReconciliationPlan, reconcile.Plan, error) {
 	doctorResult, actions, err := diagnoseDeployment(session.project,
-		session.cacheRoot, session.reconcilePlanner, false, true)
+		session.cacheRoot, session.credentialInspection(), session.reconcilePlanner, false, true)
 	if err != nil {
 		return MCPReconciliationPlan{}, reconcile.Plan{}, err
 	}

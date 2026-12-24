@@ -4,43 +4,82 @@
   "title": "ainfra v1 deployment",
   "type": "object",
   "additionalProperties": false,
-  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
   "properties": {
-    "apiVersion": {"const": "ainfra.projectious.work/v1"},
-    "kind": {"const": "Deployment"},
+    "apiVersion": {
+      "const": "ainfra.projectious.work/v1"
+    },
+    "kind": {
+      "const": "Deployment"
+    },
     "metadata": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name"],
+      "required": [
+        "name"
+      ],
       "properties": {
-        "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]{1,62}$"},
-        "description": {"type": "string", "minLength": 1}
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,62}$"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "spec": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["template"],
+      "required": [
+        "template"
+      ],
       "properties": {
         "template": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["source"],
+          "required": [
+            "source"
+          ],
           "properties": {
-            "source": {"type": "string", "minLength": 1},
-            "ref": {"type": "string", "minLength": 1}
+            "source": {
+              "type": "string",
+              "minLength": 1
+            },
+            "ref": {
+              "type": "string",
+              "minLength": 1
+            }
           },
           "oneOf": [
             {
               "properties": {
-                "source": {"type": "string", "pattern": "^local:[^\\r\\n]+$"}
+                "source": {
+                  "type": "string",
+                  "pattern": "^local:[^\\r\\n]+$"
+                }
               },
-              "not": {"required": ["ref"]}
+              "not": {
+                "required": [
+                  "ref"
+                ]
+              }
             },
             {
-              "required": ["ref"],
+              "required": [
+                "ref"
+              ],
               "properties": {
-                "source": {"type": "string", "pattern": "^git::(?:https|ssh)://[^\\r\\n]+$"}
+                "source": {
+                  "type": "string",
+                  "pattern": "^git::(?:https|ssh)://[^\\r\\n]+$"
+                }
               }
             }
           ]
@@ -53,15 +92,21 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "variableFiles": {"$ref": "#/$defs/relativePaths"},
-                "backendConfigFiles": {"$ref": "#/$defs/relativePaths"}
+                "variableFiles": {
+                  "$ref": "#/$defs/relativePaths"
+                },
+                "backendConfigFiles": {
+                  "$ref": "#/$defs/relativePaths"
+                }
               }
             },
             "ansible": {
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "variableFiles": {"$ref": "#/$defs/relativePaths"}
+                "variableFiles": {
+                  "$ref": "#/$defs/relativePaths"
+                }
               }
             }
           }
@@ -70,7 +115,19 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "knownHosts": {"$ref": "#/$defs/relativePath"}
+            "knownHosts": {
+              "$ref": "#/$defs/relativePath"
+            }
+          }
+        },
+        "credentialBindings": {
+          "type": "object",
+          "maxProperties": 32,
+          "propertyNames": {
+            "$ref": "#/$defs/symbol"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/symbol"
           }
         }
       }
@@ -84,8 +141,14 @@
     },
     "relativePaths": {
       "type": "array",
-      "items": {"$ref": "#/$defs/relativePath"},
+      "items": {
+        "$ref": "#/$defs/relativePath"
+      },
       "uniqueItems": true
+    },
+    "symbol": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,62}$"
     }
   }
 }

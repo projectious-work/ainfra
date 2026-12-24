@@ -14,13 +14,15 @@ type DeploymentInput struct {
 	ManifestPath  string
 	NativeFiles   int
 	RuntimeSafe   bool
-	TemplateFacts []DeploymentTemplateFact
+	TemplateFacts []DeploymentFact
 }
 
-// DeploymentTemplateFact is one precomputed, side-effect-free lock/cache fact.
-type DeploymentTemplateFact struct {
-	ID         string
-	Code       string
+// DeploymentFact is one precomputed, side-effect-free fact.
+type DeploymentFact struct {
+	ID   string
+	Code string
+	// Component is "template" when empty.
+	Component  string
 	Path       string
 	Status     string
 	Message    string
@@ -55,17 +57,24 @@ func DeploymentRegistry(input DeploymentInput) Registry {
 	return registry
 }
 
-func deploymentTemplateCheck(fact DeploymentTemplateFact) Definition {
+func deploymentTemplateCheck(fact DeploymentFact) Definition {
 	return Definition{
 		ID: fact.ID, Scope: ScopeDeployment,
 		Run: func(context.Context, Input, Capabilities) diagnostic.Diagnostic {
 			severity := diagnostic.SeverityInfo
-			if fact.Status == "fail" {
+			switch fact.Status {
+			case "fail":
 				severity = diagnostic.SeverityError
+			case "warning":
+				severity = diagnostic.SeverityWarning
+			}
+			component := fact.Component
+			if component == "" {
+				component = "template"
 			}
 			return diagnostic.Diagnostic{
 				Code: fact.Code, Severity: severity, Status: fact.Status,
-				Component: "template", Path: fact.Path, Message: fact.Message,
+				Component: component, Path: fact.Path, Message: fact.Message,
 				Evidence: fact.Evidence, NextAction: fact.NextAction,
 			}
 		},

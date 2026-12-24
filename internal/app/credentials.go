@@ -6,6 +6,8 @@ import (
 
 	"github.com/projectious-work/ainfra/internal/config"
 	"github.com/projectious-work/ainfra/internal/credential"
+	"github.com/projectious-work/ainfra/internal/diagnostic"
+	"github.com/projectious-work/ainfra/internal/doctor"
 	childexec "github.com/projectious-work/ainfra/internal/exec"
 	"github.com/projectious-work/ainfra/internal/output"
 	"github.com/projectious-work/ainfra/internal/project"
@@ -46,6 +48,13 @@ type deployStages struct {
 // checkCredentialConfiguration refuses profiles from an untrusted place and
 // invalid profiles, also when no slot uses them.
 func checkCredentialConfiguration(deployment project.Deployment, credentials config.Credentials) error {
+	if err := checkCredentialSources(deployment, credentials); err != nil {
+		return err
+	}
+	return credentials.Failure
+}
+
+func checkCredentialSources(deployment project.Deployment, credentials config.Credentials) error {
 	untrusted := []string{deployment.Target.Root}
 	reference, err := source.Parse(deployment.Template.Source, deployment.Template.Ref)
 	if err == nil && reference.Kind == source.KindLocal {
@@ -58,7 +67,7 @@ func checkCredentialConfiguration(deployment project.Deployment, credentials con
 			return err
 		}
 	}
-	return credentials.Failure
+	return nil
 }
 
 func credentialBroker(deployment project.Deployment, contract template.Contract,
@@ -116,4 +125,79 @@ func laterDeployPhases(contract template.Contract) []string {
 		return nil
 	}
 	return []string{credential.PhaseOutput, credential.PhaseConfigure}
+}
+
+// FailureDiagnostics lists what an operation has to report. Every credential
+// failure keeps its own code; base describes the remaining causes. It returns
+// the highest exit code of the credential failures and whether base applies.
+func FailureDiagnostics(err error, base diagnostic.Diagnostic) ([]diagnostic.Diagnostic, int, bool) {
+	failures, other := credential.Failures(err)
+	diagnostics := make([]diagnostic.Diagnostic, 0, len(failures)+1)
+	if other || len(failures) == 0 {
+		diagnostics = append(diagnostics, base)
+	}
+	exit := 0
+	for _, failure := range failures {
+		diagnostics = append(diagnostics, diagnostic.Diagnostic{Code: failure.Code,
+			Severity: diagnostic.SeverityError, Message: failure.Message,
+			Component: base.Component, NextAction: failure.Next})
+		exit = max(exit, failure.ExitCode())
+	}
+	return diagnostics, exit, len(diagnostics) > len(failures)
+}
+
+// credentialInspection holds the facts for the credential checks of doctor.
+type credentialInspection struct {
+	settings config.Settings
+	// projectProfiles reports profiles in the configuration of the project.
+	projectProfiles bool
+	parent          []string
+}
+
+func (inspection credentialInspection) facts(ctx context.Context, deployment project.Deployment,
+	template credentialTemplate,
+) []doctor.DeploymentFact {
+	credentials := inspection.settings.Credentials
+	sourceFailure := checkCredentialSources(deployment, credentials)
+	if inspection.projectProfiles {
+		sourceFailure = credential.ErrProjectProfiles()
+	}
+	findings := credential.Inspect(ctx, credential.Inspection{Locked: template.locked,
+		Slots: template.slots, SlotsFailure: template.failure, Bindings: deployment.CredentialBindings,
+		Profiles: credentials.Profiles, ProfilesFailure: credentials.Failure, SourceFailure: sourceFailure,
+		Configured: len(credentials.Files) > 0 || inspection.projectProfiles,
+		SOPSPath:   inspection.settings.Executables.SOPS, Parent: inspection.parent})
+	facts := make([]doctor.DeploymentFact, len(findings))
+	for index, finding := range findings {
+		facts[index] = doctor.DeploymentFact{ID: finding.Check, Code: finding.Code,
+			Component: "credentials", Status: finding.Status, Message: finding.Message,
+			NextAction: finding.Next}
+	}
+	return facts
+}
+
+// credentialTemplate is what doctor knows about the slots of the template.
+type credentialTemplate struct {
+	locked  bool
+	slots   []credential.Slot
+	failure error
+}
+
+// lockedCredentialTemplate reads the slots only from a template that every
+// earlier check accepted.
+func lockedCredentialTemplate(facts []doctor.DeploymentFact) credentialTemplate {
+	for _, fact := range facts {
+		if fact.ID != "template.digest" || fact.Status != "pass" {
+			continue
+		}
+		contract, err := template.LoadMaterialized(fact.Path)
+		if err != nil {
+			if credential.Has(err, credential.CodeContract) {
+				return credentialTemplate{failure: err}
+			}
+			return credentialTemplate{}
+		}
+		return credentialTemplate{locked: true, slots: contract.Credentials}
+	}
+	return credentialTemplate{}
 }

@@ -22,6 +22,9 @@ deployment = (ROOT / "examples/minimal/ainfra.yaml").read_text()
 backend = (ROOT / "examples/minimal/backend.hcl").read_text()
 
 require("apiVersion: ainfra.projectious.work/v1" in manifest, "v1 manifest missing")
+require("name: hcloud-api" in manifest and "environment: HCLOUD_TOKEN" in manifest,
+        "API token slot missing")
+require("credentialBindings:\n    hcloud-api: " in deployment, "API token binding missing")
 require('version = "1.64.0"' in terraform, "hcloud provider is not exact-pinned")
 require((ROOT / "tofu/.terraform.lock.hcl").is_file(), "provider lockfile missing")
 require("host_key_checking = True" in ansible, "host-key checking is not enabled")

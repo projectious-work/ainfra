@@ -18,6 +18,9 @@ const (
 	ActionCreateRuntimeDirectory ActionKind = "create_runtime_directory"
 	// ActionRestrictRuntimeDirectory removes group and other permissions.
 	ActionRestrictRuntimeDirectory ActionKind = "restrict_runtime_directory"
+	// ActionRemoveCredentialDirectory removes a stale delivery directory. The
+	// environment doctor applies it, because it belongs to no deployment.
+	ActionRemoveCredentialDirectory ActionKind = "remove_credential_directory"
 )
 
 // Action is one reviewable and deterministic proposed change.

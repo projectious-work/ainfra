@@ -209,7 +209,7 @@ spec:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(resources.Resources) != 20 {
+	if len(resources.Resources) != 21 {
 		t.Fatalf("unexpected resources: %+v", resources.Resources)
 	}
 	catalog, err := session.ReadResource(ctx,
@@ -819,10 +819,9 @@ func TestMCPStdioDeploymentCapabilityAcceptsTrustedSignedApproval(t *testing.T) 
 	}
 	configureEvidence := filepath.Join(home, ".local", "state", "ainfra", "runs", runID,
 		"authorization-configure.json")
-	contents, err := os.ReadFile(configureEvidence)
-	if err != nil || bytes.Contains(contents, approvalBytes) ||
-		!bytes.Contains(contents, []byte(`"operation": "configure"`)) {
-		t.Fatalf("configure authorization evidence=%q err=%v", contents, err)
+	// The approval stays usable, because no engine could start.
+	if _, err := os.Stat(configureEvidence); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("configure consumed the approval before an engine could start: %v", err)
 	}
 	grant.AuthorizationID = "approval-deploy-1"
 	grant.Operation = "deploy"
@@ -1432,7 +1431,7 @@ func TestDoctorEnvironmentJSONIsOneCleanResult(t *testing.T) {
 	}
 	if envelope.Command != "doctor.environment" ||
 		envelope.Result.Scope != "environment" ||
-		len(envelope.Result.EffectiveConfiguration.Values) != 12 || stderr.Len() != 0 {
+		len(envelope.Result.EffectiveConfiguration.Values) != 13 || stderr.Len() != 0 {
 		t.Fatalf("unexpected result: %+v, stderr=%q", envelope, stderr.String())
 	}
 }
@@ -1492,7 +1491,7 @@ spec:
 		t.Fatal(err)
 	}
 	if success.Command != "doctor.deployment" || !success.OK ||
-		success.Result.Scope != "deployment" || len(success.Result.Findings) != 9 {
+		success.Result.Scope != "deployment" || len(success.Result.Findings) != 13 {
 		t.Fatalf("success=%+v", success)
 	}
 

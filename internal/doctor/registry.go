@@ -29,6 +29,8 @@ type Capabilities struct {
 	InspectExecutable func(
 		context.Context, string, string,
 	) (ExecutableFact, error)
+	// StaleDeliveries counts credential directories without a running owner.
+	StaleDeliveries func() int
 }
 
 // ExecutableFact is a validated local executable identity and reported version.

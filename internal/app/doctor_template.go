@@ -40,7 +40,7 @@ func DoctorTemplate(
 			kind = "security"
 		}
 		return DoctorEnvironmentResponse{}, &DoctorError{
-			Kind: kind, Message: fmt.Sprintf("load template contract: %s", err),
+			Kind: kind, Message: fmt.Sprintf("load template contract: %s", err), Cause: err,
 		}
 	}
 	effective, err := resolveDoctorConfiguration(

@@ -88,7 +88,7 @@ spec:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(resources.Resources) != 20 {
+	if len(resources.Resources) != 21 {
 		t.Fatalf("unexpected resources: %+v", resources.Resources)
 	}
 	catalog, err := session.ReadResource(ctx,
