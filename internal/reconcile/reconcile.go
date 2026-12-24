@@ -20,7 +20,7 @@ const (
 	ActionRestrictRuntimeDirectory ActionKind = "restrict_runtime_directory"
 	// ActionRemoveCredentialDirectory removes a stale delivery directory. The
 	// environment doctor applies it, because it belongs to no deployment.
-	ActionRemoveCredentialDirectory ActionKind = "remove_credential_directory"
+	ActionRemoveCredentialDirectory ActionKind = "remove_credential_directory" // #nosec G101 -- name of an action
 )
 
 // Action is one reviewable and deterministic proposed change.

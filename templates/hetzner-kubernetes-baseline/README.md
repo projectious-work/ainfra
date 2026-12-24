@@ -48,7 +48,7 @@ process.
   ```
 
   SOPS and OpenBao are alternatives; see the ainfra documentation on
-  deployment credentials.
+  [deployment credentials](https://github.com/projectious-work/ainfra/blob/main/docs/content/docs/deployment-credentials.md).
 - **Direct-tool equivalent:** `HCLOUD_TOKEN=... tofu -chdir=tofu plan`.
 - **Expiry:** Hetzner tokens do not expire. Rotate the token in the Hetzner
   console and update its source. With SOPS or OpenBao, create a new plan after

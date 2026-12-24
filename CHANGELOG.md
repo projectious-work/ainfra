@@ -24,9 +24,22 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added the side effect, required capability, and approval requirement to every
   MCP tool definition and as the resource `ainfra://tools/v1`.
 - Added an optional `correlationId` to MCP mutations.
+- Added credential slots to templates. The operator binds each slot to an
+  environment variable, a SOPS file, or OpenBao. ainfra gives a value only to
+  the declared tool and phases, compares its authority with the reviewed plan,
+  renews and revokes what it obtained, and redacts it from its output.
+- Added doctor checks for credentials, the MCP resource
+  `ainfra://credentials/v1`, and `AINFRA_SOPS_PATH`.
 
 ### Changed
 
+- The Hetzner Kubernetes baseline declares the credential slot `hcloud-api`.
+  Deployments must bind it in `spec.credentialBindings`. `HCLOUD_TOKEN` is
+  passed on without a binding only for templates without slots.
+- An MCP approval is consumed only after the credentials were acquired, so a
+  failing source leaves it usable.
+- `SIGINT` and `SIGTERM` interrupt OpenTofu and Ansible and leave them time to
+  finish. A second signal ends ainfra at once.
 - Specifications moved to `docs/specs/`, development notes to
   `docs/dev-notes/`, and the roadmap to `roadmap.yaml`. `main` is now the v1
   line; `lts/v0` keeps v0 with bug fixes only.

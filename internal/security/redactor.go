@@ -63,7 +63,8 @@ func encodedForms(value string) []string {
 		encoder := json.NewEncoder(&text)
 		encoder.SetEscapeHTML(escapeHTML)
 		if encoder.Encode(value) == nil {
-			forms = append(forms, strings.Trim(strings.TrimSuffix(text.String(), "\n"), `"`))
+			quoted := strings.TrimSuffix(text.String(), "\n")
+			forms = append(forms, quoted[1:len(quoted)-1])
 		}
 	}
 	return forms
