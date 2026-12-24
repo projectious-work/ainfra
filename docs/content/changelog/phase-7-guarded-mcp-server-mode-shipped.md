@@ -26,6 +26,6 @@ adapter without weakening its authorization or evidence contracts.
 - The same locking, plan-binding, recovery, and evidence rules as the CLI.
 
 Read the complete
-[Phase 7 development note](https://github.com/projectious-work/ainfra/blob/v1.x-dev/dev-notes/phase-07-guarded-mcp-server-mode.md)
+[Phase 7 development note](https://github.com/projectious-work/ainfra/blob/main/docs/dev-notes/phase-07-guarded-mcp-server-mode.md)
 or inspect
 [v1.0.0-alpha.7](https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.7).

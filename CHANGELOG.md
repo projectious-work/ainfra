@@ -12,6 +12,16 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added cost-free infrastructure lifecycle tests that run the Hetzner template
   against a simulated Hetzner Cloud API with `scripts/test-infra`.
 
+### Changed
+
+- Specifications moved to `docs/specs/`, development notes to
+  `docs/dev-notes/`, and the roadmap to `roadmap.yaml`. `main` is now the v1
+  line; `lts/v0` keeps v0 with bug fixes only.
+
+### Removed
+
+- The internal roadmap schema is no longer published as an MCP resource.
+
 ### Fixed
 
 - `ainfra plan --destroy` now refuses a plan that deletes nothing. Previously,

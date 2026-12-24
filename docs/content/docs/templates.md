@@ -24,7 +24,7 @@ remained. Every new deployment still requires its own authorization, trust
 bootstrap, validation, and teardown evidence.
 
 Start by copying the
-[reference template](https://github.com/projectious-work/ainfra/tree/v1.x-dev/spec/examples/v1/template-example).
+[reference template](https://github.com/projectious-work/ainfra/tree/main/docs/specs/ainfra/v1/examples/template-example).
 Keep the applicable authoring layout intact:
 
 ```text
@@ -77,4 +77,4 @@ credential in the manifest, fixture, README or generated evidence.
 For a complete machine-oriented checklist, see the
 [AI template-authoring guide](/docs/template-authoring-ai/). The normative
 schema and lifecycle details remain in the
-[template contract](https://github.com/projectious-work/ainfra/blob/v1.x-dev/spec/doc/v1/08-template-authoring.md).
+[template contract](https://github.com/projectious-work/ainfra/blob/main/docs/specs/ainfra/v1/08-template-authoring.md).

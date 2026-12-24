@@ -7,7 +7,7 @@ Contributions to ainfra should begin with the repository's contribution and
 security guidance.
 
 The complete development workflow is maintained in the repository
-[`CONTRIBUTING.md`](https://github.com/projectious-work/ainfra/blob/v1.x-dev/CONTRIBUTING.md).
+[`CONTRIBUTING.md`](https://github.com/projectious-work/ainfra/blob/main/CONTRIBUTING.md).
 
 The release command boundary is strict. All release lanes must first point to
 one exact commit; `release-freeze` records that commit and tree before any

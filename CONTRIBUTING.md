@@ -27,7 +27,7 @@ docs/scripts/build.sh
 Validate the normative v1 specification with:
 
 ```bash
-uv run scripts/validate-v1-spec
+uv run scripts/validate-specs
 ```
 
 Test the infrastructure lifecycle without a provider account or cost:
@@ -78,9 +78,9 @@ devcontainer inventories the publishable archives, while the host inventories
 the independently built container image. The host never compiles or modifies
 the release archives.
 
-Merge every release change and fast-forward `v1.x-dev`,
-`v1.x-pre-release`, and `v1.x-release` to the same exact commit before any
-artifact is built. Then freeze that identity from a clean worktree.
+Merge the release pull request (`release/vX.Y.Z`) into `main` before any
+artifact is built. Then freeze the identity of that commit from a clean
+worktree.
 
 ### 1. HOST — freeze the release identity
 
@@ -91,7 +91,7 @@ scripts/maintain.sh release-freeze --version=1.0.0-alpha.2
 ```
 
 Every later command verifies the ignored `tmp/release/<version>/` state. No
-merge, rebase, dependency update, generation, or lane promotion is permitted
+merge, rebase, dependency update, or generation is permitted
 after this point.
 
 ### 2. DEVCONTAINER — package the release
@@ -226,8 +226,7 @@ GitHub email configuration and Cosign installation are one-time setup. The
 interactive approval, short-lived Fulcio certificate, Rekor entry, signature,
 and verification are intentionally repeated for every release.
 
-After the exact release commit has been promoted to `v1.x-release`, validate
-publication without changing GitHub:
+With the exact release commit checked out on `main`, validate publication without changing GitHub:
 
 ```bash
 scripts/maintain.sh release-publish --version=1.0.0-alpha.1 --dry-run
@@ -262,9 +261,10 @@ Reference the relevant GitHub issue or pull request when one exists.
 
 ## Branches and releases
 
-Topic branches merge into `v1.x-dev` through review. Promotion to
-`v1.x-pre-release`, `v1.x-release`, and `main` is fast-forward-only. Read
-[`spec/doc/v1/10-release-engineering.md`](spec/doc/v1/10-release-engineering.md)
+ainfra uses *GitHub Flow*: `feat/`, `fix/`, `chore/`, and `spec/` branches
+start from `main` and are squash-merged into it after review. `lts/v0` takes
+bug fixes for v0 only. Read
+[`docs/engineering/release-engineering.md`](docs/engineering/release-engineering.md)
 before changing a long-lived branch or preparing a release.
 
 ## Repository layout

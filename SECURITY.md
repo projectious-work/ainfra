@@ -34,4 +34,4 @@ configuration and lock contracts, release binaries, documentation deployment,
 and ainfra-owned credential or isolation behavior.
 
 The normative trust boundaries and security requirements are maintained in
-[`spec/doc/v1/05-security-and-trust.md`](spec/doc/v1/05-security-and-trust.md).
+[`docs/specs/ainfra/v1/05-security-and-trust.md`](docs/specs/ainfra/v1/05-security-and-trust.md).

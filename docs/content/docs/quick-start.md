@@ -10,7 +10,7 @@ saved plan.
 Install the latest release:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/projectious-work/ainfra/v1.x-release/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/projectious-work/ainfra/main/scripts/install.sh | bash
 ```
 
 If `~/.local/bin` is not already on `PATH`, add it before continuing. See
@@ -81,5 +81,5 @@ ainfra apply path/to/deployment \
 
 Immediately before OpenTofu starts, ainfra reverifies the deployment, native
 input files, template binding, workspace, OpenTofu executable and version, and
-saved-plan bytes. On `v1.x-dev`, continue with the
+saved-plan bytes. On `main`, continue with the
 [Phase 5 output, inventory, and Ansible workflow](../output-inventory-ansible/).

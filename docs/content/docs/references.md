@@ -55,5 +55,5 @@ actions, and reruns affected checks. Failed actions remain in the result as
 | `5` | Stale reviewed-plan binding (reserved for lifecycle commands). |
 | `6` | Interrupted or ambiguous mutation (reserved for lifecycle commands). |
 
-Machine-output schemas and examples are maintained under `spec/schemas/v1/`
-and `spec/examples/v1/machine-output/`.
+Machine-output schemas and examples are maintained under `docs/specs/ainfra/v1/schemas/`
+and `docs/specs/ainfra/v1/examples/machine-output/`.

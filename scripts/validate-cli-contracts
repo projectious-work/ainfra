@@ -48,7 +48,7 @@ HOME="$temporary/home" XDG_CONFIG_HOME="$temporary/config" \
   >"$deployment_doctor"
 HOME="$temporary/home" XDG_CONFIG_HOME="$temporary/config" \
   "$binary" --format json doctor template \
-  "$repo_root/spec/examples/v1/template-example" >"$template_doctor"
+  "$repo_root/docs/specs/ainfra/v1/examples/template-example" >"$template_doctor"
 HOME="$temporary/home" XDG_CONFIG_HOME="$temporary/config" \
   "$binary" --format json doctor run "$temporary/deployment" >"$run_doctor"
 set +e
@@ -82,7 +82,7 @@ if [ "$status" -ne 2 ]; then
 fi
 
 uv run --frozen --offline check-jsonschema \
-  --schemafile spec/schemas/v1/machine-output.schema.json \
+  --schemafile docs/specs/ainfra/v1/schemas/machine-output.schema.json \
   "$temporary"/*.json
 
 printf '%s\n' 'implemented CLI machine results conform to the v1 schema'

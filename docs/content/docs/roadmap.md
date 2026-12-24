@@ -10,7 +10,7 @@ directly from the authoritative specification.
 
 **Done — awaiting release** means the agreed phase scope is integrated,
 validated, and documented. Implementation dependencies can use these outcomes.
-**Shipped** means available in the named published release after release gates
+**Released** means available in the named stable release after release gates
 pass. Several done phases may share one release gate.
 
 {{< ainfra-roadmap >}}

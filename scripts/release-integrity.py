@@ -19,7 +19,7 @@ SEMVER = re.compile(
     r"(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$"
 )
 STAGES = ("frozen", "packaged", "gated", "signed", "published")
-LANES = ("v1.x-dev", "v1.x-pre-release", "v1.x-release")
+LANES = ("main",)
 
 
 class IntegrityError(RuntimeError):
@@ -95,7 +95,7 @@ def validate_frozen(repo: Path, state: dict[str, Any]) -> None:
     if lanes != state.get("lanes") or any(
         value != head for value in lanes.values()
     ):
-        raise IntegrityError("release lanes no longer match the frozen commit")
+        raise IntegrityError("origin/main no longer matches the frozen commit")
 
 
 def verify_checksums(release_dir: Path) -> str:
@@ -155,7 +155,7 @@ def freeze(repo: Path, version: str) -> None:
             f"{name}={value[:12]}" for name, value in lanes.items()
         )
         raise IntegrityError(
-            f"release lanes are not aligned with HEAD: {detail}"
+            f"origin/main is not aligned with HEAD: {detail}"
         )
     notes = repo / "docs" / "releases" / f"v{version}.md"
     changelog = repo / "CHANGELOG.md"
