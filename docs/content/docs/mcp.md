@@ -243,7 +243,13 @@ and the approval independently.
 | Tool poisoning: a tool description carries hidden instructions | Descriptions are fixed in the binary and cannot come from a template. | Install released binaries and verify their checksums and signatures. |
 | Rug pull: definitions change after review | Definitions are constant for one binary. | Pin the ainfra version in the client configuration and review `ainfra://tools/v1` after an upgrade. |
 | Shadowing: another MCP server offers a similar tool | Uses the prefix `ainfra.` for every tool. MCP itself does not reserve names. | Do not connect untrusted servers to a client that can change infrastructure. |
+| Exposed credentials: the agent reads the provider token of the server | No tool returns the environment that the server was started with. | Start the server so that the agent cannot read that environment. If it can, use short-lived credentials limited to this deployment. |
+| Data leaves through the network: injected text makes the agent send data away | No tool sends a request to an address the agent names. Git, OpenTofu, and Ansible connect where the deployment and its template tell them to. | Limit the agent's outbound network access to named destinations. |
 | Confused deputy: the agent uses the server's credentials for someone else | Credentials never authorize a mutation. An approval binds project, operation, plan, digest, caller, and expiry. | Keep the approval key away from the agent and its machine account. |
+
+Approvals come from a person or from a fixed policy. Do not let a language model
+sign them. A model may check a plan first and refuse it or pass it on to a
+person.
 
 The caller name in a request is a claim that the approval confirms. ainfra
 does not authenticate it over stdio, so anyone who can start the server can use

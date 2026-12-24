@@ -30,6 +30,20 @@ Validate the normative v1 specification with:
 uv run scripts/validate-specs
 ```
 
+Check the company standards, the specification layout, and the licences of all
+dependencies with:
+
+```bash
+python3 .standards/standards.py check
+python3 .standards/standards.py check-specs
+uv run scripts/validate-licences
+```
+
+`check-specs` needs the freeze tags: run `git fetch origin
+'refs/tags/spec/*:refs/tags/spec/*'` first. `scripts/validate-all` runs all
+three. A new dependency whose licence needs a review or an approval is recorded
+in [`docs/standards/licences.toml`](docs/standards/licences.toml).
+
 Test the infrastructure lifecycle without a provider account or cost:
 
 ```bash
@@ -68,7 +82,7 @@ order and in the environment shown:
 | Order | Environment | Command | Required tools | Result |
 |---|---|---|---|---|
 | 1 | Host | `release-freeze` | Git, GitHub CLI, Python | Immutable commit, tree, and aligned-lane identity |
-| 2 | Devcontainer | `release-package` | Git, Go, tar, gzip, Syft, sha256sum | Four cross-built archives, four archive SBOMs, and checksums |
+| 2 | Devcontainer | `release-package` | Git, Go, Python, tar, gzip, Syft, sha256sum | Four cross-built archives, four archive SBOMs, and checksums |
 | 3 | Host | `release-host-prepare` | Git, Python | Immutable, checksum-verified gate input |
 | 4 | Host | `release-host` | uv, Docker, Syft, Grype | Container smoke-test, image SBOM, vulnerability report, and evidence |
 | 5 | Host | `release-publish --dry-run` | Git, GitHub CLI | Publication and credential preflight without mutation |
@@ -275,7 +289,7 @@ before changing a long-lived branch or preparing a release.
 | Path | Owns |
 |---|---|
 | `docs/` | Hugo/projectious.work brand-theme end-user documentation |
-| `spec/` | Normative v1 specification, examples, schemas, and fixtures |
+| `docs/specs/` | Normative specifications, examples, schemas, and fixtures |
 | `scripts/` | Local validation and release tooling |
 | `test/` | Black-box and integration tests and the simulated Hetzner API |
 | `context/` | processkit-managed project context |

@@ -93,7 +93,8 @@ Dockerfile is source and is validated, not published as an image artifact.
 4. Run unit, race, coverage, fuzz-smoke, process-contract, and local-engine
    integration tests.
 5. Run `govulncheck`, `gosec`, OSV, and secret scans.
-6. Review direct/transitive dependencies and licenses.
+6. Review direct/transitive dependencies, and run
+   `scripts/validate-licences` for their licenses.
 7. Validate schemas and every example.
 8. Build user documentation, check links, and verify CLI reference drift.
 9. Validate template-authoring instructions with a clean-room exercise or

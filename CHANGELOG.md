@@ -24,6 +24,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added the side effect, required capability, and approval requirement to every
   MCP tool definition and as the resource `ainfra://tools/v1`.
 - Added an optional `correlationId` to MCP mutations.
+- Added `THIRD_PARTY_NOTICES` to the release archives, with the licences of the
+  software linked into the binary.
 - Added credential slots to templates. The operator binds each slot to an
   environment variable, a SOPS file, or OpenBao. ainfra gives a value only to
   the declared tool and phases, compares its authority with the reviewed plan,

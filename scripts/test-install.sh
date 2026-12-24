@@ -75,7 +75,8 @@ PATH="$test_root/bin:$PATH" \
 
 cp "$fixture/checksums.sha256" "$test_root/checksums.original"
 cp "$fixture/$base.tar.gz" "$test_root/"
-sed 's/^[0-9a-f]/0/' "$fixture/checksums.sha256" \
+# Always changes the digest, also one that already starts with 0.
+sed -e 's/^0/1/' -e t -e 's/^[1-9a-f]/0/' "$fixture/checksums.sha256" \
   >"$test_root/checksums.sha256"
 if PATH="$test_root/bin:$PATH" \
   VERSION="$version" \

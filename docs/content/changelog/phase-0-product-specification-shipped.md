@@ -48,7 +48,7 @@ specification, validation evidence, documentation, and development note.
 
 Phase 0 delivered no runtime behavior. Its output is the normative contract
 that later phases implement. The detailed record is available in the
-[Phase 0 development note](https://github.com/projectious-work/ainfra/blob/main/docs/dev-notes/phase-00-product-specification.md).
+[Phase 0 development note](https://github.com/projectious-work/ainfra/blob/main/docs/dev-notes/0-product-specification.md).
 
 Follow current progress on the [ainfra roadmap]({{< relref
 "/docs/roadmap.md" >}}). It is generated directly from the authoritative

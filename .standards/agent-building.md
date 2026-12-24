@@ -127,7 +127,8 @@ states and justifies a deviation:
   [secrets standard](secrets-data-and-cryptography.md#secrets-and-sensitive-data);
   run-time content is handled as the
   [agent-native standard](agent-native-product-interfaces.md#security-threats)
-  defines for prompt and tool injection.
+  defines for prompt and tool injection. The credentials and network access of
+  an agent that reads untrusted content follow `SDC-024` and `SDC-025`.
 
 ## Fix the code, not the prompt
 

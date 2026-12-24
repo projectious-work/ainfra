@@ -161,6 +161,11 @@ operation, reviewed inputs, caller, intent, and expiry.
   being visible does not authorize its invocation.
 - **ANI-038** Self-approval MUST be denied unless an explicit external policy
   authorizes the same principal for both roles and records that fact.
+- **ANI-072** A model-based check MAY refuse an operation or escalate it to a
+  person; it SHOULD NOT approve one. When the check fails or gives no clear
+  answer, the operation is refused or escalated. The approval mode built into
+  an agent harness, which decides on the harness's own tool calls, is exempt.
+  It does not replace an approval that a product or a standard requires.
 - **ANI-039** Secrets and credential values MUST NOT appear in tool schemas,
   arguments, resources, results, logs, evidence, or generated explanations.
   Product-specific secure delivery remains mandatory.

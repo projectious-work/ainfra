@@ -23,6 +23,6 @@ Phase 4 delivered the first guarded infrastructure mutation workflow.
 - Durable evidence for started, terminal, cancelled, and ambiguous outcomes.
 
 Read the complete
-[Phase 4 development note](https://github.com/projectious-work/ainfra/blob/main/docs/dev-notes/phase-04-reviewed-opentofu-plans.md)
+[Phase 4 development note](https://github.com/projectious-work/ainfra/blob/main/docs/dev-notes/4-reviewed-opentofu-plans.md)
 or inspect
 [v1.0.0-alpha.4](https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.4).
