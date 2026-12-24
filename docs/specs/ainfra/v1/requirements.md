@@ -28,7 +28,7 @@ normative requirement levels.
 | [01-product-boundary](01-product-boundary.md) | `AINFRA-PROD` (10), `AINFRA-NONGOAL` (10) |
 | [02-concepts-and-layouts](02-concepts-and-layouts.md) | `AINFRA-LAYOUT` (21) |
 | [03-contracts-and-sources](03-contracts-and-sources.md) | `AINFRA-CONTRACT` (39), `AINFRA-SOURCE` (6), `AINFRA-LOCK` (6) |
-| [04-cli-and-lifecycle](04-cli-and-lifecycle.md) | `AINFRA-CLI` (13), `AINFRA-INIT` (3), `AINFRA-DOCTOR` (11), `AINFRA-RECON` (4), `AINFRA-MIGRATE` (3), `AINFRA-PLAN` (4), `AINFRA-APPLY` (6), `AINFRA-INV` (6), `AINFRA-LOGS` (7), `AINFRA-ANS` (6), `AINFRA-DESTROY` (5), `AINFRA-STACK` (4) |
+| [04-cli-and-lifecycle](04-cli-and-lifecycle.md) | `AINFRA-CLI` (13), `AINFRA-INIT` (3), `AINFRA-DOCTOR` (11), `AINFRA-RECON` (4), `AINFRA-MIGRATE` (3), `AINFRA-PLAN` (4), `AINFRA-APPLY` (6), `AINFRA-INV` (6), `AINFRA-LOGS` (7), `AINFRA-ANS` (6), `AINFRA-DESTROY` (6), `AINFRA-STACK` (4) |
 | [05-security-and-trust](05-security-and-trust.md) | `AINFRA-SEC` (36) |
 | [08-template-authoring](08-template-authoring.md) | `AINFRA-TPL` (18) |
 | [09-documentation-and-ai-agents](09-documentation-and-ai-agents.md) | `AINFRA-DOC` (13) |

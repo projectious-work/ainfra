@@ -24,8 +24,14 @@ func BuildEnvironment(parent []string, allowed []string, explicit map[string]str
 	seen := make(map[string]struct{}, len(parent))
 	for _, entry := range parent {
 		name, value, ok := strings.Cut(entry, "=")
-		if !ok || !validEnvironmentName(name) {
+		if !ok {
 			return Environment{}, &Refusal{Policy: "environment", Reason: "malformed parent entry"}
+		}
+		if !validEnvironmentName(name) {
+			// Shells export functions as BASH_FUNC_name%%. Such an entry can
+			// never be allowlisted, so it is dropped like any other unselected
+			// variable instead of blocking every command.
+			continue
 		}
 		if _, duplicate := seen[name]; duplicate {
 			return Environment{}, &Refusal{Policy: "environment", Reason: "duplicate parent variable"}

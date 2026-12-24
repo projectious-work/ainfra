@@ -10,7 +10,7 @@ the list under [Product acceptance](#product-acceptance).
 | 4, 5, 6 | `AINFRA-PLAN-001` to `004`, `AINFRA-APPLY-001` to `006` |
 | 7, 8, 9 | `AINFRA-CONTRACT-001` to `049`, `AINFRA-INV-001` to `006`, `AINFRA-ANS-001` to `006` |
 | 10 | `AINFRA-LOGS-001` to `007`, `AINFRA-APPLY-004`, `AINFRA-APPLY-005` |
-| 11, 12 | `AINFRA-DESTROY-001` to `005` |
+| 11, 12 | `AINFRA-DESTROY-001` to `006` |
 | 13 | `AINFRA-CLI-001` to `013`, `AINFRA-OUTPUT-001` to `015` |
 | 14, 15 | `AINFRA-DOCTOR-001` to `011`, `AINFRA-RECON-001` to `004` |
 | 16, 17 | `AINFRA-MIGRATE-001` to `003`, `AINFRA-CLI-010` |

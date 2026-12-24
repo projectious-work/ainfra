@@ -32,4 +32,3 @@ points below are known gaps, not approved exceptions (`PRF-005`,
 |---|---|
 | `GIT-001` | `v1.x-release` stays until the published documentation, which installs from it, is deployed again. |
 | `SPL-003` | One `architecture` specification, `ainfra@v1`, covers the whole product. New features get their own `feature` specification or a new version. |
-| `RMP-017`, `SPL-037` | `ainfra@v1` is a draft although roadmap items that depend on it are done. Freezing it needs the owner's approval. |

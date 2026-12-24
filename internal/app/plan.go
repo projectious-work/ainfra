@@ -25,6 +25,13 @@ import (
 	"github.com/projectious-work/ainfra/internal/tofu"
 )
 
+// ErrEmptyDestroyPlan refuses a destroy plan that would delete nothing. The
+// usual cause is a backend that does not resolve to the state written by apply,
+// so executing the plan would report success while resources keep running.
+var ErrEmptyDestroyPlan = errors.New("destroy plan deletes no resources: " +
+	"check that the OpenTofu backend resolves to the state written by apply, " +
+	"and verify at the provider that no resources remain")
+
 // PlanOptions supplies already trusted policy outputs for saved planning.
 type PlanOptions struct {
 	Prepare       runstate.Options
@@ -69,6 +76,9 @@ func CreateApplyPlan(ctx context.Context, options PlanOptions) (runstate.PlanRec
 	}
 	intent := "apply"
 	if options.Destroy {
+		if summary.Delete == 0 {
+			return runstate.PlanRecord{}, ErrEmptyDestroyPlan
+		}
 		intent = "destroy"
 	}
 	record, err := runstate.PublishPlanIntent(prepared, options.Prepare.Deployment.Metadata.Name, options.EngineVersion, intent, options.CreatedAt, summary)

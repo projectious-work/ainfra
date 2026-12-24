@@ -52,7 +52,13 @@ Destroy planning is explicit:
 ainfra plan path/to/deployment --destroy
 ```
 
-It produces a destroy-intent record and a `ainfra destroy ... --plan RUN_ID`
+Every run uses a fresh workspace. Configure a backend whose state is reachable
+from all runs, for example a remote backend or a local backend with an absolute
+path. If the destroy plan deletes nothing, ainfra refuses it and publishes no
+run: either the backend does not resolve to the existing state, or the
+deployment is already empty. Verify at the provider which of the two applies.
+
+Otherwise, planning produces a destroy-intent record and a `ainfra destroy ... --plan RUN_ID`
 next command. `ainfra apply` always refuses that record. After reviewing the
 structural delete counts, execute only that saved plan:
 

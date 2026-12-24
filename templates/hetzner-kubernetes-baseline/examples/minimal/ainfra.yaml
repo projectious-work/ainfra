@@ -8,6 +8,8 @@ spec:
     source: local:../..
   inputs:
     tofu:
+      backendConfigFiles:
+        - backend.hcl
       variableFiles:
         - terraform.tfvars
     ansible:
