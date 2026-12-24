@@ -45,3 +45,31 @@ zero-change check, bastion removal, exact destroy, and independent
 ownership-scoped Hetzner teardown evidence. Phase 9 shipped in
 `v1.0.0-alpha.9`; see the Phase 9 changelog and release notes for the
 certification outcome and published artifacts.
+
+## 2026-12-24 Pod traffic in the node firewall
+
+The node firewall dropped all forwarded packets and accepted the Kubernetes API
+only from the private network. Nodes joined, but no pod could use DNS, the API,
+other nodes, or the internet. The live certification checked nodes, not pods,
+so it did not notice. Every reload also ran `flush ruleset`, which deletes the
+rules K3s manages.
+
+The rules now accept traffic from the pod network on the K3s interfaces `cni0`
+and `flannel.1`, and replace only their own table. K3s documentation suggests
+accepting everything from pods. The template is narrower: on nodes, pods reach
+only ports 6443 and 10250. Access from the private network to pods stays closed
+as before.
+
+Evidence from 2026-12-24, K3s v1.36.1+k3s1 with one server and one agent in
+separate network namespaces of one Linux machine:
+
+| Check | Old rules | New rules |
+|---|---|---|
+| CoreDNS and metrics-server ready | no | yes |
+| Pod to pod on another node, service by DNS, API, external address | blocked | open |
+| Pod to SSH and etcd on both nodes | blocked | blocked |
+| K3s rules after loading the firewall twice | not checked | unchanged |
+
+`tests/firewall.sh` keeps the connection checks without K3s. Not tested: real
+Hetzner servers, Debian 13, the Ansible role on a host, and more than one
+server node.

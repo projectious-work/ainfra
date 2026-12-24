@@ -44,6 +44,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   and `ainfra destroy` reported success while all resources kept running.
 - The Hetzner Kubernetes baseline example now declares a `backend.hcl` with an
   absolute state path, so state survives across runs.
+- The Hetzner Kubernetes baseline no longer blocks pod traffic. Its node
+  firewall had cut pods off from DNS, the Kubernetes API, other nodes, and the
+  internet. Pods still cannot reach SSH or etcd on the nodes. Reloading the
+  firewall no longer deletes the rules of K3s.
 - `ainfra doctor run` now reads the configured run directory. Previously, it
   looked below the deployment, where ainfra stores no runs, and always
   reported that nothing was retained. It also warns when the latest run has no
