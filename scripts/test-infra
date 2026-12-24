@@ -1,0 +1,17 @@
+#!/bin/sh
+# Run the infrastructure lifecycle tests against the simulated Hetzner API.
+# Extra arguments go to go test, for example: scripts/test-infra -v -run Rate
+set -eu
+
+repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$repo_root"
+
+if ! command -v tofu >/dev/null 2>&1; then
+  echo 'OpenTofu (tofu) is required in PATH.' >&2
+  exit 1
+fi
+
+go test ./test/hcloudmock/...
+AINFRA_TEST_INFRA=1 go test -count=1 "$@" ./test/integration/...
+
+printf '%s\n' 'infrastructure lifecycle tests passed'

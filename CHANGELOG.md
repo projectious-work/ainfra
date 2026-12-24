@@ -5,6 +5,13 @@ All notable changes to ainfra are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Added cost-free infrastructure lifecycle tests that run the Hetzner template
+  against a simulated Hetzner Cloud API with `scripts/test-infra`.
+
 ## [1.0.0-alpha.9] - 2026-08-22
 
 ### Added

@@ -30,6 +30,25 @@ Validate the normative v1 specification with:
 uv run scripts/validate-v1-spec
 ```
 
+Test the infrastructure lifecycle without a provider account or cost:
+
+```bash
+scripts/test-infra
+```
+
+The script runs the Hetzner template through the compiled CLI, OpenTofu, and
+the real Hetzner provider against a simulated API in `test/hcloudmock/`. It
+covers plan, apply, inventory, a repeated plan, bastion removal, destroy with a
+leak check, rate limits, and recovery from partial failures. It needs OpenTofu
+and downloads the locked provider once from GitHub. No server is started, so it
+does not test Ansible, K3s, or networking, and it does not replace the live
+certification of a template.
+
+To explore by hand, start the API with `go run ./test/hcloudmock/cmd/hcloud-mock`
+and set its address as the `endpoint` of the `hcloud` provider block in a copy
+of the template. ainfra does not forward `HCLOUD_ENDPOINT`. Faults can be
+injected with `POST /_mock/faults`; `test/hcloudmock/fault.go` describes them.
+
 Documentation changes must also pass a clean production build.
 
 ## Release environments
@@ -255,4 +274,5 @@ before changing a long-lived branch or preparing a release.
 | `docs/` | Hugo/projectious.work brand-theme end-user documentation |
 | `spec/` | Normative v1 specification, examples, schemas, and fixtures |
 | `scripts/` | Local validation and release tooling |
+| `test/` | Black-box and integration tests and the simulated Hetzner API |
 | `context/` | processkit-managed project context |
