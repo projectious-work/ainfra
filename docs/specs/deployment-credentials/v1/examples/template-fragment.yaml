@@ -1,0 +1,9 @@
+# ainfra-template.yaml
+spec:
+  credentials:
+    - name: hcloud-api
+      description: Hetzner Cloud API token with read and write access to one project
+      engine: tofu
+      phases: [plan, apply, destroy]
+      delivery:
+        environment: HCLOUD_TOKEN

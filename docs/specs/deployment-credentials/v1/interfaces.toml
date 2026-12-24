@@ -1,0 +1,84 @@
+# Interface catalog of deployment-credentials v1.
+schema = 1
+
+[targets]
+platforms = ["linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64"]
+not_supported = ["windows"]
+
+[files]
+template = { path = "ainfra-template.yaml", field = "spec.credentials", schema = "schemas/credential-slots.schema.json" }
+deployment = { path = "ainfra.yaml", field = "spec.credentialBindings", schema = "schemas/credential-bindings.schema.json" }
+configuration = { path = "config.yaml", field = "credentialProfiles", schema = "schemas/credential-profiles.schema.json" }
+plan_record = { path = "plan-record.json", field = "credentials", schema = "schemas/credential-plan-binding.schema.json" }
+
+[configuration]
+# New optional executable. Default: "sops" on PATH.
+executables = ["sops"]
+minimum_lifetime_default = "15m"
+allow_rotation_default = false
+
+[providers.environment]
+authority = "operator-managed"
+authority_verified = false
+version = "none"
+
+[providers.sops]
+# The digest covers the encrypted file, never the value.
+authority = "absolute file path and key list"
+authority_verified = false
+version = "sha256 digest of the encrypted file"
+
+[providers.openbao]
+authentication = ["token-file", "jwt"]
+engines = ["kv-v2", "dynamic"]
+authority = "address, namespace, authentication method, mount, role, entity ID, sorted policies, secret path, field"
+authority_verified = true
+version = "KV version number; none for a dynamic secret"
+
+[delivery]
+forms = ["environment", "file"]
+
+[[mcp_resource]]
+uri = "ainfra://credentials/v1"
+mime_type = "application/json"
+schema = "schemas/credential-capabilities.schema.json"
+
+[[diagnostic]]
+code = "AINFRA-E6001"
+exit = 2
+meaning = "A slot or binding is invalid."
+
+[[diagnostic]]
+code = "AINFRA-E6002"
+exit = 2
+meaning = "A bound profile does not exist or is invalid."
+
+[[diagnostic]]
+code = "AINFRA-E6003"
+exit = 4
+meaning = "Profiles come from a place that is not trusted."
+
+[[diagnostic]]
+code = "AINFRA-E6004"
+exit = 3
+meaning = "The executable of a source is missing."
+
+[[diagnostic]]
+code = "AINFRA-E6005"
+exit = 1
+meaning = "A credential could not be acquired or does not live long enough. No engine was started."
+
+[[diagnostic]]
+code = "AINFRA-E6006"
+exit = 5
+meaning = "The credential differs from the reviewed plan. No engine was started."
+
+[[diagnostic]]
+code = "AINFRA-E6007"
+exit = 6
+meaning = "Renewal failed while the engine ran. Inspection is required."
+
+[[diagnostic]]
+code = "AINFRA-E6008"
+exit = 1
+meaning = "A delivered file or lease could not be removed. The result keeps the outcome of the operation."

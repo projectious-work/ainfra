@@ -1,0 +1,17 @@
+# ~/.config/ainfra/config.yaml
+credentialProfiles:
+  operator-hcloud:
+    provider: openbao
+    address: https://bao.example.internal:8200
+    auth:
+      method: jwt
+      role: ainfra-deployer
+      jwtFile: /run/secrets/identity.jwt
+    engine: kv-v2
+    mount: infrastructure
+    path: hetzner/production
+    field: token
+  local-hcloud:
+    provider: sops
+    file: /home/operator/secrets/hetzner.enc.yaml
+    key: [hcloud, token]
