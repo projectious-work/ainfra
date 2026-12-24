@@ -60,5 +60,4 @@ points below are known gaps, not approved exceptions (`PRF-005`,
 | Rule | Gap |
 |---|---|
 | `GIT-001` | Development still runs on `v1.x-dev`, and `main` still holds v0. The other version branches are not deleted yet. `v1.x-release` stays until the published documentation, which installs from it, is deployed again. |
-| `SSC-025` | Automated security updates are switched off in the GitHub settings. Only the owner can switch them on. |
 | `SPL-003` | One `architecture` specification, `ainfra@v1`, covers the whole product. New features get their own `feature` specification or a new version. |
