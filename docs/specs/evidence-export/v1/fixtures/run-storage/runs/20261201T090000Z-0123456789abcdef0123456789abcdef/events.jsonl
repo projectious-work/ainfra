@@ -1,0 +1,9 @@
+{"schemaVersion": 1, "operation": "apply", "state": "started", "occurredAt": "2026-12-01T10:00:00.9Z"}
+{"schemaVersion": 1, "operation": "apply", "state": "succeeded", "occurredAt": "2026-12-01T10:01:00.5Z", "exitCode": 0}
+{"schemaVersion": 1, "operation": "output", "state": "started", "occurredAt": "2026-12-01T10:01:01Z"}
+{"schemaVersion": 1, "operation": "output", "state": "succeeded", "occurredAt": "2026-12-01T10:01:02Z", "exitCode": 0}
+{"schemaVersion": 1, "operation": "inventory", "state": "started", "occurredAt": "2026-12-01T10:01:03Z"}
+{"schemaVersion": 1, "operation": "inventory", "state": "succeeded", "occurredAt": "2026-12-01T10:01:03Z"}
+{"schemaVersion": 1, "operation": "output", "state": "started", "occurredAt": "2026-12-01T10:05:00Z"}
+{"schemaVersion": 1, "operation": "output", "state": "failed", "occurredAt": "2026-12-01T10:05:01Z", "exitCode": 1}
+{"schemaVersion": 1, "operation": "configure", "state": "failed", "occurredAt": "2026-12-01T10:06:00Z"}

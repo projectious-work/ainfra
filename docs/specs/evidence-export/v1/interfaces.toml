@@ -1,0 +1,391 @@
+# Interface catalog of evidence-export v1.
+schema = 1
+
+[statement]
+predicate_type = "https://schemas.projectious.work/ainfra/operational-evidence/v1"
+outcomes = ["planned", "succeeded", "failed", "unknown"]
+unreadable_reasons = ["incomplete-plan", "invalid-record", "invalid-events", "invalid-evidence"]
+
+# Shapes of a secret (EVX-032), as RE2 patterns. A match anywhere in a text
+# replaces the whole text.
+[redaction]
+replacement = "<redacted>"
+patterns = [
+  '-----BEGIN ',
+  '(?:AKIA|ASIA)[0-9A-Z]{16}',
+  'gh[opsur]_[A-Za-z0-9]{20,}',
+  'github_pat_[A-Za-z0-9_]{20,}',
+  'glpat-[A-Za-z0-9_-]{16,}',
+  'xox[a-z]-[A-Za-z0-9-]{8,}',
+  '(?:^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}',
+  'hv[bsr]\.[A-Za-z0-9_-]{20,}',
+  '(?:^|[^A-Za-z0-9])[sbr]\.[A-Za-z0-9]{24,}',
+  'AGE-SECRET-KEY-1',
+  'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}',
+  '[Bb]earer +[A-Za-z0-9._~+/=-]{8,}',
+  '://[^/@ ]*@',
+]
+
+[[document]]
+path = "config.yaml"
+field = "evidenceExport"
+schema = "schemas/config.schema.json"
+
+[[document]]
+path = "policy file of the recipient"
+schema = "schemas/target-policy.schema.json"
+
+# The export directory.
+[[file]]
+name = "evidence.json"
+schema = "schemas/operational-evidence.schema.json"
+required = true
+
+[[file]]
+name = "evidence.dsse.json"
+schema = "schemas/provenance-envelope.schema.json"
+required = false
+
+[[command]]
+name = "ainfra evidence export"
+arguments = ["[DEPLOYMENT]"]
+required_options = ["--to DIRECTORY"]
+repeatable_options = ["--run RUN"]
+inherited_options = ["--project PATH", "--config PATH"]
+inherited_environment = ["AINFRA_PROJECT", "AINFRA_CONFIG"]
+result_command = "evidence.export"
+schema = "schemas/machine-output.schema.json"
+
+[[command]]
+name = "ainfra evidence verify"
+arguments = ["DIRECTORY"]
+required_options = ["--policy FILE"]
+result_command = "evidence.verify"
+schema = "schemas/machine-output.schema.json"
+
+# statement is the content of evidence.json for one run.
+[[mcp_tool]]
+name = "ainfra_evidence_export"
+capability = "none"
+approval = false
+effect = "none"
+arguments = ["runId"]
+result = ["statement"]
+diagnostics = ["AINFRA-E7101", "AINFRA-E7105", "AINFRA-E7106", "AINFRA-E7107"]
+
+# Both commands refuse a missing or unknown option with AINFRA-E0001 and exit 2,
+# as every command does. "ainfra help evidence" lists them.
+
+[[diagnostic]]
+code = "AINFRA-E7101"
+exit = 1
+meaning = "A selected run cannot be described, or there is no run to export."
+
+[[diagnostic]]
+code = "AINFRA-E7102"
+exit = 2
+meaning = "The destination exists, has no parent directory, or is not allowed."
+
+[[diagnostic]]
+code = "AINFRA-E7103"
+exit = 4
+meaning = "The configured signing key cannot be used."
+
+[[diagnostic]]
+code = "AINFRA-E7104"
+exit = 2
+meaning = "The selection of the deployment, ainfra.yaml, or the configuration is invalid."
+
+[[diagnostic]]
+code = "AINFRA-E7105"
+exit = 1
+meaning = "Another operation of this deployment is running."
+
+[[diagnostic]]
+code = "AINFRA-E7106"
+exit = 1
+meaning = "The evidence is larger than the limit."
+
+[[diagnostic]]
+code = "AINFRA-E7107"
+exit = 1
+meaning = "The run storage cannot be read, a file cannot be written, or the export was interrupted."
+
+[[diagnostic]]
+code = "AINFRA-E7110"
+exit = 2
+meaning = "The policy or a document of the export is invalid."
+
+[[diagnostic]]
+code = "AINFRA-E7111"
+exit = 4
+meaning = "The signatures do not satisfy the policy."
+
+[[diagnostic]]
+code = "AINFRA-E7112"
+exit = 5
+meaning = "The export is too old, or its time lies in the future."
+
+[[diagnostic]]
+code = "AINFRA-E7113"
+exit = 4
+meaning = "The policy does not allow this deployment."
+
+# Verification cases: an export and a policy. "examples" uses
+# examples/export; other names are directories in fixtures/export.
+# Policies are in fixtures/policies.
+
+[[case]]
+export = "examples"
+policy = "signed"
+expect = "signed"
+signers = ["platform-team"]
+
+[[case]]
+export = "unsigned"
+policy = "unsigned-allowed"
+expect = "unsigned"
+
+[[case]]
+export = "examples"
+policy = "unsigned-allowed"
+expect = "unsigned"
+
+# The signature was removed, or ignored, although the policy has signers.
+[[case]]
+export = "unsigned"
+policy = "signed-unsigned-allowed"
+expect = "unsigned"
+
+[[case]]
+export = "unsigned"
+policy = "signed"
+expect = "AINFRA-E7111"
+
+[[case]]
+export = "changed-evidence"
+policy = "signed"
+expect = "AINFRA-E7111"
+
+[[case]]
+export = "untrusted-signer"
+policy = "signed"
+expect = "AINFRA-E7111"
+
+[[case]]
+export = "examples"
+policy = "revoked"
+expect = "AINFRA-E7111"
+
+[[case]]
+export = "examples"
+policy = "other-deployment"
+expect = "AINFRA-E7113"
+
+[[case]]
+export = "examples"
+policy = "short-age"
+expect = "AINFRA-E7112"
+
+[[case]]
+export = "wrong-subject"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+[[case]]
+export = "unknown-field"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+[[case]]
+export = "examples"
+policy = "with-capabilities"
+expect = "AINFRA-E7110"
+
+# EVX-053, rule 1
+[[case]]
+export = "duplicate-member"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 2
+[[case]]
+export = "fractional-number"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 3
+[[case]]
+export = "control-character"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 4
+[[case]]
+export = "impossible-time"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 5
+[[case]]
+export = "unsorted-runs"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 5
+[[case]]
+export = "repeated-run"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 6
+[[case]]
+export = "selected-unreadable"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 8
+[[case]]
+export = "changed-outcome"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 2
+[[case]]
+export = "exponent-number"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 3
+[[case]]
+export = "bidirectional-text"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 3
+[[case]]
+export = "lone-surrogate"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 4
+[[case]]
+export = "year-zero"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 9
+[[case]]
+export = "invalid-utf8"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 9
+[[case]]
+export = "byte-order-mark"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 1 for the envelope
+[[case]]
+export = "envelope-duplicate"
+policy = "signed"
+expect = "AINFRA-E7110"
+
+# Base64 in EVX-053
+[[case]]
+export = "envelope-line-break"
+policy = "signed"
+expect = "AINFRA-E7110"
+
+# Base64 in EVX-053
+[[case]]
+export = "envelope-unused-bits"
+policy = "signed"
+expect = "AINFRA-E7110"
+
+# EVX-004
+[[case]]
+export = "other-predicate-type"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# Exported 6 minutes after the time of verification
+[[case]]
+export = "future"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7112"
+
+# EVX-052, check 2
+[[case]]
+export = "additional-file"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# EVX-052, check 2
+[[case]]
+export = "removed-evidence"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+[[case]]
+export = "examples"
+policy = "threshold-two"
+expect = "AINFRA-E7111"
+
+[[case]]
+export = "examples"
+policy = "not-yet-valid"
+expect = "AINFRA-E7111"
+
+[[case]]
+export = "examples"
+policy = "expired"
+expect = "AINFRA-E7111"
+
+[[case]]
+export = "examples"
+policy = "repeated-signer"
+expect = "AINFRA-E7110"
+
+# Files of fixtures/invalid. Their schema alone refuses each of them.
+
+[[invalid]]
+file = "config-inline-key.yaml"
+schema = "schemas/config.schema.json"
+
+[[invalid]]
+file = "evidence-absolute-input.json"
+schema = "schemas/operational-evidence.schema.json"
+
+[[invalid]]
+file = "evidence-backslash-input.json"
+schema = "schemas/operational-evidence.schema.json"
+
+[[invalid]]
+file = "evidence-correlation-id.json"
+schema = "schemas/operational-evidence.schema.json"
+
+[[invalid]]
+file = "evidence-ended-while-started.json"
+schema = "schemas/operational-evidence.schema.json"
+
+[[invalid]]
+file = "evidence-local-path.json"
+schema = "schemas/operational-evidence.schema.json"
+
+[[invalid]]
+file = "evidence-other-plan-engine.json"
+schema = "schemas/operational-evidence.schema.json"
+
+[[invalid]]
+file = "evidence-source-with-query.json"
+schema = "schemas/operational-evidence.schema.json"
+
+[[invalid]]
+file = "evidence-source-with-user.json"
+schema = "schemas/operational-evidence.schema.json"
+
+[[invalid]]
+file = "evidence-unknown-state.json"
+schema = "schemas/operational-evidence.schema.json"
