@@ -56,7 +56,8 @@ ainfra mcp serve --stdio \
 ```
 
 `planning` adds reconciliation, template lock/update/migration, and reviewed
-OpenTofu planning. Planning may create private run evidence or
+OpenTofu planning. The plan of a template update lists what the
+[new template needs](/docs/template-updates/). Planning may create private run evidence or
 digest-addressed template cache entries, but it does not apply infrastructure
 or publish a template lock.
 

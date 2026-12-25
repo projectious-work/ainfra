@@ -65,6 +65,13 @@ func main() {
 			}
 			return app.TemplateUpdate(request, options)
 		},
+		TemplateMigrate: func(request app.TemplateMigrateRequest) (output.Template, error) {
+			options, err := app.HostTemplateLockOptions()
+			if err != nil {
+				return output.Template{}, err
+			}
+			return app.TemplateMigrate(request, options)
+		},
 		Plan: func(request app.PlanRequest) (output.Plan, error) {
 			options, err := hostPlanOptions(redactor)
 			if err != nil {

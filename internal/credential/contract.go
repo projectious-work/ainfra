@@ -206,6 +206,15 @@ func reserved(name string) bool {
 	return false
 }
 
+// ParseBinding splits SLOT=PROFILE and checks both names.
+func ParseBinding(value string) (slot, profile string, err error) {
+	slot, profile, found := strings.Cut(value, "=")
+	if !found || !symbolPattern.MatchString(slot) || !symbolPattern.MatchString(profile) {
+		return "", "", errors.New("a binding has the form SLOT=PROFILE with names in lower case")
+	}
+	return slot, profile, nil
+}
+
 // ParseBindings strictly decodes spec.credentialBindings of a deployment.
 func ParseBindings(node *yaml.Node) (map[string]string, error) {
 	if node == nil || node.IsZero() {

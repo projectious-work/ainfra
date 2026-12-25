@@ -150,6 +150,9 @@ type MCPTemplatePlan struct {
 	PlanDigest string          `json:"planDigest"`
 	Operation  string          `json:"operation"`
 	Candidate  output.Template `json:"candidate"`
+	// Upgrade is information for the reviewer. The plan digest does not cover
+	// it, because the approval covers only the change of the lock.
+	Upgrade *output.TemplateUpgrade `json:"upgrade,omitempty"`
 }
 
 // MCPTemplateWriteResult combines the exact published candidate with
@@ -499,7 +502,8 @@ func (session MCPServeSession) templateLockPlan(ctx context.Context,
 	}
 	options := session.templateOptions
 	options.CacheDirectory = session.cacheRoot
-	candidate, document, err := planTemplateLockMutation(ctx, session.project, options, allowUpdate)
+	options.profiles = knownProfiles(session.settings.Credentials)
+	candidate, document, upgrade, err := planTemplateLockMutation(ctx, session.project, options, allowUpdate)
 	if err != nil {
 		return MCPTemplatePlan{}, lockfile.Document{}, err
 	}
@@ -513,7 +517,8 @@ func (session MCPServeSession) templateLockPlan(ctx context.Context,
 	digest := sha256.Sum256(binding)
 	encoded := hex.EncodeToString(digest[:])
 	return MCPTemplatePlan{PlanID: "template-" + encoded[:32],
-		PlanDigest: "sha256:" + encoded, Operation: operation, Candidate: candidate}, document, nil
+		PlanDigest: "sha256:" + encoded, Operation: operation, Candidate: candidate,
+		Upgrade: upgrade}, document, nil
 }
 
 // WriteTemplateAuthorized publishes one exact lock/update candidate only after
