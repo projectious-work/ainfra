@@ -48,6 +48,8 @@ type Options struct {
 	Output            func(app.ArtifactRequest) (output.Artifact, error)
 	Inventory         func(app.ArtifactRequest) (output.Artifact, error)
 	TargetExport      func(app.TargetExportRequest) (output.TargetExport, error)
+	CatalogBuild      func(app.CatalogBuildRequest) (output.CatalogBuild, error)
+	CatalogVerify     func(app.CatalogVerifyRequest) (output.CatalogVerification, error)
 	TargetVerify      func(app.TargetVerifyRequest) (output.TargetVerification, error)
 	Configure         func(app.ConfigureRequest) (output.Execution, error)
 	Deploy            func(app.DeployRequest) (output.Execution, error)
@@ -160,6 +162,12 @@ func Run(arguments []string, options Options) (exit ExitCode) { //nolint:funlen 
 	}
 	if len(positional) >= 2 && len(positional) <= 3 && positional[0] == "target" && positional[1] == "verify" {
 		return runTargetVerify(arguments, controlArguments, positional[2:], renderOptions, options)
+	}
+	if len(positional) >= 2 && len(positional) <= 3 && positional[0] == "catalog" && positional[1] == "build" {
+		return runCatalogBuild(arguments, controlArguments, positional[2:], renderOptions, options)
+	}
+	if len(positional) >= 2 && len(positional) <= 3 && positional[0] == "catalog" && positional[1] == "verify" {
+		return runCatalogVerify(arguments, controlArguments, positional[2:], renderOptions, options)
 	}
 	if len(positional) >= 1 && len(positional) <= 2 && positional[0] == "configure" {
 		return runConfigure(arguments, controlArguments, positional, renderOptions, options)
@@ -961,7 +969,8 @@ func splitInvocation(arguments []string) (
 		if argument == "--config" || argument == "--project" ||
 			argument == "--authorization-trust" || argument == "--authoring-workspace" || argument == "--plan" ||
 			argument == "--run" || argument == "--source" || argument == "--stream" ||
-			argument == "--capability" || argument == "--to" || argument == "--policy" {
+			argument == "--capability" || argument == "--to" || argument == "--policy" ||
+			argument == "--previous" {
 			controlArguments = append(controlArguments, argument)
 			if index+1 < len(arguments) {
 				index++
@@ -1010,7 +1019,8 @@ func runDoctorEnvironment(
 	}
 	response, err := options.DoctorEnvironment(request)
 	if err != nil {
-		return failDoctor(arguments, output.CommandDoctorEnvironment, err.Error(), options.IO)
+		code, exit := credentialOutcome(err, "AINFRA-E2001", ExitInvalidInput)
+		return failDoctorWithExit(arguments, output.CommandDoctorEnvironment, code, err.Error(), options.IO, exit)
 	}
 	if request.Reconcile && len(response.ReconciliationPlan) > 0 {
 		if !confirmReconciliation(response.ReconciliationPlan, request, options.IO) {

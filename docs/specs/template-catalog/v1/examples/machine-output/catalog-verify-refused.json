@@ -1,0 +1,15 @@
+{
+  "apiVersion": "ainfra.result/v1",
+  "command": "catalog.verify",
+  "ok": false,
+  "result": null,
+  "diagnostics": [
+    {
+      "code": "AINFRA-E7802",
+      "severity": "error",
+      "message": "the catalog has no signature, and the policy requires one",
+      "component": "catalog",
+      "nextAction": "Do not use this catalog. Obtain it from its publisher again or review the policy."
+    }
+  ]
+}
