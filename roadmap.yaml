@@ -233,7 +233,9 @@ groups:
         summary: >-
           Improve fixtures, compatibility diagnosis, deprecation reporting,
           and safe template-contract migration previews as contracts evolve.
-        status: idea
+        status: in_progress
+        specs: [template-upgrade@v1]
+        devNote: docs/dev-notes/16-template-upgrades.md
       - id: "17"
         kind: phase
         title: Catalog and trust metadata

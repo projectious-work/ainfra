@@ -87,6 +87,11 @@ CATALOG_INVALID = [
     ("catalog", f"{CATALOG}/fixtures/invalid/catalog-*.json"),
     ("catalog-policy", f"{CATALOG}/fixtures/invalid/policy-*.yaml"),
 ]
+UPGRADE = "docs/specs/template-upgrade/v1"
+UPGRADE_VALID = [
+    ("ainfra", [f"{UPGRADE}/fixtures/bindings/*.yaml"]),
+    ("machine-output", [f"{UPGRADE}/examples/machine-output/*.json"]),
+]
 
 VALID = [
     ("ainfra", [f"{EXAMPLES}/deployment/ainfra.yaml",
@@ -181,7 +186,7 @@ def main():
            *expand([f"{EMBEDDED}/*.json"]))
     for name, patterns in (VALID + FEATURE_VALID + HANDOVER_VALID
                            + POLICY_VALID + EXTENDED_VALID
-                           + CATALOG_VALID):
+                           + CATALOG_VALID + UPGRADE_VALID):
         expect(0, f"embedded {name}", "--schemafile",
                f"{EMBEDDED}/{name}.schema.json", *expand(patterns))
     for name, pattern in (INVALID + FEATURE_INVALID + HANDOVER_INVALID
@@ -198,7 +203,8 @@ def main():
                  + expand([f"{HANDOVER}/schemas/*.json"])
                  + expand([f"{POLICY}/schemas/*.json"])
                  + expand([f"{EXTENDED}/schemas/*.json"])
-                 + expand([f"{CATALOG}/schemas/*.json"])}
+                 + expand([f"{CATALOG}/schemas/*.json"])
+                 + expand([f"{UPGRADE}/schemas/*.json"])}
     published["credential-capabilities.json"] = (
         ROOT / EXTENDED / "examples/credential-capabilities.json").read_bytes()
     embedded = {Path(p).name: (ROOT / p).read_bytes()
