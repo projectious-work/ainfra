@@ -30,6 +30,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   environment variable, a SOPS file, or OpenBao. ainfra gives a value only to
   the declared tool and phases, compares its authority with the reviewed plan,
   renews and revokes what it obtained, and redacts it from its output.
+- Added the credential sources HashiCorp Vault and Google Secret Manager.
 - Added doctor checks for credentials, the MCP resource
   `ainfra://credentials/v1`, and `AINFRA_SOPS_PATH`.
 - Added result version 2, in which a template names the targets for a workload

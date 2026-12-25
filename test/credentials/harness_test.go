@@ -1,5 +1,5 @@
 // Package credentials_test runs the acceptance journeys of
-// deployment-credentials@v1 with the compiled binary. OpenTofu and Ansible
+// deployment-credentials@v2 with the compiled binary. OpenTofu and Ansible
 // Runner are recording stand-ins, OpenBao is simulated, and sops is real.
 package credentials_test
 
