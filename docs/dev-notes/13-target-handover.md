@@ -45,6 +45,15 @@ The frozen text contains three mistakes. The next version should correct them.
   mode `none` for such a template, so its export is not applicable. This is
   tested instead.
 
+The independent security review found three more open points:
+
+- `THO-033` permits a template source such as `local:../template`, which is a
+  local path. `THO-036` permits only the paths of the inputs.
+- `THO-026` does not say whether a changed `ainfra.lock` prevents a later
+  export. ainfra refuses changed template bindings, but not other changes.
+- `plan.id` and `run.id` of the statement are equal, but verification does not
+  require it.
+
 ## 2026-12-25 Limits
 
 - aibox does not read a handover yet.

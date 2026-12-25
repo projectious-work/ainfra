@@ -3,10 +3,13 @@ package credential
 import (
 	"context"
 	"errors"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -198,5 +201,44 @@ func TestCancelledAcquisitionStillRevokes(t *testing.T) {
 	cancel()
 	if err := lease.Close(); err != nil || server.Leases() != 0 {
 		t.Errorf("close: %v, leases: %d", err, server.Leases())
+	}
+}
+
+func TestHangingServerDoesNotDelayTheInterruption(t *testing.T) {
+	t.Parallel()
+	const margin = 2 * time.Second
+	server := dynamicServer(9*time.Second, 9*time.Second)
+	var hangs atomic.Bool
+	endpoint := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if hangs.Load() {
+			// The server notices a closed connection only after the body.
+			_, _ = io.Copy(io.Discard, request.Body)
+			<-request.Context().Done()
+			return
+		}
+		server.ServeHTTP(writer, request)
+	}))
+	t.Cleanup(endpoint.Close)
+	connected, _ := broker(t, server, margin)
+	profile := connected.profiles["main"]
+	profile.Address = endpoint.URL
+	connected.profiles["main"] = profile
+	started := time.Now()
+	lease, err := connected.Acquire(t.Context(), PhaseApply)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hangs.Store(true)
+	select {
+	case <-lease.Context(t.Context()).Done():
+	case <-time.After(9*time.Second - time.Since(started)):
+		t.Error("the credential ended before the engine was interrupted")
+	}
+	hangs.Store(false)
+	if err := lease.Close(); err != nil {
+		t.Error(err)
+	}
+	if !Has(lease.Lost(), CodeLost) {
+		t.Errorf("lost: %v", lease.Lost())
 	}
 }
