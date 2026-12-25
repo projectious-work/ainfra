@@ -40,6 +40,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added `ainfra target verify`, which checks a handover against the policy of
   its consumer, without a deployment or network.
 - Added private evidence of the exact tools of every stage.
+- Added the draft template `google-cloud-kubernetes-baseline`: K3s on private
+  Compute Engine servers behind Cloud NAT, with the variables, target, and
+  lifecycle of the Hetzner baseline. It was tested only against a simulated API,
+  never in a real project.
 - Added `scripts/test-containers`, which deploys the Hetzner template with real
   Ansible, K3s, and OpenBao to containers on the own computer.
 
@@ -50,6 +54,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   credential binding into `ainfra.yaml` and changes nothing else.
 - Added the command `ainfra template migrate`, which the help already named. It
   shows which newer parts of the contract a template does not use yet.
+- Added policy checks. A program of the operator, for example Open Policy
+  Agent, decides before ainfra publishes a plan, applies it, or destroys a
+  deployment. It receives names, types, counts, and digests, but no values.
 
 ### Changed
 

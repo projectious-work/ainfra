@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "decision": "deny",
+  "violations": [
+    {
+      "rule": "x1",
+      "message": "a\u001b[2Jb"
+    }
+  ]
+}

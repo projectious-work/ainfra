@@ -1,0 +1,21 @@
+apiVersion: ainfra.projectious.work/v1
+kind: Deployment
+metadata:
+  name: google-cloud-k3s-minimal
+  description: Private three-server K3s baseline with an external tunnel
+spec:
+  template:
+    source: local:../..
+  inputs:
+    tofu:
+      backendConfigFiles:
+        - backend.hcl
+      variableFiles:
+        - terraform.tfvars
+    ansible:
+      variableFiles:
+        - ansible-vars.yaml
+  credentialBindings:
+    google-cloud-api: google-cloud-operator
+  ssh:
+    knownHosts: known_hosts

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/projectious-work/ainfra/internal/credential"
+	"github.com/projectious-work/ainfra/internal/policy"
 )
 
 // Layer identifies one normative configuration precedence layer.
@@ -42,6 +43,8 @@ type Settings struct {
 	// SigningProfile names the credential profile with the key that signs
 	// target handovers. Without it, handovers are unsigned.
 	SigningProfile string
+	// Policy holds the checks that decide before a plan or a change.
+	Policy policy.Checks
 }
 
 // Credentials holds the operator's credential profiles. A problem in them is
