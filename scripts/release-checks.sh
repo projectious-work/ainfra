@@ -4,6 +4,10 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${root}"
 
+# Check with exactly the Go version of go.mod, even where a newer one is installed.
+GOTOOLCHAIN="go$(awk '$1 == "go" { print $2 }' go.mod)"
+export GOTOOLCHAIN
+
 die() {
   printf 'release check failed: %s\n' "$*" >&2
   exit 1
@@ -29,7 +33,8 @@ release_checks() {
   go tool gosec ./...
 
   command -v gitleaks >/dev/null || die "gitleaks is required"
-  previous_tag="$(git describe --tags --abbrev=0 HEAD^)"
+  # Specification tags (spec/<slug>/v<N>) are not releases.
+  previous_tag="$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^)"
   [[ -n "${previous_tag}" ]] || die "previous release tag is unavailable"
   scan_range="${previous_tag}..HEAD"
   if gitleaks git --help >/dev/null 2>&1; then

@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Go 1.26.5, matching the version selected by `go.mod`.
+- Go 1.26.12, matching the version selected by `go.mod`.
 - Hugo Extended, Node.js, and npm, compatible with the pinned
   projectious.work brand-theme module.
 - OpenTofu and Ansible for engine integration work.
@@ -105,7 +105,7 @@ order and in the environment shown:
 
 | Order | Environment | Command | Required tools | Result |
 |---|---|---|---|---|
-| 1 | Host | `release-freeze` | Git, GitHub CLI, Python | Immutable commit, tree, and aligned-lane identity |
+| 1 | Host | `release-freeze` | Git, GitHub CLI, Python | Immutable commit and tree identity |
 | 2 | Devcontainer | `release-package` | Git, Go, Python, tar, gzip, Syft, sha256sum | Four cross-built archives, four archive SBOMs, and checksums |
 | 3 | Host | `release-host-prepare` | Git, Python | Immutable, checksum-verified gate input |
 | 4 | Host | `release-host` | uv, Docker, Syft, Grype | Container smoke-test, image SBOM, vulnerability report, and evidence |
@@ -119,6 +119,16 @@ devcontainer inventories the publishable archives, while the host inventories
 the independently built container image. The host never compiles or modifies
 the release archives.
 
+Before the release pull request, run the release checks in the devcontainer on
+the release branch and add the result to the pull request:
+
+```bash
+scripts/release-checks.sh run 1.0.0-beta.1
+```
+
+`release-freeze` refuses to run while any pull request against `main` is open,
+including those of Dependabot. Merge or close them first.
+
 Merge the release pull request (`release/vX.Y.Z`) into `main` before any
 artifact is built. Then freeze the identity of that commit from a clean
 worktree.
@@ -128,7 +138,7 @@ worktree.
 Run this in a host terminal from the repository root:
 
 ```bash
-scripts/maintain.sh release-freeze --version=1.0.0-alpha.2
+scripts/maintain.sh release-freeze --version=1.0.0-beta.1
 ```
 
 Every later command verifies the ignored `tmp/release/<version>/` state. No
@@ -146,7 +156,7 @@ The devcontainer packages all four supported targets, including their SBOMs
 and checksum manifest:
 
 ```bash
-scripts/maintain.sh release-package --version=1.0.0-alpha.2
+scripts/maintain.sh release-package --version=1.0.0-beta.1
 ```
 
 The repository pins an aibox release that provides its complete
@@ -163,7 +173,7 @@ root. Preparation verifies the archives and copies their binaries into an
 immutable validation input:
 
 ```bash
-scripts/maintain.sh release-host-prepare --version=1.0.0-alpha.2
+scripts/maintain.sh release-host-prepare --version=1.0.0-beta.1
 ```
 
 The command prints a unique ignored directory below `tmp/container-gate/`.
@@ -179,7 +189,7 @@ run may access the network to acquire Python; later runs reuse uv's cache.
 On the host, select the newest unused run for exactly that version:
 
 ```bash
-scripts/maintain.sh release-host --version=1.0.0-alpha.2 --dry-run
+scripts/maintain.sh release-host --version=1.0.0-beta.1 --dry-run
 ```
 
 The host gate always creates evidence only; `--dry-run` makes that
@@ -221,7 +231,7 @@ publishable archives, their SPDX JSON SBOMs, and `checksums.sha256` below
 `dist/release/<version>/`:
 
 ```bash
-scripts/maintain.sh release-package --version=1.0.0-alpha.2
+scripts/maintain.sh release-package --version=1.0.0-beta.1
 ```
 
 The command requires a clean worktree, refuses to overwrite an earlier
@@ -237,7 +247,7 @@ Before signing, validate the prepared directory without opening a browser or
 creating a public transparency-log entry:
 
 ```bash
-scripts/maintain.sh release-sign --version=1.0.0-alpha.1 --dry-run
+scripts/maintain.sh release-sign --version=1.0.0-beta.1 --dry-run
 ```
 
 Also run the non-mutating publication preflight. It verifies the frozen
@@ -245,13 +255,13 @@ identity, host evidence, checksums, release notes, remote connectivity, and
 repository credentials before the interactive signing step:
 
 ```bash
-scripts/maintain.sh release-publish --version=1.0.0-alpha.1 --dry-run
+scripts/maintain.sh release-publish --version=1.0.0-beta.1 --dry-run
 ```
 
 For the release, run the same command without `--dry-run`:
 
 ```bash
-scripts/maintain.sh release-sign --version=1.0.0-alpha.1
+scripts/maintain.sh release-sign --version=1.0.0-beta.1
 ```
 
 Cosign opens Sigstore's login flow. Select GitHub and authenticate as the
@@ -270,7 +280,7 @@ and verification are intentionally repeated for every release.
 With the exact release commit checked out on `main`, validate publication without changing GitHub:
 
 ```bash
-scripts/maintain.sh release-publish --version=1.0.0-alpha.1 --dry-run
+scripts/maintain.sh release-publish --version=1.0.0-beta.1 --dry-run
 ```
 
 The real command creates the immutable annotated tag, uploads the eleven
@@ -281,7 +291,7 @@ It is safely resumable after a matching local tag, remote tag, or GitHub
 release was created by an interrupted prior attempt:
 
 ```bash
-scripts/maintain.sh release-publish --version=1.0.0-alpha.1
+scripts/maintain.sh release-publish --version=1.0.0-beta.1
 ```
 
 Do not give an agent container-runtime authority. Do not alter the host script
