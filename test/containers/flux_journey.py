@@ -65,6 +65,9 @@ spec:
 
 class FluxJourney(Journey):
     template = "hetzner-kubernetes-gitops"
+    # The simulated API gives out addresses in the order of its requests, so the
+    # first server is known only after the deployment.
+    first = "10.42.0.2"
     credentials = {"gitops-repository-key": ("repository", KEY_FIELD)}
 
     def store_credentials(self):
@@ -133,7 +136,7 @@ class FluxJourney(Journey):
         """Run a command as root on the first server."""
         return self.command(
             "ssh", "-o", f"UserKnownHostsFile={DEPLOYMENT}/known_hosts",
-            "ainfra@10.42.0.2", "sudo", *arguments, **options)
+            f"ainfra@{self.first}", "sudo", *arguments, **options)
 
     def refused(self, message):
         """Deploy, expect a failed configuration, and return its output."""
@@ -150,7 +153,11 @@ class FluxJourney(Journey):
         require(message in text, f"no message with: {message}")
 
     def check_first(self):
-        """Check mode on new servers changes nothing and reports Flux."""
+        """Check mode on a new server changes nothing and reports Flux.
+
+        Only the role runs: the other roles need packages in check mode that
+        the server image does not have.
+        """
         hosts = [line.split()[0] for line in
                  (DEPLOYMENT / "known_hosts").read_text().splitlines()]
         groups = {"k3s_servers": hosts[:self.servers],
@@ -167,10 +174,14 @@ class FluxJourney(Journey):
             "ANSIBLE_CONFIG": str(ansible / "ansible.cfg"),
             "ANSIBLE_SSH_ARGS":
                 f"-o UserKnownHostsFile={DEPLOYMENT}/known_hosts"}
+        playbook = HOME / "gitops.json"
+        playbook.write_text(json.dumps([{
+            "hosts": "k3s_servers[0]", "become": True, "gather_facts": False,
+            "roles": [str(ansible / "roles/gitops")]}]))
         output = self.command(
             "ansible-playbook", "--check", "-i", str(inventory),
-            "-e", f"@{DEPLOYMENT}/ansible-vars.yaml",
-            str(ansible / "site.yml")).stdout
+            "-e", f"@{ansible}/group_vars/all.yml",
+            "-e", f"@{DEPLOYMENT}/ansible-vars.yaml", str(playbook)).stdout
         for name in ("ANSIBLE_CONFIG", "ANSIBLE_SSH_ARGS"):
             del self.environment[name]
         require("Flux would be installed" in output, output[-2000:])
@@ -179,6 +190,11 @@ class FluxJourney(Journey):
 
     def wrong_host_key(self):
         self.refused("Flux could not sync " + URL)
+        path = HOME / ".local/state/ainfra/runs" / self.run_id / "output.json"
+        hosts = json.loads(path.read_text())["hosts"]
+        self.first = next(host["connection"]["address"]
+                          for name, host in sorted(hosts.items())
+                          if "k3s_servers" in host["groups"])
         self.server(*PLAIN, "get", "nodes")
 
     def correct_host_key(self):
@@ -197,7 +213,7 @@ class FluxJourney(Journey):
         self.wait(lambda: self.read("configmap", "from-git"), 120, "content")
         data = self.read("configmap", "from-git")["data"]
         require(data == {"cluster": "containers",
-                         "api": "https://10.42.0.2:6443",
+                         "api": f"https://{self.first}:6443",
                          "pods": "10.52.0.0/16"}, str(data))
 
     def self_upgrade(self):
