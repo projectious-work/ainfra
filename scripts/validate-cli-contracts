@@ -64,7 +64,8 @@ fi
 for topic in ainfra doctor template init doctor.all doctor.deployment \
   doctor.template doctor.run doctor.environment template.lock \
   template.update template.migrate plan apply configure deploy output \
-  inventory logs status destroy version; do
+  inventory logs status destroy version evidence evidence.export \
+  evidence.verify; do
   if [ "$topic" = ainfra ]; then
     "$binary" --format json help >"$temporary/help-$topic.json"
   else
@@ -91,6 +92,19 @@ status=$?
 set -e
 if [ "$status" -ne 4 ]; then
   echo "a handover of another deployment returned $status, expected 4" >&2
+  exit 1
+fi
+
+evidence=docs/specs/evidence-export/v1
+"$binary" --format json evidence verify "$evidence/examples/export" \
+  --policy "$evidence/fixtures/policies/signed.yaml" >"$temporary/evidence-verify.json"
+set +e
+"$binary" --format json evidence verify "$evidence/examples/export" \
+  --policy "$evidence/fixtures/policies/other-deployment.yaml" >"$temporary/evidence-refused.json"
+status=$?
+set -e
+if [ "$status" -ne 4 ]; then
+  echo "evidence of another deployment returned $status, expected 4" >&2
   exit 1
 fi
 

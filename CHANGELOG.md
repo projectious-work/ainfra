@@ -39,6 +39,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   origin. The command line can sign it with an Ed25519 key.
 - Added `ainfra target verify`, which checks a handover against the policy of
   its consumer, without a deployment or network.
+- Added `ainfra evidence export` and the MCP tool `ainfra.evidence.export`. They
+  describe the recorded runs of a deployment for audits and support, without
+  plans, engine output, addresses, or credentials. `ainfra evidence verify`
+  checks an export against a policy.
 - Added private evidence of the exact tools of every stage.
 - Added `scripts/test-containers`, which deploys the Hetzner template with real
   Ansible, K3s, and OpenBao to containers on the own computer.

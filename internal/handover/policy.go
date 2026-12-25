@@ -188,23 +188,13 @@ func (policy Policy) Verify(files Files, now time.Time) (Verdict, error) {
 	if err != nil {
 		return Verdict{}, err
 	}
-	signers, err := policy.trust(content, files.Provenance, now)
+	signers, err := policy.Trust(content.envelope, files.Provenance, now)
 	if err != nil {
 		return Verdict{}, err
 	}
 	predicate := content.Statement.Predicate
-	if !slices.Contains(policy.deployments, predicate.Deployment.Name) {
-		return Verdict{}, Fail(CodeDeployment, "the policy does not allow the deployment %q", predicate.Deployment.Name)
-	}
-	completed, err := time.Parse(timeLayout, predicate.Run.CompletedAt)
-	if err != nil {
-		return Verdict{}, Fail(CodeInvalid, "%s has an invalid time", ProvenanceFile)
-	}
-	switch age := now.Sub(completed); {
-	case age > policy.maximumAge:
-		return Verdict{}, Fail(CodeAge, "the handover is older than the policy allows")
-	case age < -futureTolerance:
-		return Verdict{}, Fail(CodeAge, "the handover was completed in the future")
+	if err := policy.Accept(predicate.Deployment.Name, predicate.Run.CompletedAt, now); err != nil {
+		return Verdict{}, err
 	}
 	for _, capability := range policy.capabilities {
 		offered := false
@@ -218,24 +208,48 @@ func (policy Policy) Verify(files Files, now time.Time) (Verdict, error) {
 	return Verdict{Content: content, Signers: signers}, nil
 }
 
-func (policy Policy) trust(content Content, statement []byte, now time.Time) ([]string, error) {
-	if content.envelope == nil || len(policy.signers) == 0 {
+// RequiresCapabilities reports whether the policy names capabilities of
+// targets.
+func (policy Policy) RequiresCapabilities() bool { return len(policy.capabilities) > 0 }
+
+// Accept checks the deployment and the age of a document.
+func (policy Policy) Accept(deployment, producedAt string, now time.Time) error {
+	if !slices.Contains(policy.deployments, deployment) {
+		return Fail(CodeDeployment, "the policy does not allow the deployment %q", deployment)
+	}
+	produced, err := time.Parse(timeLayout, producedAt)
+	if err != nil {
+		return Fail(CodeInvalid, "the statement has an invalid time")
+	}
+	switch age := now.Sub(produced); {
+	case age > policy.maximumAge:
+		return Fail(CodeAge, "the statement is older than the policy allows")
+	case age < -futureTolerance:
+		return Fail(CodeAge, "the time of the statement lies in the future")
+	}
+	return nil
+}
+
+// Trust returns the names of the counted signers of a statement. The list is
+// empty when the policy accepts it unsigned. A nil envelope has no signature.
+func (policy Policy) Trust(envelope *Envelope, statement []byte, now time.Time) ([]string, error) {
+	if envelope == nil || len(policy.signers) == 0 {
 		if !policy.allowUnsigned {
-			return nil, Fail(CodeUntrusted, "the handover has no signature, and the policy requires one")
+			return nil, Fail(CodeUntrusted, "there is no signature to check, and the policy requires one")
 		}
 		return []string{}, nil
 	}
-	if !bytes.Equal(content.envelope.payload, statement) {
-		return nil, Fail(CodeUntrusted, "the signed statement differs from %s", ProvenanceFile)
+	if !bytes.Equal(envelope.payload, statement) {
+		return nil, Fail(CodeUntrusted, "the signed statement differs from the statement in the directory")
 	}
 	names := []string{}
 	for _, signer := range policy.signers {
-		if signer.active(now) && content.envelope.signedBy(signer.key) {
+		if signer.active(now) && envelope.signedBy(signer.key) {
 			names = append(names, signer.name)
 		}
 	}
 	if len(names) < policy.threshold {
-		return nil, Fail(CodeUntrusted, "the handover has %d of %d required trusted signatures", len(names), policy.threshold)
+		return nil, Fail(CodeUntrusted, "%d of %d required trusted signatures are valid", len(names), policy.threshold)
 	}
 	slices.Sort(names)
 	return names, nil

@@ -29,8 +29,8 @@ import (
 )
 
 const (
-	handoverFileLimit = 16 << 20
-	policyFileLimit   = 1 << 20
+	exportFileLimit = 16 << 20
+	policyFileLimit = 1 << 20
 )
 
 // TargetExportRequest selects one exact run and a new directory.
@@ -88,7 +88,7 @@ func ExportTarget(ctx context.Context, request TargetExportRequest, options Plan
 		return output.TargetExport{}, err
 	}
 	// The key is the last thing to obtain, after every check that can refuse.
-	key, err := signingKey(ctx, deployment, settings, options)
+	key, err := signingKey(ctx, settings.SigningProfile, deployment, settings, options)
 	if err != nil {
 		return output.TargetExport{}, err
 	}
@@ -100,7 +100,7 @@ func ExportTarget(ctx context.Context, request TargetExportRequest, options Plan
 	if err := draft.retain(); err != nil {
 		return output.TargetExport{}, err
 	}
-	if err := writeHandover(destination, draft.files); err != nil {
+	if err := writeExport(destination, handoverFiles(&draft.files)); err != nil {
 		return output.TargetExport{}, err
 	}
 	signed := key != nil
@@ -110,8 +110,12 @@ func ExportTarget(ctx context.Context, request TargetExportRequest, options Plan
 }
 
 func targetDocuments(files handover.Files) []output.TargetDocument {
+	return exportedDocuments(handoverFiles(&files))
+}
+
+func exportedDocuments(files []exportFile) []output.TargetDocument {
 	documents := []output.TargetDocument{}
-	for _, file := range handoverFiles(&files) {
+	for _, file := range files {
 		if *file.contents != nil {
 			documents = append(documents, output.TargetDocument{Name: file.name, Digest: handover.Hash(*file.contents)})
 		}
@@ -119,14 +123,15 @@ func targetDocuments(files handover.Files) []output.TargetDocument {
 	return documents
 }
 
-type handoverFile struct {
+// exportFile is one file of an export directory with its exact bytes.
+type exportFile struct {
 	name     string
 	contents *[]byte
 	optional bool
 }
 
-func handoverFiles(files *handover.Files) []handoverFile {
-	return []handoverFile{{handover.ResultFile, &files.Result, false}, {handover.TargetFile, &files.Target, false},
+func handoverFiles(files *handover.Files) []exportFile {
+	return []exportFile{{handover.ResultFile, &files.Result, false}, {handover.TargetFile, &files.Target, false},
 		{handover.ProvenanceFile, &files.Provenance, false}, {handover.EnvelopeFile, &files.Envelope, true}}
 }
 
@@ -171,7 +176,7 @@ func prepareHandover(deployment project.Deployment, settings config.Settings, ru
 		return handoverDraft{}, unlock, err
 	}
 	draft = handoverDraft{root: reviewed.Root}
-	if draft.files.Result, err = readPrivateArtifact(reviewed.Root, "output.json", handoverFileLimit); err != nil {
+	if draft.files.Result, err = readPrivateArtifact(reviewed.Root, "output.json", exportFileLimit); err != nil {
 		return handoverDraft{}, unlock, fmt.Errorf("read validated output: %w", err)
 	}
 	standard, err := inventory.Parse(draft.files.Result)
@@ -430,16 +435,16 @@ func (draft *handoverDraft) retain() error {
 }
 
 // signingKey obtains the configured key, or nil when signing is off.
-func signingKey(ctx context.Context, deployment project.Deployment, settings config.Settings,
+func signingKey(ctx context.Context, profile string, deployment project.Deployment, settings config.Settings,
 	options PlanHostOptions,
 ) (ed25519.PrivateKey, error) {
-	if settings.SigningProfile == "" {
+	if profile == "" {
 		return nil, nil
 	}
 	if err := checkCredentialConfiguration(deployment, settings.Credentials); err != nil {
 		return nil, err
 	}
-	value, err := credential.Value(ctx, settings.SigningProfile, settings.Credentials.Profiles,
+	value, err := credential.Value(ctx, profile, settings.Credentials.Profiles,
 		credential.Host{Parent: options.ParentEnvironment, SOPSPath: settings.Executables.SOPS,
 			RunsRoot: settings.Paths.Runs, DeploymentRoot: deployment.Target.Root, Redactor: options.Redactor})
 	if errors.Is(err, credential.ErrDynamic) {
@@ -477,9 +482,9 @@ func exportDestination(directory, working string, forbidden ...string) (string, 
 	return destination, nil
 }
 
-// writeHandover makes the complete directory visible in one step.
-func writeHandover(destination string, files handover.Files) (err error) {
-	staging, err := os.MkdirTemp(filepath.Dir(destination), ".ainfra-handover-")
+// writeExport makes the complete directory visible in one step.
+func writeExport(destination string, files []exportFile) (err error) {
+	staging, err := os.MkdirTemp(filepath.Dir(destination), ".ainfra-export-")
 	if err != nil {
 		return handover.Fail(handover.CodeDestination, "the parent of the destination is not a writable directory")
 	}
@@ -488,7 +493,7 @@ func writeHandover(destination string, files handover.Files) (err error) {
 			err = errors.Join(err, os.RemoveAll(staging))
 		}
 	}()
-	for _, file := range handoverFiles(&files) {
+	for _, file := range files {
 		if *file.contents == nil {
 			continue
 		}
@@ -510,8 +515,8 @@ func VerifyTarget(request TargetVerifyRequest, options PlanHostOptions) (output.
 	if err != nil {
 		return output.TargetVerification{}, err
 	}
-	files, err := readHandoverDirectory(directory)
-	if err != nil {
+	var files handover.Files
+	if err := readExport(directory, handoverFiles(&files)); err != nil {
 		return output.TargetVerification{}, err
 	}
 	now := time.Now
@@ -542,7 +547,7 @@ func readPolicy(path, directory string) (handover.Policy, error) {
 		return handover.Policy{}, handover.Fail(handover.CodeInvalid, "the policy file does not exist")
 	}
 	if credential.Within(directory, canonical) || credential.Within(directory, path) {
-		return handover.Policy{}, handover.Fail(handover.CodeInvalid, "the policy must not come from the handover")
+		return handover.Policy{}, handover.Fail(handover.CodeInvalid, "the policy must not come from the directory that it judges")
 	}
 	contents, err := credential.ReadTrustedFile(canonical, policyFileLimit)
 	if err != nil {
@@ -552,43 +557,42 @@ func readPolicy(path, directory string) (handover.Policy, error) {
 	return handover.ParsePolicy(contents)
 }
 
-func readHandoverDirectory(directory string) (handover.Files, error) {
-	invalid := func(format string, arguments ...any) (handover.Files, error) {
-		return handover.Files{}, handover.Fail(handover.CodeInvalid, format, arguments...)
+// readExport reads exactly the expected files of an export directory.
+func readExport(directory string, expected []exportFile) error {
+	invalid := func(format string, arguments ...any) error {
+		return handover.Fail(handover.CodeInvalid, format, arguments...)
 	}
 	entries, err := os.ReadDir(directory)
 	if err != nil {
-		return invalid("the handover directory cannot be read")
+		return invalid("the directory cannot be read")
 	}
 	root, err := os.OpenRoot(directory)
 	if err != nil {
-		return invalid("the handover directory cannot be read")
+		return invalid("the directory cannot be read")
 	}
 	defer func() { _ = root.Close() }()
-	var files handover.Files
-	expected := handoverFiles(&files)
 	for _, entry := range entries {
-		if !slices.ContainsFunc(expected, func(file handoverFile) bool { return file.name == entry.Name() }) {
-			return invalid("the handover contains an unexpected file")
+		if !slices.ContainsFunc(expected, func(file exportFile) bool { return file.name == entry.Name() }) {
+			return invalid("the directory contains an unexpected file")
 		}
 	}
 	for _, file := range expected {
 		if file.optional && !slices.ContainsFunc(entries, func(entry os.DirEntry) bool { return entry.Name() == file.name }) {
 			continue
 		}
-		if *file.contents, err = readHandoverFile(root, file.name); err != nil {
+		if *file.contents, err = readExportFile(root, file.name); err != nil {
 			return invalid("%s is missing, not a regular file, or too large", file.name)
 		}
 	}
-	return files, nil
+	return nil
 }
 
-func readHandoverFile(root *os.Root, name string) ([]byte, error) {
+func readExportFile(root *os.Root, name string) ([]byte, error) {
 	listed, err := root.Lstat(name)
 	if err != nil {
 		return nil, err
 	}
-	if !listed.Mode().IsRegular() || listed.Size() > handoverFileLimit {
+	if !listed.Mode().IsRegular() || listed.Size() > exportFileLimit {
 		return nil, errors.New("unsupported file")
 	}
 	// The mode keeps a pipe that replaced the file from blocking.

@@ -51,4 +51,4 @@ The frozen text contains three mistakes. The next version should correct them.
 - The tests use a recording stand-in for Ansible Runner and a simulated OpenBao.
 - An interrupted export was not tested by killing the process. The directory
   appears through one rename; a crash can leave a private directory with the
-  name `.ainfra-handover-*`.
+  name `.ainfra-export-*`.

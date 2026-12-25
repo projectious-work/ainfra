@@ -68,7 +68,7 @@ func (f *fixture) requireMissing(path string) {
 	if _, err := os.Lstat(path); !os.IsNotExist(err) {
 		f.t.Errorf("%s exists: %v", path, err)
 	}
-	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(path), ".ainfra-handover-*")); len(left) != 0 {
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(path), ".ainfra-export-*")); len(left) != 0 {
 		f.t.Errorf("unfinished exports remain: %v", left)
 	}
 }
@@ -274,11 +274,20 @@ func schemas(t *testing.T, directory string) {
 
 func (f *fixture) serve(capabilities ...string) (mcptest.Client, context.Context) {
 	f.t.Helper()
+	return f.serveTrusted("", capabilities...)
+}
+
+// serveTrusted also accepts the approvals of one trust store.
+func (f *fixture) serveTrusted(trust string, capabilities ...string) (mcptest.Client, context.Context) {
+	f.t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	f.t.Cleanup(cancel)
 	arguments := []string{"mcp", "serve", "--stdio"}
 	for _, capability := range capabilities {
 		arguments = append(arguments, "--capability", capability)
+	}
+	if trust != "" {
+		arguments = append(arguments, "--authorization-trust", trust)
 	}
 	return mcptest.Connect(f.t, ctx, f.command(arguments...)), ctx
 }

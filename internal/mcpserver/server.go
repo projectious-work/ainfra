@@ -113,6 +113,9 @@ type InventoryResult = Envelope[app.MCPRetainedInventory]
 // TargetExportResult is the versioned target description of one run.
 type TargetExportResult = Envelope[app.MCPTargetExport]
 
+// EvidenceExportResult is the versioned evidence statement of one run.
+type EvidenceExportResult = Envelope[app.MCPEvidenceExport]
+
 // ReconciliationPlanInput is closed because the project and planner registry
 // are fixed at server startup.
 type ReconciliationPlanInput struct{}
@@ -419,6 +422,24 @@ func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requ
 			return nil, InventoryResult{APIVersion: output.APIVersion,
 				Tool: "ainfra.inventory.read", OK: true, Result: &result,
 				Diagnostics: []diagnostic.Diagnostic{}}, nil
+		})
+	addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra.evidence.export",
+		Description: "Describe what ainfra recorded about one run, without plan, engine output, addresses, or a signature.",
+		Annotations: &mcp.ToolAnnotations{Title: "export ainfra evidence", ReadOnlyHint: true,
+			IdempotentHint: true, OpenWorldHint: boolPointer(false)}},
+		func(_ context.Context, _ *mcp.CallToolRequest, input RetainedArtifactInput) (*mcp.CallToolResult,
+			EvidenceExportResult, error) {
+			result, err := session.ExportEvidence(input.RunID)
+			if err != nil {
+				return &mcp.CallToolResult{IsError: true}, EvidenceExportResult{
+					APIVersion: output.APIVersion, Tool: "ainfra.evidence.export", OK: false,
+					Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: "AINFRA-E7101",
+						Severity: diagnostic.SeverityError, Message: err.Error(), Component: "evidence",
+						NextAction: "Select a retained run of this deployment."}),
+				}, nil
+			}
+			return nil, EvidenceExportResult{APIVersion: output.APIVersion, Tool: "ainfra.evidence.export",
+				OK: true, Result: &result, Diagnostics: []diagnostic.Diagnostic{}}, nil
 		})
 	if session.CapabilityEnabled(app.MCPPlanningCapability) {
 		addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra.reconciliation.plan",

@@ -42,6 +42,8 @@ type Settings struct {
 	// SigningProfile names the credential profile with the key that signs
 	// target handovers. Without it, handovers are unsigned.
 	SigningProfile string
+	// EvidenceSigningProfile does the same for evidence exports.
+	EvidenceSigningProfile string
 }
 
 // Credentials holds the operator's credential profiles. A problem in them is

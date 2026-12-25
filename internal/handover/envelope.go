@@ -68,7 +68,8 @@ func preAuthentication(payload []byte) []byte {
 	return append([]byte(header), payload...)
 }
 
-func readEnvelope(contents []byte) (*Envelope, error) {
+// ReadEnvelope decodes an envelope without a decision about its signatures.
+func ReadEnvelope(contents []byte) (*Envelope, error) {
 	var envelope Envelope
 	if err := inventory.DecodeClosed(contents, &envelope); err != nil {
 		return nil, err

@@ -51,6 +51,22 @@ HANDOVER_INVALID = [
     ("standard-output", f"{HANDOVER}/fixtures/invalid/result-*.json"),
     ("target-policy", f"{HANDOVER}/fixtures/invalid/policy-*.yaml"),
 ]
+EVIDENCE = "docs/specs/evidence-export/v1"
+EVIDENCE_VALID = [
+    ("config", [f"{EVIDENCE}/examples/config.yaml"]),
+    ("machine-output", [f"{EVIDENCE}/examples/machine-output/*.json"]),
+    ("operational-evidence", [f"{EVIDENCE}/examples/export/evidence.json"]),
+    ("provenance-envelope",
+     [f"{EVIDENCE}/examples/export/evidence.dsse.json"]),
+    ("target-policy", [f"{EVIDENCE}/examples/evidence-policy.yaml",
+                       f"{EVIDENCE}/fixtures/policies/*.yaml"]),
+]
+EVIDENCE_INVALID = [
+    ("config", f"{EVIDENCE}/fixtures/invalid/config-*.yaml"),
+    ("operational-evidence", f"{EVIDENCE}/fixtures/invalid/evidence-*.json"),
+    ("operational-evidence",
+     f"{EVIDENCE}/fixtures/export/unknown-field/evidence.json"),
+]
 
 VALID = [
     ("ainfra", [f"{EXAMPLES}/deployment/ainfra.yaml",
@@ -143,10 +159,12 @@ def main():
     # document and the documents of the features.
     expect(0, "embedded metaschema", "--check-metaschema",
            *expand([f"{EMBEDDED}/*.json"]))
-    for name, patterns in VALID + FEATURE_VALID + HANDOVER_VALID:
+    for name, patterns in (VALID + FEATURE_VALID + HANDOVER_VALID
+                           + EVIDENCE_VALID):
         expect(0, f"embedded {name}", "--schemafile",
                f"{EMBEDDED}/{name}.schema.json", *expand(patterns))
-    for name, pattern in INVALID + FEATURE_INVALID + HANDOVER_INVALID:
+    for name, pattern in (INVALID + FEATURE_INVALID + HANDOVER_INVALID
+                          + EVIDENCE_INVALID):
         for fixture in expand([pattern]):
             expect(1, f"must be rejected: {fixture}", "--schemafile",
                    f"{EMBEDDED}/{name}.schema.json", fixture)
@@ -155,7 +173,8 @@ def main():
     published = {Path(p).name: (ROOT / p).read_bytes()
                  for p in expand([f"{SCHEMAS}/*.json",
                                   f"{FEATURE}/schemas/*.json"])
-                 + expand([f"{HANDOVER}/schemas/*.json"])}
+                 + expand([f"{HANDOVER}/schemas/*.json"])
+                 + expand([f"{EVIDENCE}/schemas/*.json"])}
     published["credential-capabilities.json"] = (
         ROOT / FEATURE / "examples/credential-capabilities.json").read_bytes()
     embedded = {Path(p).name: (ROOT / p).read_bytes()

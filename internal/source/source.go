@@ -143,6 +143,28 @@ func cleanRelativePath(value string, required bool) (string, error) {
 	return cleaned, nil
 }
 
+// Public returns a recorded source without the path of a local source, user
+// information, and the values of sensitive query parameters.
+func Public(recorded string) (string, error) {
+	if strings.HasPrefix(recorded, "local:") {
+		return string(KindLocal), nil
+	}
+	reference, err := Parse(recorded, "recorded")
+	if err != nil {
+		return "", errors.New("the recorded template source is invalid")
+	}
+	repository, err := url.Parse(reference.Repository)
+	if err != nil {
+		return "", errors.New("the recorded template source is invalid")
+	}
+	repository.User = nil
+	public := "git::" + redactURL(repository)
+	if reference.Subdirectory != "" {
+		public += "//" + reference.Subdirectory
+	}
+	return public, nil
+}
+
 func redactURL(value *url.URL) string {
 	copy := *value
 	if copy.User != nil {

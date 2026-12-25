@@ -49,6 +49,8 @@ type Options struct {
 	Inventory         func(app.ArtifactRequest) (output.Artifact, error)
 	TargetExport      func(app.TargetExportRequest) (output.TargetExport, error)
 	TargetVerify      func(app.TargetVerifyRequest) (output.TargetVerification, error)
+	EvidenceExport    func(app.EvidenceExportRequest) (output.EvidenceExport, error)
+	EvidenceVerify    func(app.EvidenceVerifyRequest) (output.EvidenceVerification, error)
 	Configure         func(app.ConfigureRequest) (output.Execution, error)
 	Deploy            func(app.DeployRequest) (output.Execution, error)
 	MCPServe          func(context.Context, app.MCPServeRequest) error
@@ -160,6 +162,12 @@ func Run(arguments []string, options Options) (exit ExitCode) {
 	}
 	if len(positional) >= 2 && len(positional) <= 3 && positional[0] == "target" && positional[1] == "verify" {
 		return runTargetVerify(arguments, controlArguments, positional[2:], renderOptions, options)
+	}
+	if len(positional) >= 2 && len(positional) <= 3 && positional[0] == "evidence" && positional[1] == "export" {
+		return runEvidenceExport(arguments, controlArguments, positional[2:], renderOptions, options)
+	}
+	if len(positional) >= 2 && len(positional) <= 3 && positional[0] == "evidence" && positional[1] == "verify" {
+		return runEvidenceVerify(arguments, controlArguments, positional[2:], renderOptions, options)
 	}
 	if len(positional) >= 1 && len(positional) <= 2 && positional[0] == "configure" {
 		return runConfigure(arguments, controlArguments, positional, renderOptions, options)

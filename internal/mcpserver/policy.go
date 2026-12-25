@@ -56,6 +56,7 @@ var toolPolicies = map[string]toolPolicy{
 	"ainfra.doctor.run":        {effect: effectNone, success: []string{"ainfra.status"}, failure: []string{"ainfra.guide"}},
 	"ainfra.output.read":       {effect: effectNone, untrusted: true, success: []string{"ainfra.inventory.read"}, failure: []string{"ainfra.status"}},
 	"ainfra.inventory.read":    {effect: effectNone, untrusted: true, success: []string{"ainfra.output.read"}, failure: []string{"ainfra.status"}},
+	"ainfra.evidence.export":   {effect: effectNone, untrusted: true, success: []string{"ainfra.status"}, failure: []string{"ainfra.status"}},
 	"ainfra.operation.inspect": {effect: effectNone, failure: []string{"ainfra.status"}},
 	"ainfra.plan.explain":      {effect: effectNone, untrusted: true, failure: []string{"ainfra.status"}},
 
@@ -226,7 +227,7 @@ func inspectionRequired(result any) bool {
 // capability.
 var deploymentTools = []string{"ainfra.project.inspect", "ainfra.deployment.inspect", "ainfra.template.inspect",
 	"ainfra.status", "ainfra.doctor.deployment", "ainfra.doctor.template", "ainfra.doctor.run",
-	"ainfra.output.read", "ainfra.inventory.read", "ainfra.plan.explain"}
+	"ainfra.output.read", "ainfra.inventory.read", "ainfra.evidence.export", "ainfra.plan.explain"}
 
 func offered(session app.MCPServeSession, tool string) bool {
 	if capability := toolPolicies[tool].capability; capability != "" {

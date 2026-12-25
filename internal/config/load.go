@@ -104,20 +104,27 @@ type Patch struct {
 
 	CredentialProfiles yaml.Node `yaml:"credentialProfiles,omitempty"`
 	TargetHandover     yaml.Node `yaml:"targetHandover,omitempty"`
+	EvidenceExport     yaml.Node `yaml:"evidenceExport,omitempty"`
 }
 
 var profileName = regexp.MustCompile(`^[a-z][a-z0-9-]{1,62}$`)
 
-// signingProfile reads targetHandover. An incomplete setting is an error,
-// because it would otherwise turn signing off without a notice.
-func (patch Patch) signingProfile() (string, error) {
-	node := &patch.TargetHandover
+// signingProfiles reads targetHandover and evidenceExport. An incomplete
+// setting is an error, because it would otherwise turn signing off without a
+// notice.
+func (patch Patch) signingProfiles() (target, evidence string, err error) {
+	target, targetErr := signingProfile("targetHandover", &patch.TargetHandover)
+	evidence, evidenceErr := signingProfile("evidenceExport", &patch.EvidenceExport)
+	return target, evidence, errors.Join(targetErr, evidenceErr)
+}
+
+func signingProfile(setting string, node *yaml.Node) (string, error) {
 	if node.IsZero() {
 		return "", nil
 	}
 	if node.Kind != yaml.MappingNode || len(node.Content) != 2 || node.Content[0].Value != "signingProfile" ||
 		node.Content[1].Tag != "!!str" || !profileName.MatchString(node.Content[1].Value) {
-		return "", errors.New("targetHandover must contain only signingProfile with the name of a credential profile")
+		return "", fmt.Errorf("%s must contain only signingProfile with the name of a credential profile", setting)
 	}
 	return node.Content[1].Value, nil
 }
@@ -174,7 +181,8 @@ func Resolve(options ResolveOptions) (Effective, error) {
 			if slices.Contains(rejected, "credentialProfiles") && !options.DiagnosticProject {
 				return Effective{}, credential.ErrProjectProfiles()
 			}
-			if slices.Contains(rejected, "targetHandover") && !options.DiagnosticProject {
+			if (slices.Contains(rejected, "targetHandover") || slices.Contains(rejected, "evidenceExport")) &&
+				!options.DiagnosticProject {
 				return Effective{}, credential.ErrProjectSigning()
 			}
 			if len(rejected) > 0 && !options.DiagnosticProject {
@@ -187,8 +195,14 @@ func Resolve(options ResolveOptions) (Effective, error) {
 		apply(&settings, provenanceValues, patch, file.Layer, filepath.Dir(file.Path))
 		addProfiles(&settings.Credentials, patch, file.Path)
 		// loadFile has already refused an invalid setting.
-		if name, _ := patch.signingProfile(); name != "" {
-			settings.SigningProfile = name
+		target, evidence, _ := patch.signingProfiles()
+		if target != "" {
+			settings.SigningProfile = target
+		}
+		if evidence != "" {
+			settings.EvidenceSigningProfile = evidence
+		}
+		if target != "" || evidence != "" {
 			if !slices.Contains(settings.Credentials.Files, file.Path) {
 				settings.Credentials.Files = append(settings.Credentials.Files, file.Path)
 			}
@@ -260,7 +274,7 @@ func loadFile(file File) (Patch, string, error) {
 	if err := validatePatch(patch); err != nil {
 		return Patch{}, "rejected", err
 	}
-	if _, err := patch.signingProfile(); err != nil {
+	if _, _, err := patch.signingProfiles(); err != nil {
 		return Patch{}, "rejected", fmt.Errorf("%s config: %w", file.Layer, err)
 	}
 	return patch, "loaded", nil
@@ -277,6 +291,9 @@ func prohibitedProjectKeys(patch Patch) []string {
 	}
 	if !patch.TargetHandover.IsZero() {
 		rejected = append(rejected, "targetHandover")
+	}
+	if !patch.EvidenceExport.IsZero() {
+		rejected = append(rejected, "evidenceExport")
 	}
 	if patch.Logging.Destinations != nil {
 		rejected = append(rejected, "logging.destinations")

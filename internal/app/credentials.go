@@ -9,7 +9,6 @@ import (
 	"github.com/projectious-work/ainfra/internal/diagnostic"
 	"github.com/projectious-work/ainfra/internal/doctor"
 	childexec "github.com/projectious-work/ainfra/internal/exec"
-	"github.com/projectious-work/ainfra/internal/handover"
 	"github.com/projectious-work/ainfra/internal/output"
 	"github.com/projectious-work/ainfra/internal/project"
 	runstate "github.com/projectious-work/ainfra/internal/run"
@@ -128,13 +127,21 @@ func laterDeployPhases(contract template.Contract) []string {
 	return []string{credential.PhaseOutput, credential.PhaseConfigure}
 }
 
+// refusal is one failure of an export with exactly one stable diagnostic.
+type refusal interface {
+	error
+	DiagnosticCode() string
+	ExitCode() int
+	Next() string
+}
+
 // FailureDiagnostics lists what an operation has to report. Every credential
 // failure keeps its own code; base describes the remaining causes. It returns
 // the highest exit code of the credential failures and whether base applies.
 func FailureDiagnostics(err error, base diagnostic.Diagnostic) ([]diagnostic.Diagnostic, int, bool) {
-	var refused *handover.Failure
+	var refused refusal
 	if errors.As(err, &refused) {
-		base.Code, base.Message, base.NextAction = refused.Code, refused.Message, refused.Next()
+		base.Code, base.Message, base.NextAction = refused.DiagnosticCode(), refused.Error(), refused.Next()
 		return []diagnostic.Diagnostic{base}, refused.ExitCode(), false
 	}
 	failures, other := credential.Failures(err)

@@ -20,6 +20,7 @@ var schemaNames = []string{
 	"engine-evidence-profile.schema.json",
 	"lock.schema.json",
 	"machine-output.schema.json",
+	"operational-evidence.schema.json",
 	"plan-record.schema.json",
 	"provenance-envelope.schema.json",
 	"run-record.schema.json",

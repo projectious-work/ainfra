@@ -136,6 +136,18 @@
           "$ref": "#/$defs/symbol"
         }
       }
+    },
+    "evidenceExport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "signingProfile"
+      ],
+      "properties": {
+        "signingProfile": {
+          "$ref": "#/$defs/symbol"
+        }
+      }
     }
   },
   "$defs": {
