@@ -99,6 +99,7 @@ type MCPReconciliationResult struct {
 	Authorization MCPAuthorization                `json:"authorization"`
 }
 
+// MCPReconciliationActionResult is the outcome of one reconciliation action.
 type MCPReconciliationActionResult struct {
 	Action MCPReconciliationAction `json:"action"`
 	Status string                  `json:"status"`
@@ -115,17 +116,20 @@ type MCPDeploymentContract struct {
 	SSH         MCPDeploymentSSH      `json:"ssh"`
 }
 
+// MCPDeploymentTemplate names the template source of a deployment.
 type MCPDeploymentTemplate struct {
 	Source string `json:"source"`
 	Ref    string `json:"ref,omitempty"`
 }
 
+// MCPDeploymentInputs lists the project-relative input files of a deployment.
 type MCPDeploymentInputs struct {
 	TofuVariableFiles      []string `json:"tofuVariableFiles"`
 	TofuBackendConfigFiles []string `json:"tofuBackendConfigFiles"`
 	AnsibleVariableFiles   []string `json:"ansibleVariableFiles"`
 }
 
+// MCPDeploymentSSH points to the known-hosts file of a deployment.
 type MCPDeploymentSSH struct {
 	KnownHosts string `json:"knownHosts,omitempty"`
 }
@@ -167,11 +171,13 @@ type MCPTemplateMigrationPlan struct {
 	Plan       migration.Plan `json:"plan"`
 }
 
+// MCPTemplateEngine is the directory and version constraint of one engine.
 type MCPTemplateEngine struct {
 	Directory string `json:"directory"`
 	Version   string `json:"version"`
 }
 
+// MCPTemplateAnsibleEngine adds the playbook to the Ansible engine.
 type MCPTemplateAnsibleEngine struct {
 	MCPTemplateEngine
 	Playbook string `json:"playbook"`

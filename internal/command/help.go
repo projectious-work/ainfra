@@ -2,7 +2,7 @@ package command
 
 import "github.com/projectious-work/ainfra/internal/output"
 
-func helpFor(topic string) (output.Help, bool) {
+func helpFor(topic string) (output.Help, bool) { //nolint:funlen // One flat table of help topics.
 	options := func(extra ...output.HelpOption) []output.HelpOption {
 		return append(extra,
 			output.HelpOption{Names: []string{"-v", "-vv", "-vvv"}, Summary: "Increase operational log verbosity."},

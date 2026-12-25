@@ -26,24 +26,33 @@ type PlanRecord struct {
 	Credentials *[]credential.Binding `json:"credentials,omitempty"`
 }
 
+// NamedBinding binds a named document to its digest.
 type NamedBinding struct {
 	Name   string `json:"name"`
 	Digest string `json:"digest"`
 }
+
+// TemplateBinding binds the resolved template source to its digest.
 type TemplateBinding struct {
 	Source string `json:"source"`
 	Commit string `json:"commit,omitempty"`
 	Digest string `json:"digest"`
 }
+
+// InputBinding binds one input file to its digest.
 type InputBinding struct {
 	Path   string `json:"path"`
 	Digest string `json:"digest"`
 }
+
+// EngineBinding binds the engine version to the digest of its executable.
 type EngineBinding struct {
 	Name             string `json:"name"`
 	Version          string `json:"version"`
 	ExecutableDigest string `json:"executableDigest"`
 }
+
+// PlanBinding binds the saved plan and its summary to the plan digest.
 type PlanBinding struct {
 	Path        string `json:"path"`
 	Digest      string `json:"digest"`

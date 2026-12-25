@@ -220,7 +220,7 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 	return server
 }
 
-func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requestLimiter) {
+func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requestLimiter) { //nolint:funlen // Predates the limit; the tool registry should move out.
 	redactor := session.Redactor()
 	logger := slog.New(slog.NewTextHandler(options.Stderr, &slog.HandlerOptions{
 		ReplaceAttr: func(_ []string, attribute slog.Attr) slog.Attr {

@@ -60,7 +60,7 @@ type Options struct {
 }
 
 // Run parses one CLI invocation, renders its result, and returns its exit code.
-func Run(arguments []string, options Options) (exit ExitCode) {
+func Run(arguments []string, options Options) (exit ExitCode) { //nolint:funlen // Predates the limit; split it with its next change.
 	if options.Context == nil {
 		options.Context = context.Background()
 	}

@@ -1024,7 +1024,7 @@ func TestOperationalLoggingFlagsAndCredentialRedaction(t *testing.T) {
 		if err == nil {
 			return 0, stderr.String()
 		}
-		exitError, ok := err.(*exec.ExitError)
+		exitError, ok := errors.AsType[*exec.ExitError](err)
 		if !ok {
 			t.Fatal(err)
 		}
@@ -1225,7 +1225,7 @@ executables:
 		if err == nil {
 			return stdout.Bytes(), 0, stderr.String()
 		}
-		exitError, ok := err.(*exec.ExitError)
+		exitError, ok := errors.AsType[*exec.ExitError](err)
 		if !ok {
 			t.Fatalf("run %v: %v", arguments, err)
 		}
@@ -1267,7 +1267,7 @@ executables:
 				results <- concurrentResult{output: stdout.Bytes()}
 				return
 			}
-			exitError, ok := err.(*exec.ExitError)
+			exitError, ok := errors.AsType[*exec.ExitError](err)
 			if !ok {
 				results <- concurrentResult{err: err}
 				return
@@ -1378,7 +1378,7 @@ func TestUnknownCommand(t *testing.T) {
 	command.Stdout = &stdout
 	command.Stderr = &stderr
 	err := command.Run()
-	exitError, ok := err.(*exec.ExitError)
+	exitError, ok := errors.AsType[*exec.ExitError](err)
 	if !ok || exitError.ExitCode() != 2 {
 		t.Fatalf("error = %v", err)
 	}
@@ -1407,7 +1407,7 @@ func TestDoctorEnvironmentJSONIsOneCleanResult(t *testing.T) {
 	command.Stderr = &stderr
 	err := command.Run()
 	if err != nil {
-		exitError, ok := err.(*exec.ExitError)
+		exitError, ok := errors.AsType[*exec.ExitError](err)
 		if !ok || exitError.ExitCode() != 3 {
 			t.Fatalf("run: %v, stderr: %s", err, stderr.String())
 		}
@@ -1469,7 +1469,7 @@ spec:
 		if err == nil {
 			return 0, stdout.Bytes(), stderr.String()
 		}
-		exitError, ok := err.(*exec.ExitError)
+		exitError, ok := errors.AsType[*exec.ExitError](err)
 		if !ok {
 			t.Fatalf("run: %v", err)
 		}
@@ -1674,7 +1674,7 @@ func TestHelpAndInvalidInvocationJSON(t *testing.T) {
 				t.Fatalf("run: %v", err)
 			}
 			if test.wantCode != 0 {
-				exitError, ok := err.(*exec.ExitError)
+				exitError, ok := errors.AsType[*exec.ExitError](err)
 				if !ok || exitError.ExitCode() != test.wantCode {
 					t.Fatalf("error=%v, want exit %d", err, test.wantCode)
 				}

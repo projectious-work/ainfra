@@ -34,7 +34,7 @@ const (
 
 var injectedVersion string
 
-func main() {
+func main() { //nolint:funlen // Predates the limit; split it with its next change.
 	build := readBuild()
 	streams := command.IO{
 		Stdin:      os.Stdin,

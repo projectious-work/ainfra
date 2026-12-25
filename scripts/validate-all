@@ -24,7 +24,15 @@ run git diff --exit-code -- '*.go'
 run go vet ./...
 run go tool staticcheck ./...
 run go tool golangci-lint run
-run go test ./...
+run go test -race ./...
+run uv run ruff check .
+run uv run ansible-lint --profile production \
+  templates/hetzner-kubernetes-baseline/ansible
+
+printf '+ shellcheck of every shell script\n'
+git grep -lE '^#!.*(/| )(ba)?sh$' -- docs/scripts scripts templates test |
+  xargs shellcheck
+
 run scripts/validate-specs
 run python3 .standards/standards.py check
 run python3 .standards/standards.py check-specs

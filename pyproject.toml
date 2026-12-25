@@ -26,6 +26,15 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 80
 target-version = "py312"
+# Installed copies are maintained elsewhere.
+extend-exclude = [".standards", "context"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# Two lines predate the limit. The owner reviewed the host script and must
+# approve each change to it.
+"scripts/container-gate-host.py" = ["E501"]
+# Several branches change this file; format it once they are merged.
+"templates/hetzner-kubernetes-baseline/tests/policy.py" = ["E501"]
