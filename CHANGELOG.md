@@ -96,6 +96,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   crashing.
 - An OpenBao server that hangs no longer delays the interruption of an engine
   until its credential has ended.
+- A tool that prints to both of its output streams at once no longer crashes
+  ainfra or damages the reported text, for example in
+  `ainfra doctor environment`.
 - Redaction now also covers JSON with ASCII-only escapes and two more forms of
   percent-encoding. A refused short value no longer blanks out other text.
 
