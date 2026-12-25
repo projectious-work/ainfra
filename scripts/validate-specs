@@ -51,6 +51,11 @@ HANDOVER_INVALID = [
     ("standard-output", f"{HANDOVER}/fixtures/invalid/result-*.json"),
     ("target-policy", f"{HANDOVER}/fixtures/invalid/policy-*.yaml"),
 ]
+UPGRADE = "docs/specs/template-upgrade/v1"
+UPGRADE_VALID = [
+    ("ainfra", [f"{UPGRADE}/fixtures/bindings/*.yaml"]),
+    ("machine-output", [f"{UPGRADE}/examples/machine-output/*.json"]),
+]
 
 VALID = [
     ("ainfra", [f"{EXAMPLES}/deployment/ainfra.yaml",
@@ -143,7 +148,8 @@ def main():
     # document and the documents of the features.
     expect(0, "embedded metaschema", "--check-metaschema",
            *expand([f"{EMBEDDED}/*.json"]))
-    for name, patterns in VALID + FEATURE_VALID + HANDOVER_VALID:
+    for name, patterns in (VALID + FEATURE_VALID + HANDOVER_VALID
+                           + UPGRADE_VALID):
         expect(0, f"embedded {name}", "--schemafile",
                f"{EMBEDDED}/{name}.schema.json", *expand(patterns))
     for name, pattern in INVALID + FEATURE_INVALID + HANDOVER_INVALID:
@@ -155,7 +161,8 @@ def main():
     published = {Path(p).name: (ROOT / p).read_bytes()
                  for p in expand([f"{SCHEMAS}/*.json",
                                   f"{FEATURE}/schemas/*.json"])
-                 + expand([f"{HANDOVER}/schemas/*.json"])}
+                 + expand([f"{HANDOVER}/schemas/*.json"])
+                 + expand([f"{UPGRADE}/schemas/*.json"])}
     published["credential-capabilities.json"] = (
         ROOT / FEATURE / "examples/credential-capabilities.json").read_bytes()
     embedded = {Path(p).name: (ROOT / p).read_bytes()

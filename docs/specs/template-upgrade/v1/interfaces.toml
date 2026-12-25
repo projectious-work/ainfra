@@ -1,0 +1,201 @@
+# Interface catalog of template-upgrade v1.
+schema = 1
+
+[targets]
+platforms = ["linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64"]
+not_supported = ["windows"]
+
+[[command]]
+name = "ainfra template update"
+arguments = ["[DEPLOYMENT]"]
+options = ["--preview", "--bind SLOT=PROFILE"]
+result_command = "template.update"
+schema = "schemas/machine-output.schema.json"
+
+[[command]]
+name = "ainfra template migrate"
+arguments = ["SOURCE"]
+required_options = ["--to VERSION"]
+options = ["--write"]
+result_command = "template.migrate"
+schema = "schemas/machine-output.schema.json"
+
+[[mcp_tool]]
+name = "ainfra.template.plan"
+capability = "planning"
+approval = false
+added_result = ["upgrade"]
+
+[[mcp_tool]]
+name = "ainfra.template.migration.plan"
+capability = "planning"
+approval = false
+added_result = ["plan.findings"]
+
+[[diagnostic]]
+code = "AINFRA-E3101"
+exit = 2
+meaning = "The requested binding does not fit the template or the deployment."
+
+[[diagnostic]]
+code = "AINFRA-E3102"
+exit = 2
+meaning = "ainfra cannot edit ainfra.yaml safely."
+
+[[diagnostic]]
+code = "AINFRA-E3103"
+exit = 2
+meaning = "The template cannot be migrated to this contract version."
+
+# Findings in the order of the result. candidate_only: also reported without the
+# locked template. migrate: reported by "ainfra template migrate".
+
+[[finding]]
+id = "template.name"
+subject = "name of the candidate"
+condition = "The candidate has another name than the locked template."
+action = "review"
+
+[[finding]]
+id = "template.version"
+subject = "version of the candidate"
+condition = "The version is lower, has a higher major version, or is equal although the content differs."
+action = "review"
+candidate_only = true
+
+[[finding]]
+id = "engine.changed"
+subject = "tofu or ansible"
+condition = "The engine was added or removed, or its version range changed."
+action = "review"
+
+[[finding]]
+id = "credential.unbound"
+subject = "slot"
+condition = "The candidate declares a slot without a binding in the deployment."
+action = "required"
+candidate_only = true
+
+[[finding]]
+id = "credential.undeclared"
+subject = "slot"
+condition = "The deployment binds a slot that the candidate does not declare."
+action = "required"
+candidate_only = true
+
+[[finding]]
+id = "credential.unknown-profile"
+subject = "slot"
+condition = "A slot of the candidate is bound to a profile that the configuration does not define."
+action = "required"
+candidate_only = true
+
+[[finding]]
+id = "credential.changed"
+subject = "slot"
+condition = "Engine, phases, or delivery of a slot changed."
+action = "review"
+
+[[finding]]
+id = "result.inventory"
+subject = "inventory"
+condition = "The inventory changed between none and an output, or to another output."
+action = "review"
+
+[[finding]]
+id = "result.version"
+subject = "schema_version"
+condition = "The result format changed."
+action = "review"
+
+[[finding]]
+id = "variable.unreadable"
+subject = "tofu or ansible"
+condition = "TUP-023 applies to the locked template or the candidate."
+action = "review"
+
+[[finding]]
+id = "variable.required"
+subject = "tofu:NAME or ansible:NAME"
+condition = "The variable is required in the candidate, and was optional or missing before."
+action = "review"
+
+[[finding]]
+id = "variable.removed"
+subject = "tofu:NAME or ansible:NAME"
+condition = "The variable exists only in the locked template."
+action = "review"
+
+[[finding]]
+id = "variable.changed"
+subject = "tofu:NAME or ansible:NAME"
+condition = "Type or shape, Default, or Valid values and constraints changed."
+action = "review"
+
+[[finding]]
+id = "variable.added"
+subject = "tofu:NAME or ansible:NAME"
+condition = "An optional variable exists only in the candidate."
+action = "none"
+
+[[finding]]
+id = "variable.deprecated"
+subject = "tofu:NAME or ansible:NAME"
+condition = "TUP-024 applies to the candidate."
+action = "review"
+candidate_only = true
+
+[[finding]]
+id = "feature.credential-slots"
+subject = "spec.credentials"
+condition = "The template declares no slot."
+action = "none"
+migrate = true
+
+[[finding]]
+id = "feature.result-version-2"
+subject = "schema_version"
+condition = "The result format of the template is version 1."
+action = "none"
+migrate = true
+
+# fixtures/variables: before.md is locked, after.md is the candidate.
+[[variable_case]]
+before = "before"
+after = "after"
+expect = [
+  "variable.required ansible:label",
+  "variable.required tofu:region",
+  "variable.required tofu:size",
+  "variable.removed tofu:legacy_name",
+  "variable.changed tofu:count",
+  "variable.changed tofu:size",
+  "variable.added tofu:network",
+  "variable.deprecated tofu:image",
+]
+
+[[variable_case]]
+before = "before"
+after = "unreadable"
+expect = ["variable.unreadable tofu", "variable.required ansible:label"]
+
+# fixtures/bindings: NAME.yaml with "--bind api=main" gives NAME.expected.yaml.
+[[binding_case]]
+name = "no-bindings"
+
+[[binding_case]]
+name = "existing-bindings"
+
+[[binding_case]]
+name = "comments-and-no-final-line-break"
+
+[[binding_case]]
+name = "windows-line-breaks"
+
+[[binding_case]]
+name = "flow-mapping"
+refused = "AINFRA-E3102"
+
+[[binding_case]]
+name = "alias"
+refused = "AINFRA-E3102"
