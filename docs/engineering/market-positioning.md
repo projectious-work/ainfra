@@ -120,6 +120,11 @@ Whether implemented through Ansible or a later adapter, the boundary is:
 - stop before workload deployment, continuous reconciliation, upgrades,
   backup operation, policy management, or general day-two cluster maintenance.
 
+A separately identified template MAY install a GitOps controller, such as Flux,
+once and connect it to an existing repository. It installs the reconciler and
+does not operate it: after the first successful sync, the controller and the
+repository own the cluster content.
+
 The [official K3s documentation](https://docs.k3s.io/quick-start) describes
 installation as creating a persistent system service and kubeconfig, with
 additional agents joined using a server URL and token. Those behaviors make
