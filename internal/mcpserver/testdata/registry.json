@@ -8207,6 +8207,39 @@
           "array"
          ]
         },
+        "findings": {
+         "items": {
+          "additionalProperties": false,
+          "properties": {
+           "action": {
+            "type": "string"
+           },
+           "id": {
+            "type": "string"
+           },
+           "message": {
+            "type": "string"
+           },
+           "nextAction": {
+            "type": "string"
+           },
+           "subject": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "id",
+           "subject",
+           "action",
+           "message"
+          ],
+          "type": "object"
+         },
+         "type": [
+          "null",
+          "array"
+         ]
+        },
         "sourceVersion": {
          "type": "string"
         },
@@ -8217,7 +8250,8 @@
        "required": [
         "sourceVersion",
         "targetVersion",
-        "changes"
+        "changes",
+        "findings"
        ],
        "type": "object"
       },
@@ -8414,17 +8448,166 @@
       "candidate": {
        "additionalProperties": false,
        "properties": {
+        "changeCount": {
+         "type": [
+          "null",
+          "integer"
+         ]
+        },
         "changed": {
          "type": "boolean"
         },
         "contentDigest": {
          "type": "string"
         },
+        "findings": {
+         "items": {
+          "additionalProperties": false,
+          "properties": {
+           "action": {
+            "type": "string"
+           },
+           "id": {
+            "type": "string"
+           },
+           "message": {
+            "type": "string"
+           },
+           "nextAction": {
+            "type": "string"
+           },
+           "subject": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "id",
+           "subject",
+           "action",
+           "message"
+          ],
+          "type": "object"
+         },
+         "type": [
+          "null",
+          "array"
+         ]
+        },
+        "preview": {
+         "type": "boolean"
+        },
         "resolvedRevision": {
          "type": "string"
         },
         "source": {
          "type": "string"
+        },
+        "targetContractVersion": {
+         "type": "string"
+        },
+        "upgrade": {
+         "additionalProperties": false,
+         "properties": {
+          "comparison": {
+           "type": "string"
+          },
+          "findings": {
+           "items": {
+            "additionalProperties": false,
+            "properties": {
+             "action": {
+              "type": "string"
+             },
+             "id": {
+              "type": "string"
+             },
+             "message": {
+              "type": "string"
+             },
+             "nextAction": {
+              "type": "string"
+             },
+             "subject": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "id",
+             "subject",
+             "action",
+             "message"
+            ],
+            "type": "object"
+           },
+           "type": [
+            "null",
+            "array"
+           ]
+          },
+          "from": {
+           "additionalProperties": false,
+           "properties": {
+            "contentDigest": {
+             "type": "string"
+            },
+            "name": {
+             "type": "string"
+            },
+            "resolvedRevision": {
+             "type": "string"
+            },
+            "version": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "version",
+            "resolvedRevision",
+            "contentDigest"
+           ],
+           "type": "object"
+          },
+          "manifestPatch": {
+           "type": "string"
+          },
+          "ready": {
+           "type": "boolean"
+          },
+          "to": {
+           "additionalProperties": false,
+           "properties": {
+            "contentDigest": {
+             "type": "string"
+            },
+            "name": {
+             "type": "string"
+            },
+            "resolvedRevision": {
+             "type": "string"
+            },
+            "version": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "version",
+            "resolvedRevision",
+            "contentDigest"
+           ],
+           "type": "object"
+          }
+         },
+         "required": [
+          "comparison",
+          "from",
+          "to",
+          "ready",
+          "findings"
+         ],
+         "type": [
+          "null",
+          "object"
+         ]
         }
        },
        "required": [
@@ -8443,6 +8626,110 @@
       },
       "planId": {
        "type": "string"
+      },
+      "upgrade": {
+       "additionalProperties": false,
+       "properties": {
+        "comparison": {
+         "type": "string"
+        },
+        "findings": {
+         "items": {
+          "additionalProperties": false,
+          "properties": {
+           "action": {
+            "type": "string"
+           },
+           "id": {
+            "type": "string"
+           },
+           "message": {
+            "type": "string"
+           },
+           "nextAction": {
+            "type": "string"
+           },
+           "subject": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "id",
+           "subject",
+           "action",
+           "message"
+          ],
+          "type": "object"
+         },
+         "type": [
+          "null",
+          "array"
+         ]
+        },
+        "from": {
+         "additionalProperties": false,
+         "properties": {
+          "contentDigest": {
+           "type": "string"
+          },
+          "name": {
+           "type": "string"
+          },
+          "resolvedRevision": {
+           "type": "string"
+          },
+          "version": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "version",
+          "resolvedRevision",
+          "contentDigest"
+         ],
+         "type": "object"
+        },
+        "manifestPatch": {
+         "type": "string"
+        },
+        "ready": {
+         "type": "boolean"
+        },
+        "to": {
+         "additionalProperties": false,
+         "properties": {
+          "contentDigest": {
+           "type": "string"
+          },
+          "name": {
+           "type": "string"
+          },
+          "resolvedRevision": {
+           "type": "string"
+          },
+          "version": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "version",
+          "resolvedRevision",
+          "contentDigest"
+         ],
+         "type": "object"
+        }
+       },
+       "required": [
+        "comparison",
+        "from",
+        "to",
+        "ready",
+        "findings"
+       ],
+       "type": [
+        "null",
+        "object"
+       ]
       }
      },
      "required": [
@@ -8678,17 +8965,166 @@
         "candidate": {
          "additionalProperties": false,
          "properties": {
+          "changeCount": {
+           "type": [
+            "null",
+            "integer"
+           ]
+          },
           "changed": {
            "type": "boolean"
           },
           "contentDigest": {
            "type": "string"
           },
+          "findings": {
+           "items": {
+            "additionalProperties": false,
+            "properties": {
+             "action": {
+              "type": "string"
+             },
+             "id": {
+              "type": "string"
+             },
+             "message": {
+              "type": "string"
+             },
+             "nextAction": {
+              "type": "string"
+             },
+             "subject": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "id",
+             "subject",
+             "action",
+             "message"
+            ],
+            "type": "object"
+           },
+           "type": [
+            "null",
+            "array"
+           ]
+          },
+          "preview": {
+           "type": "boolean"
+          },
           "resolvedRevision": {
            "type": "string"
           },
           "source": {
            "type": "string"
+          },
+          "targetContractVersion": {
+           "type": "string"
+          },
+          "upgrade": {
+           "additionalProperties": false,
+           "properties": {
+            "comparison": {
+             "type": "string"
+            },
+            "findings": {
+             "items": {
+              "additionalProperties": false,
+              "properties": {
+               "action": {
+                "type": "string"
+               },
+               "id": {
+                "type": "string"
+               },
+               "message": {
+                "type": "string"
+               },
+               "nextAction": {
+                "type": "string"
+               },
+               "subject": {
+                "type": "string"
+               }
+              },
+              "required": [
+               "id",
+               "subject",
+               "action",
+               "message"
+              ],
+              "type": "object"
+             },
+             "type": [
+              "null",
+              "array"
+             ]
+            },
+            "from": {
+             "additionalProperties": false,
+             "properties": {
+              "contentDigest": {
+               "type": "string"
+              },
+              "name": {
+               "type": "string"
+              },
+              "resolvedRevision": {
+               "type": "string"
+              },
+              "version": {
+               "type": "string"
+              }
+             },
+             "required": [
+              "version",
+              "resolvedRevision",
+              "contentDigest"
+             ],
+             "type": "object"
+            },
+            "manifestPatch": {
+             "type": "string"
+            },
+            "ready": {
+             "type": "boolean"
+            },
+            "to": {
+             "additionalProperties": false,
+             "properties": {
+              "contentDigest": {
+               "type": "string"
+              },
+              "name": {
+               "type": "string"
+              },
+              "resolvedRevision": {
+               "type": "string"
+              },
+              "version": {
+               "type": "string"
+              }
+             },
+             "required": [
+              "version",
+              "resolvedRevision",
+              "contentDigest"
+             ],
+             "type": "object"
+            }
+           },
+           "required": [
+            "comparison",
+            "from",
+            "to",
+            "ready",
+            "findings"
+           ],
+           "type": [
+            "null",
+            "object"
+           ]
           }
          },
          "required": [
@@ -8707,6 +9143,110 @@
         },
         "planId": {
          "type": "string"
+        },
+        "upgrade": {
+         "additionalProperties": false,
+         "properties": {
+          "comparison": {
+           "type": "string"
+          },
+          "findings": {
+           "items": {
+            "additionalProperties": false,
+            "properties": {
+             "action": {
+              "type": "string"
+             },
+             "id": {
+              "type": "string"
+             },
+             "message": {
+              "type": "string"
+             },
+             "nextAction": {
+              "type": "string"
+             },
+             "subject": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "id",
+             "subject",
+             "action",
+             "message"
+            ],
+            "type": "object"
+           },
+           "type": [
+            "null",
+            "array"
+           ]
+          },
+          "from": {
+           "additionalProperties": false,
+           "properties": {
+            "contentDigest": {
+             "type": "string"
+            },
+            "name": {
+             "type": "string"
+            },
+            "resolvedRevision": {
+             "type": "string"
+            },
+            "version": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "version",
+            "resolvedRevision",
+            "contentDigest"
+           ],
+           "type": "object"
+          },
+          "manifestPatch": {
+           "type": "string"
+          },
+          "ready": {
+           "type": "boolean"
+          },
+          "to": {
+           "additionalProperties": false,
+           "properties": {
+            "contentDigest": {
+             "type": "string"
+            },
+            "name": {
+             "type": "string"
+            },
+            "resolvedRevision": {
+             "type": "string"
+            },
+            "version": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "version",
+            "resolvedRevision",
+            "contentDigest"
+           ],
+           "type": "object"
+          }
+         },
+         "required": [
+          "comparison",
+          "from",
+          "to",
+          "ready",
+          "findings"
+         ],
+         "type": [
+          "null",
+          "object"
+         ]
         }
        },
        "required": [

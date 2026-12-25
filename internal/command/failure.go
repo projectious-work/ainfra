@@ -8,6 +8,7 @@ import (
 	"github.com/projectious-work/ainfra/internal/diagnostic"
 	"github.com/projectious-work/ainfra/internal/output"
 	"github.com/projectious-work/ainfra/internal/policy"
+	"github.com/projectious-work/ainfra/internal/security"
 )
 
 // failExecution reports a lifecycle operation that started and has a result.
@@ -62,11 +63,11 @@ func credentialOutcome(err error, code string, exit ExitCode) (string, ExitCode)
 	return code, exit
 }
 
-// failureText is the text form of one diagnostic, with its position.
+// failureText is the printable text form of one diagnostic, with its position.
 func failureText(value diagnostic.Diagnostic) string {
 	text := value.Code + ": " + value.Message + "\n"
 	if position := value.Position(); position != "" {
 		text += "  at " + position + "\n"
 	}
-	return text
+	return security.Printable(text)
 }

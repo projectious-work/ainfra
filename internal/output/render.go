@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/projectious-work/ainfra/internal/diagnostic"
+	"github.com/projectious-work/ainfra/internal/migration"
 	"github.com/projectious-work/ainfra/internal/security"
 )
 
@@ -150,6 +151,18 @@ func Render(writer io.Writer, envelope Envelope, options RenderOptions) error { 
 		if result.Changed {
 			state = "written"
 		}
+		if result.Preview {
+			state = "preview: the lock would change"
+			if !result.Changed {
+				state = "preview: the lock would not change"
+			}
+		}
+		if envelope.Command == CommandTemplateMigrate {
+			_, err := fmt.Fprintf(writer, "template %s uses contract %s, target %s\nautomatic changes %d\n%s",
+				result.Source, result.ResolvedRevision, result.TargetContractVersion,
+				*result.ChangeCount, findingText(result.Findings))
+			return err
+		}
 		operation := "lock"
 		if envelope.Command == CommandTemplateUpdate {
 			operation = "update"
@@ -158,6 +171,10 @@ func Render(writer io.Writer, envelope Envelope, options RenderOptions) error { 
 			writer, "template %s %s\nsource %s\nresolved %s\ndigest %s\n",
 			operation, state, result.Source, result.ResolvedRevision, result.ContentDigest,
 		)
+		if err != nil || result.Upgrade == nil {
+			return err
+		}
+		_, err = io.WriteString(writer, upgradeText(*result.Upgrade))
 		return err
 	case Init:
 		_, err := fmt.Fprintf(
@@ -269,6 +286,32 @@ func Render(writer io.Writer, envelope Envelope, options RenderOptions) error { 
 	default:
 		return fmt.Errorf("render unsupported result for %s", envelope.Command)
 	}
+}
+
+func upgradeText(upgrade TemplateUpgrade) string {
+	text := fmt.Sprintf("version %s to %s\n", upgrade.From.Version, upgrade.To.Version)
+	if upgrade.Comparison == "candidate-only" {
+		text += "The locked template is not in the cache, so only the needs of the new one are known.\n"
+	}
+	text += findingText(upgrade.Findings)
+	if upgrade.ManifestPatch != "" {
+		text += upgrade.ManifestPatch
+	}
+	if upgrade.Ready {
+		return text + "ready: review the next plan with 'ainfra plan'\n"
+	}
+	return text + "not ready: 'ainfra plan' fails until every required item is resolved\n"
+}
+
+func findingText(findings []migration.Finding) string {
+	var text strings.Builder
+	for _, finding := range findings {
+		_, _ = fmt.Fprintf(&text, "[%s] %s: %s\n", finding.Action, finding.ID, finding.Message)
+		if finding.NextAction != "" {
+			text.WriteString("  next: " + finding.NextAction + "\n")
+		}
+	}
+	return text.String()
 }
 
 func renderCatalog(writer io.Writer, result CatalogVerification) error {

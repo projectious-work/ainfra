@@ -1,0 +1,10 @@
+# The locked baseline declares a local backend for disposable certification.
+# Production operators should publish and lock a derivative template that
+# replaces that declaration with a capability-tested remote backend. Backend
+# type is OpenTofu configuration and cannot be selected by -backend-config.
+#
+# For the "s3" backend, also add the phases init and output to the three
+# credential slots in ainfra-template.yaml, because it reads and writes the
+# state with the same credentials.
+
+path = "/absolute/protected/path/terraform.tfstate"
