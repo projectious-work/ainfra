@@ -73,14 +73,15 @@ Test Ansible, K3s, and OpenBao in containers on your own computer:
 scripts/test-containers
 ```
 
-The script needs only Docker, on Linux or macOS, with 7 GB of memory, or 3 GB with `--small`. It builds ainfra and starts three K3s servers
-and one worker as Debian containers with systemd. It then deploys the Hetzner
-template to them with credentials from OpenBao, plans again, hands the target
-over, runs pods, checks the firewall, and destroys the deployment. At the end
-it removes its containers and writes an archive with the report and the logs to
+The script needs only Docker, on Linux or macOS, with 7 GB of memory, or 3 GB
+with `--small`. It builds ainfra and starts three K3s servers and one worker as
+Debian containers with systemd. It then deploys the Hetzner template to them
+with credentials from OpenBao, plans again, hands the target over, runs pods,
+checks the firewall, and destroys the deployment. At the end it removes its
+containers and writes an archive with the report and the logs to
 `tmp/test-containers/`. The archive names the tested commit. Known credentials
-are redacted in it, and it leaves out the kernel messages of the host. The images stay in
-Docker, so that the next run is faster.
+are redacted in it, and it leaves out the kernel messages of the host. The
+images stay in Docker, so that the next run is faster.
 
 With `--flux`, the script tests `templates/hetzner-kubernetes-gitops` instead:
 it adds a local Git server and checks the first sync, a changed Flux, a new
