@@ -39,6 +39,10 @@ contract a template does not use yet.
 4. **Nothing is deprecated yet.** Result version 1 and templates without
    credential slots stay supported without a warning.
 
+5. **A new slot needs a new major version of a template, from now on.** The
+   Hetzner template added its slot in 1.1.0 and keeps this number, because no
+   stable ainfra release contains it.
+
 ## Limits
 
 The preview knows the contract of the template, not its resources. Only the

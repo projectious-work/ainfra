@@ -113,6 +113,7 @@ id = "variable.unreadable"
 subject = "tofu or ansible"
 condition = "TUP-023 applies to the locked template or the candidate."
 action = "review"
+candidate_only = true
 
 [[finding]]
 id = "variable.required"
@@ -178,6 +179,19 @@ expect = [
 before = "before"
 after = "unreadable"
 expect = ["variable.unreadable tofu", "variable.required ansible:label"]
+
+[[variable_case]]
+before = "unreadable"
+after = "after"
+expect = [
+  "variable.unreadable tofu",
+  "variable.deprecated tofu:image",
+]
+
+[[variable_case]]
+before = "after"
+after = "nested"
+expect = ["variable.deprecated tofu:image"]
 
 # fixtures/bindings: NAME.yaml with "--bind api=main" gives NAME.expected.yaml.
 [[binding_case]]

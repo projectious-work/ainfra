@@ -8,13 +8,15 @@ Commands, codes, findings, and cases are defined by
 Terms: The *locked template* is the one that `ainfra.lock` names. The
 *candidate* is the template that `spec.template` resolves to now. A *slot* is
 an entry in `spec.credentials` of a template; a *binding* is an entry in
-`spec.credentialBindings` of a deployment and names a *profile* of the operator.
+`spec.credentialBindings` of a deployment and names a *profile*, an entry in
+`credentialProfiles` of the operator configuration. `deployment-credentials@v1`
+introduced these three, and `target-handover@v1` the result version 2.
 
 ## Contract
 
 - **TUP-001:** `machine-output.schema.json` of this version replaces the schema
   of the same name in earlier specifications. Every result that was valid before
-  stays valid. Document formats and `apiVersion` do not change.
+  stays valid, so the schema does not require the new fields. This text does. Document formats and `apiVersion` do not change.
 - **TUP-002:** Nothing in this version may start OpenTofu or Ansible, obtain a
   credential, or read the content of native variable, backend, or state files.
 
@@ -29,14 +31,17 @@ an entry in `spec.credentials` of a template; a *binding* is an entry in
   written, or would be. `preview: true` appears only with `--preview`.
 - **TUP-012:** Findings MUST NOT change the exit code or stop the update.
   `upgrade.ready` is `false` exactly when a finding has the action `required`.
-- **TUP-013:** Without a lock, `--preview` MUST be refused like the update.
+- **TUP-013:** Without a lock, `--preview` MUST be refused with `AINFRA-E3001`, like the
+  update.
 - **TUP-014:** ainfra MUST read the locked template from its cache, after
   verifying its digest, and MUST NOT fetch it again. When it is missing or
   invalid, `comparison` is `candidate-only`, `from` contains only the values of
   the lock, and ainfra reports only the findings marked `candidate_only` in the
   catalog. Otherwise `comparison` is `complete`.
 - **TUP-015:** The same inputs MUST give the same findings in the same order:
-  the order of the catalog, then `subject` in byte order.
+  the order of the catalog, then `subject` in byte order. When the content of both
+  templates is identical, only the `credential` findings `unbound`,
+  `undeclared`, and `unknown-profile`, and `variable.deprecated` apply.
 
 ## Findings
 
@@ -49,18 +54,27 @@ an entry in `spec.credentials` of a template; a *binding* is an entry in
   the sections `## OpenTofu variables` and `## Ansible variables` of
   `docs/variables.md`. A table counts when its header has the columns `Name`,
   `Type or shape`, `Required`, `Default`, and `Valid values and constraints`. The
-  subject is `tofu:NAME` or `ansible:NAME`. A section without a table row has no
-  variables.
-- **TUP-023:** When a section is missing, or contains rows without such a
-  table, a name that is not `[A-Za-z_][A-Za-z0-9_]*` in backticks, a value of
+  subject is `tofu:NAME` or `ansible:NAME`. Fenced code blocks do not count, and
+  neither do tables with another header next to such a table, for example for
+  the fields of an object. A section without any table has no variables.
+- **TUP-023:** When a section is missing, or contains only tables with
+  another header, a name that is not `[A-Za-z_][A-Za-z0-9_]*` in backticks, a value of
   `Required` other than `yes` or `no`, or a doubled name, ainfra MUST report
-  `variable.unreadable` for this engine and no other variable finding for it.
+  `variable.unreadable` for this engine and no other variable finding for it,
+  except `variable.deprecated` when the candidate is readable. Without the locked
+  template, only the candidate counts.
 - **TUP-024:** A variable is deprecated when a cell of its row contains
   `Deprecated since X.Y.Z`. The same cell MAY contain `Use NAME`, with the name
   in backticks, and `Removal in X.Y.Z`. The message MUST contain these values.
 - **TUP-025:** Messages MUST contain only names, versions, and version ranges of
-  the contracts and the names of changed columns. They MUST NOT repeat other
-  text of a template, because a template is untrusted.
+  the contracts, names of inventory outputs, and the names of changed columns.
+  They MUST NOT repeat other text of a template, because a template is untrusted.
+  A version range is repeated only with at most 64 characters from
+  `0-9A-Za-z.<>=!~^, |*+-` and without six letters in a row, and an inventory
+  output only as `[A-Za-z_][A-Za-z0-9_-]{0,63}`. Otherwise the message omits both
+  values.
+- **TUP-027:** Text output of a refusal MUST NOT contain control or formatting
+  characters other than line breaks and tabs.
 - **TUP-026:** The result format of a template is `schema_version` in
   `tests/fixtures/output.json`. Without a readable file, ainfra reports no
   finding about it.
@@ -77,18 +91,21 @@ an entry in `spec.credentials` of a template; a *binding* is an entry in
   the existing mapping `spec.credentialBindings`, or as a new mapping at the
   end of `spec`. Every existing byte, the mode, and the owner MUST stay, and
   every other value of the document MUST be unchanged. When the file ends
-  without a line break, ainfra adds one.
+  without a line break, ainfra adds one. Names that YAML reads as a boolean or
+  null are quoted.
 - **TUP-033:** ainfra MUST refuse with `AINFRA-E3102` and change nothing when it
   cannot insert lines safely: `spec` or an existing `credentialBindings` is not
-  a non-empty block mapping, the file uses anchors, aliases, or several
-  documents, or the changed file would violate `TUP-032`. The message MUST
-  tell the operator to add the binding by hand.
+  a non-empty block mapping, the file uses anchors or aliases, or the changed file would violate `TUP-032`. The message MUST
+  tell the operator to add the binding by hand. A file that is no valid deployment
+  keeps the code that it has without `--bind`.
 - **TUP-034:** `manifestPatch` MUST contain the change as a unified diff, when
   there is one. Findings MUST describe the state with the new bindings.
 - **TUP-035:** Without `--preview`, ainfra MUST hold the operation lock of the
   deployment, refuse with `AINFRA-E3102` when `ainfra.yaml` changed since it was
-  read, write `ainfra.yaml`, and then the lock. When the second write fails,
-  the same command MUST complete the update when it is repeated.
+  read, write `ainfra.yaml`, and then the lock. When the first write fails,
+  `ainfra.yaml` MUST have its old content. When the second write fails, the
+  message MUST say that the binding exists, and the same command MUST complete
+  the update when it is repeated.
 - **TUP-036:** Neither the project file, a template, nor an MCP client can
   request a binding. Only the command line has `--bind`.
 
@@ -110,9 +127,12 @@ an entry in `spec.credentials` of a template; a *binding* is an entry in
 
 - **TUP-050:** `ainfra.template.plan` with the operation `update` MUST return
   `upgrade`, without paths of the host. `planId` and `planDigest` MUST NOT
-  depend on it, because the approval covers only the change of the lock.
+  depend on it, because the approval covers only the change of the lock. Bindings
+  MUST be read again for each plan. A refusal of this tool or of
+  `ainfra.template.migration.plan` MUST NOT contain a path of the host either.
 - **TUP-051:** `ainfra.template.migration.plan` MUST return the same findings as
-  the command line in `plan.findings`.
+  the command line in `plan.findings`. Its refusals keep the code
+  `AINFRA-E3002`.
 
 ## Documentation
 
