@@ -1,0 +1,604 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projectious.work/ainfra/v1/config.schema.json",
+  "title": "ainfra v1 CLI configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind"
+  ],
+  "properties": {
+    "apiVersion": {
+      "const": "ainfra.projectious.work/v1"
+    },
+    "kind": {
+      "const": "CLIConfig"
+    },
+    "ui": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "enum": [
+            "text",
+            "json"
+          ]
+        },
+        "outputStyle": {
+          "enum": [
+            "auto",
+            "rich",
+            "plain"
+          ]
+        },
+        "color": {
+          "enum": [
+            "auto",
+            "always",
+            "never"
+          ]
+        },
+        "nonInteractive": {
+          "type": "boolean"
+        }
+      }
+    },
+    "logging": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "enum": [
+            "error",
+            "warn",
+            "info",
+            "debug",
+            "trace"
+          ]
+        },
+        "destinations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/logDestination"
+          }
+        }
+      }
+    },
+    "paths": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cache": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runs": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "executables": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tofu": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ansibleRunner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "git": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ssh": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sops": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "credentialProfiles": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/symbol"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/environmentProfile"
+          },
+          {
+            "$ref": "#/$defs/sopsProfile"
+          },
+          {
+            "$ref": "#/$defs/openbaoProfile"
+          },
+          {
+            "$ref": "#/$defs/awsStsProfile"
+          },
+          {
+            "$ref": "#/$defs/googleSecretManagerProfile"
+          }
+        ]
+      }
+    },
+    "targetHandover": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "signingProfile"
+      ],
+      "properties": {
+        "signingProfile": {
+          "$ref": "#/$defs/symbol"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "logDestination": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/stderrDestination"
+        },
+        {
+          "$ref": "#/$defs/fileDestination"
+        },
+        {
+          "$ref": "#/$defs/syslogDestination"
+        }
+      ]
+    },
+    "stderrDestination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "stderr"
+        },
+        "format": {
+          "enum": [
+            "text",
+            "json"
+          ]
+        }
+      }
+    },
+    "fileDestination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "path"
+      ],
+      "properties": {
+        "type": {
+          "const": "file"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "format": {
+          "enum": [
+            "text",
+            "json"
+          ]
+        },
+        "rotation": {
+          "$ref": "#/$defs/rotation"
+        }
+      }
+    },
+    "syslogDestination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "syslog"
+        },
+        "facility": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "rotation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxSizeMiB": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxBackups": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxAgeDays": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "compress": {
+          "type": "boolean"
+        }
+      }
+    },
+    "symbol": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,62}$"
+    },
+    "variable": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+    },
+    "environmentProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "variable"
+      ],
+      "properties": {
+        "provider": {
+          "const": "environment"
+        },
+        "variable": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+        }
+      }
+    },
+    "sopsProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "file",
+        "key"
+      ],
+      "properties": {
+        "provider": {
+          "const": "sops"
+        },
+        "file": {
+          "type": "string",
+          "pattern": "^/.+$"
+        },
+        "key": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "integer",
+                "minimum": 0
+              }
+            ]
+          }
+        },
+        "passEnvironment": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+          }
+        }
+      }
+    },
+    "openbaoProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "address",
+        "auth",
+        "engine",
+        "mount",
+        "path",
+        "field"
+      ],
+      "properties": {
+        "provider": {
+          "enum": [
+            "openbao",
+            "vault"
+          ]
+        },
+        "address": {
+          "type": "string",
+          "pattern": "^https?://[^/?#@\\s]+$"
+        },
+        "namespace": {
+          "type": "string",
+          "minLength": 1
+        },
+        "caFile": {
+          "type": "string",
+          "pattern": "^/.+$"
+        },
+        "auth": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "method",
+                "tokenFile"
+              ],
+              "properties": {
+                "method": {
+                  "const": "token-file"
+                },
+                "tokenFile": {
+                  "type": "string",
+                  "pattern": "^/.+$"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "method",
+                "role",
+                "jwtFile"
+              ],
+              "properties": {
+                "method": {
+                  "const": "jwt"
+                },
+                "mount": {
+                  "type": "string",
+                  "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*//)[A-Za-z0-9._/-]+(?<!/)$",
+                  "default": "jwt"
+                },
+                "role": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "jwtFile": {
+                  "type": "string",
+                  "pattern": "^/.+$"
+                }
+              }
+            }
+          ]
+        },
+        "engine": {
+          "enum": [
+            "kv-v2",
+            "dynamic"
+          ]
+        },
+        "mount": {
+          "type": "string",
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*//)[A-Za-z0-9._/-]+(?<!/)$"
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*//)[A-Za-z0-9._/-]+(?<!/)$"
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "minimumLifetime": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(s|m|h)$",
+          "default": "15m",
+          "description": "At least 2m. Only for engine dynamic."
+        },
+        "allowRotation": {
+          "type": "boolean",
+          "default": false,
+          "description": "Only for engine kv-v2."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "engine": {
+                "const": "kv-v2"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "minimumLifetime"
+              ]
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "allowRotation"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "awsStsProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "region",
+        "roleArn",
+        "jwtFile",
+        "field"
+      ],
+      "properties": {
+        "provider": {
+          "const": "aws-sts"
+        },
+        "region": {
+          "type": "string",
+          "pattern": "^[a-z]{2,}(-[a-z]+)+-[0-9]{1,2}$"
+        },
+        "endpoint": {
+          "type": "string",
+          "pattern": "^https?://[^/?#@\\s]+$",
+          "description": "Default: the regional endpoint of AWS STS."
+        },
+        "caFile": {
+          "type": "string",
+          "pattern": "^/.+$"
+        },
+        "roleArn": {
+          "type": "string",
+          "pattern": "^arn:(aws|aws-cn|aws-us-gov):iam::[0-9]{12}:role/([!-~]+/)?[A-Za-z0-9_+=,.@-]{1,64}$"
+        },
+        "sessionName": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_+=,.@-]{2,64}$",
+          "default": "ainfra"
+        },
+        "jwtFile": {
+          "type": "string",
+          "pattern": "^/.+$"
+        },
+        "field": {
+          "enum": [
+            "accessKeyId",
+            "secretAccessKey",
+            "sessionToken"
+          ]
+        },
+        "duration": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(s|m|h)$",
+          "default": "1h",
+          "description": "From 15m to 12h, and longer than minimumLifetime."
+        },
+        "minimumLifetime": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(s|m|h)$",
+          "default": "15m",
+          "description": "At least 2m."
+        }
+      }
+    },
+    "googleSecretManagerProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "project",
+        "secret",
+        "identityProvider",
+        "jwtFile"
+      ],
+      "properties": {
+        "provider": {
+          "const": "google-secret-manager"
+        },
+        "project": {
+          "type": "string",
+          "pattern": "^([a-z][a-z0-9-]{4,28}[a-z0-9]|[1-9][0-9]*)$"
+        },
+        "secret": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,255}$"
+        },
+        "version": {
+          "type": [
+            "string",
+            "integer"
+          ],
+          "pattern": "^(latest|[1-9][0-9]*)$",
+          "minimum": 1,
+          "default": "latest"
+        },
+        "identityProvider": {
+          "type": "string",
+          "pattern": "^//iam\\.googleapis\\.com/projects/[1-9][0-9]*/locations/global/workloadIdentityPools/[a-z0-9-]{4,32}/providers/[a-z0-9-]{4,32}$"
+        },
+        "jwtFile": {
+          "type": "string",
+          "pattern": "^/.+$"
+        },
+        "serviceAccount": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*@[a-z0-9.-]+\\.gserviceaccount\\.com$"
+        },
+        "endpoints": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sts": {
+              "type": "string",
+              "pattern": "^https?://[^/?#@\\s]+$",
+              "default": "https://sts.googleapis.com"
+            },
+            "iamCredentials": {
+              "type": "string",
+              "pattern": "^https?://[^/?#@\\s]+$",
+              "default": "https://iamcredentials.googleapis.com"
+            },
+            "secretManager": {
+              "type": "string",
+              "pattern": "^https?://[^/?#@\\s]+$",
+              "default": "https://secretmanager.googleapis.com"
+            }
+          }
+        },
+        "caFile": {
+          "type": "string",
+          "pattern": "^/.+$"
+        },
+        "allowRotation": {
+          "type": "boolean",
+          "default": false,
+          "description": "Only for version latest."
+        }
+      },
+      "if": {
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "not": {
+              "const": "latest"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "allowRotation": {
+            "const": false
+          }
+        }
+      }
+    }
+  }
+}
