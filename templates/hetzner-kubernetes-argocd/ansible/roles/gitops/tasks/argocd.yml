@@ -1,0 +1,180 @@
+---
+- name: Install Argo CD unless it already owns itself
+  when: not gitops_handed_over
+  block:
+    - name: Copy the pinned Argo CD manifest
+      ansible.builtin.copy:
+        src: argocd-v3.6.7.yaml
+        dest: /etc/ainfra-argocd.yaml
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Create the namespace of Argo CD
+      ansible.builtin.command:
+        argv: "{{ gitops_kubectl + ['apply'] + gitops_apply }}"
+        stdin: '{"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": "argocd"}}'
+      changed_when: true
+
+    - name: Install Argo CD
+      ansible.builtin.command:
+        argv: >-
+          {{ gitops_kubectl + ['--namespace', 'argocd', 'apply', '--server-side',
+             '--field-manager=ainfra', '--force-conflicts',
+             '--filename=/etc/ainfra-argocd.yaml'] }}
+      changed_when: true
+
+- name: Compare the repository key with the cluster
+  ansible.builtin.command:
+    argv: "{{ gitops_kubectl + ['diff'] + gitops_apply }}"
+    stdin: "{{ lookup('ansible.builtin.template', 'credential.yaml.j2') }}"
+  register: gitops_key
+  changed_when: ansible_check_mode and gitops_key.rc == 1
+  failed_when: gitops_key.rc > 1
+  check_mode: false
+  no_log: true
+
+- name: Deliver the repository key
+  ansible.builtin.command:
+    argv: "{{ gitops_kubectl + ['apply'] + gitops_apply }}"
+    stdin: "{{ lookup('ansible.builtin.template', 'credential.yaml.j2') }}"
+  changed_when: true
+  no_log: true
+  when: gitops_key.rc == 1
+
+- name: Compare the host keys and the cluster facts with the cluster
+  ansible.builtin.command:
+    argv: "{{ gitops_kubectl + ['diff'] + gitops_apply }}"
+    stdin: "{{ lookup('ansible.builtin.template', item) }}"
+  loop: [known-hosts.yaml.j2, facts.yaml.j2]
+  register: gitops_public
+  changed_when: ansible_check_mode and gitops_public.rc == 1
+  failed_when: gitops_public.rc > 1
+  check_mode: false
+
+- name: Deliver the host keys and the cluster facts
+  ansible.builtin.command:
+    argv: "{{ gitops_kubectl + ['apply'] + gitops_apply }}"
+    stdin: "{{ lookup('ansible.builtin.template', item.item) }}"
+  loop: "{{ gitops_public.results | selectattr('rc', 'equalto', 1) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  changed_when: true
+
+# A running server would see new host keys only after a minute or later.
+- name: Restart the repository server with the current host keys
+  ansible.builtin.command:
+    argv: >-
+      {{ gitops_kubectl + ['--namespace', 'argocd', 'rollout', 'restart',
+         'deployment/argocd-repo-server'] }}
+  changed_when: true
+  when: gitops_public.results[0].rc == 1
+
+- name: Wait for Argo CD
+  ansible.builtin.command:
+    argv: >-
+      {{ gitops_kubectl + ['--namespace', 'argocd', 'rollout', 'status',
+         item, '--timeout=' ~ gitops_sync_timeout ~ 's'] }}
+  loop:
+    - deployment/argocd-redis
+    - deployment/argocd-repo-server
+    - deployment/argocd-applicationset-controller
+    - deployment/argocd-server
+    - statefulset/argocd-application-controller
+  changed_when: false
+  when: not gitops_handed_over or gitops_public.results[0].rc == 1
+
+# The state of the Application does not tell an unreachable repository from
+# invalid content. This asks Argo CD to connect with the current key.
+- name: Let Argo CD connect to the repository
+  ansible.builtin.command:
+    argv: >-
+      {{ gitops_kubectl + ['--namespace', 'argocd', 'exec',
+         'statefulset/argocd-application-controller', '--', 'argocd', 'repo',
+         'get', gitops_repository_url, '--core', '--refresh', 'hard',
+         '--output', 'json'] }}
+  register: gitops_connection
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  retries: "{{ (gitops_sync_timeout / 5) | int }}"
+  delay: 5
+  until: gitops_connection_state.status | default('') == 'Successful'
+  vars: &gitops_connection_vars
+    gitops_connection_state: >-
+      {{ ((gitops_connection.stdout if gitops_connection.rc | default(1) == 0
+          else '{}') | from_json).connectionState | default({}) }}
+
+- name: Require that Argo CD reads the repository
+  ansible.builtin.assert:
+    that: gitops_connection_state.status | default('') == 'Successful'
+    fail_msg: >-
+      Argo CD could not sync {{ gitops_repository_url }}. The infrastructure is
+      unchanged. Reason: {{ gitops_connection_state.message | default(gitops_connection.stderr, true) }}
+    success_msg: Argo CD reads the repository.
+  vars: *gitops_connection_vars
+
+- name: Point Argo CD to the repository
+  ansible.builtin.command:
+    argv: "{{ gitops_kubectl + ['apply'] + gitops_apply }}"
+    stdin: "{{ lookup('ansible.builtin.template', 'application.yaml.j2') }}"
+  changed_when: true
+  when: not gitops_handed_over
+
+# Without this, Argo CD would use its cached error of an earlier attempt.
+- name: Request a new look at the repository
+  ansible.builtin.command:
+    argv: >-
+      {{ gitops_kubectl + ['--namespace', 'argocd', 'annotate', '--overwrite',
+         gitops_application, 'argocd.argoproj.io/refresh=hard'] }}
+  changed_when: true
+  when: not gitops_handed_over or gitops_key.rc == 1
+
+# After the handover a broken commit is a matter of the repository.
+- name: Wait until Argo CD has applied the repository
+  ansible.builtin.command:
+    argv: >-
+      {{ gitops_kubectl + ['--namespace', 'argocd', 'get',
+         gitops_application, '--output', 'json'] }}
+  register: gitops_status
+  changed_when: false
+  check_mode: false
+  retries: "{{ (gitops_sync_timeout / 5) | int }}"
+  delay: 5
+  failed_when: false
+  until: gitops_synced
+  vars: &gitops_status_vars
+    gitops_root_state: "{{ gitops_status.stdout | default('{}', true) | from_json }}"
+    gitops_synced: >-
+      {{ gitops_status.rc == 0
+         and (gitops_handed_over
+              or gitops_root_state.status.history | default([]) | length > 0) }}
+    gitops_messages: >-
+      {{ gitops_root_state.status.conditions | default([]) | map(attribute='message')
+         + [gitops_root_state.status.operationState.message | default('')] }}
+
+- name: Require a successful sync
+  ansible.builtin.assert:
+    that: gitops_synced
+    fail_msg: >-
+      Argo CD could not sync {{ gitops_repository_url }}. The infrastructure is
+      unchanged. Reason: {{ gitops_messages | select | join(' ') | default('no status', true) }}
+    success_msg: >-
+      Cluster content: {{ gitops_root_state.status.sync.status | default('Unknown') }}.
+      {{ gitops_messages | select | join(' ') }}
+  vars: *gitops_status_vars
+
+- name: Require that Argo CD follows the reviewed repository
+  ansible.builtin.assert:
+    that:
+      - gitops_root_source.repoURL | default('') == gitops_repository_url
+      - gitops_root_source.targetRevision | default('') == gitops_repository_branch
+      - gitops_root_source.path | default('') | regex_replace('^\./|/$', '') == gitops_repository_path | regex_replace('/$', '')
+    fail_msg: >-
+      Argo CD follows {{ gitops_root_source.repoURL | default('none') }}, branch
+      {{ gitops_root_source.targetRevision | default('none') }}, path
+      {{ gitops_root_source.path | default('none') }}. The deployment names
+      another source. Argo CD owns this setting since its first sync, so change
+      it in the repository or correct the deployment.
+  vars:
+    gitops_root_source: "{{ (gitops_status.stdout | from_json).spec.source | default({}) }}"

@@ -1,0 +1,40 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ainfra-cluster
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: {{ gitops_repository_url | to_json }}
+    targetRevision: {{ gitops_repository_branch | to_json }}
+    path: {{ gitops_repository_path | to_json }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  # The template keeps the host keys, also when Git contains the manifest of
+  # Argo CD with its own list.
+  ignoreDifferences:
+    - kind: ConfigMap
+      name: argocd-ssh-known-hosts-cm
+      namespace: argocd
+      jsonPointers:
+        - /data
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions: &options
+      # The resource definitions of Argo CD are too large for a normal apply.
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+    retry: &retry
+      limit: 5
+# Argo CD does not repeat a failed sync of the same commit on its own.
+operation:
+  initiatedBy:
+    username: ainfra
+  sync:
+    prune: true
+    syncOptions: *options
+  retry: *retry

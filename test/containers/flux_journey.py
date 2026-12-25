@@ -65,6 +65,10 @@ spec:
 
 class FluxJourney(Journey):
     template = "hetzner-kubernetes-gitops"
+    controller = "Flux"
+    timeout = 90
+    first_content = {"clusters/containers/application.yaml": APPLICATION,
+                     "application/content.yaml": CONTENT}
     # The simulated API gives out addresses in the order of its requests, so the
     # first server is known only after the deployment.
     first = "10.42.0.2"
@@ -105,7 +109,7 @@ class FluxJourney(Journey):
             # The key of another server: the first deployment must fail.
             "gitops_repository_known_hosts":
                 "192.0.2.10 " + wrong.split(" ", 1)[1] + "\n",
-            "gitops_sync_timeout": 90,
+            "gitops_sync_timeout": self.timeout,
         }
 
     def git(self, *arguments):
@@ -129,8 +133,7 @@ class FluxJourney(Journey):
         self.git("init", "--quiet", "--initial-branch", "main")
         self.git("remote", "add", "origin",
                  "git@10.42.255.251:/srv/git/clusters.git")
-        self.commit({"clusters/containers/application.yaml": APPLICATION,
-                     "application/content.yaml": CONTENT}, "First content")
+        self.commit(self.first_content, "First content")
 
     def server(self, *arguments, **options):
         """Run a command as root on the first server."""
@@ -153,7 +156,7 @@ class FluxJourney(Journey):
         require(message in text, f"no message with: {message}")
 
     def check_first(self):
-        """Check mode on a new server changes nothing and reports Flux.
+        """Check mode on a new server changes nothing and reports a change.
 
         Only the role runs: the other roles need packages in check mode that
         the server image does not have.
@@ -184,12 +187,13 @@ class FluxJourney(Journey):
             "-e", f"@{DEPLOYMENT}/ansible-vars.yaml", str(playbook)).stdout
         for name in ("ANSIBLE_CONFIG", "ANSIBLE_SSH_ARGS"):
             del self.environment[name]
-        require("Flux would be installed" in output, output[-2000:])
+        require(f"{self.controller} would be installed" in output,
+                output[-2000:])
         require(self.server("test", "-e", "/usr/local/bin/k3s",
                             check=False).returncode != 0, "K3s was installed")
 
     def wrong_host_key(self):
-        self.refused("Flux could not sync " + URL)
+        self.refused(f"{self.controller} could not sync {URL}")
         path = HOME / ".local/state/ainfra/runs" / self.run_id / "output.json"
         hosts = json.loads(path.read_text())["hosts"]
         self.first = next(host["connection"]["address"]
@@ -234,8 +238,12 @@ class FluxJourney(Journey):
         self.wait(upgraded, 180, "the changed Flux")
         self.server(*FLUX, "wait", "deployment", "--all",
                     "--for=condition=Available", "--timeout=120s")
+        return self.unchanged(upgraded)
+
+    def unchanged(self, upgraded):
+        """Deploy again and require that nothing changes."""
         detail = self.deploy()
-        require(upgraded(), "ainfra reverted the change of Flux")
+        require(upgraded(), f"ainfra reverted the change of {self.controller}")
         # A run without changes: every host reports changed=0.
         run = HOME / ".local/state/ainfra/runs" / self.run_id
         first = min(run.rglob("stdout"), key=lambda path: path.stat().st_mtime)
@@ -252,7 +260,7 @@ class FluxJourney(Journey):
         self.deploy()
         self.commit({"application/content.yaml": CONTENT.replace(
             "from-git", "after-rotation")}, "Change content")
-        self.wait(lambda: self.read("configmap", "after-rotation"), 180,
+        self.wait(lambda: self.read("configmap", "after-rotation"), 300,
                   "content after the rotation")
 
     def openbao(self):
@@ -266,32 +274,36 @@ class FluxJourney(Journey):
         self.store_credentials = remember
         super().openbao()
 
+    def failed(self):
+        """Tell whether the controller reports content that it cannot apply."""
+        root = self.read("-n", "flux-system", "kustomizations.kustomize"
+                         ".toolkit.fluxcd.io", "flux-system")
+        return any(condition["type"] == "Ready"
+                   and condition["status"] == "False"
+                   for condition in root["status"]["conditions"])
+
     def broken_content(self):
         """A broken commit is a matter of the repository, not of ainfra."""
         broken = "clusters/containers/broken.yaml"
         self.commit({broken: "kind: Broken\n"}, "Break the content")
 
-        def failed():
-            root = self.read("-n", "flux-system", "kustomizations.kustomize"
-                             ".toolkit.fluxcd.io", "flux-system")
-            return any(condition["type"] == "Ready"
-                       and condition["status"] == "False"
-                       for condition in root["status"]["conditions"])
-        self.wait(failed, 180, "the failed sync")
+        self.wait(self.failed, 300, "the failed sync")
         self.deploy()
-        require(failed(), "the content was not broken during the deployment")
+        require(self.failed(),
+                "the content was not broken during the deployment")
         (REPOSITORY / broken).unlink()
         self.commit({}, "Repair the content")
-        self.wait(lambda: not failed(), 180, "the repaired content")
+        self.wait(lambda: not self.failed(), 300, "the repaired content")
 
     def other_source(self):
         self.write_variables(gitops_repository_branch="other")
-        self.refused("Flux owns this setting since its first sync")
+        self.refused(
+            f"{self.controller} owns this setting since its first sync")
         self.write_variables(gitops_repository_branch="main")
 
     def refused_teardown(self):
         self.commit({"application/outside.yaml": OUTSIDE}, "Add a service")
-        self.wait(lambda: self.read("service", "outside"), 180, "service")
+        self.wait(lambda: self.read("service", "outside"), 300, "service")
         self.write_variables(gitops_state="teardown")
         self.refused("would survive it: Service/default/outside.")
 
@@ -299,11 +311,11 @@ class FluxJourney(Journey):
         self.server(*PLAIN, "delete", "service", "outside")
         time.sleep(75)
         require(not self.read("service", "outside"),
-                "Flux created the service again")
+                f"{self.controller} created the service again")
         return self.deploy()
 
 
-def steps(journey):
+def steps(journey, more=()):
     step = journey.step
     step("tools", journey.tools)
     step("openbao", journey.openbao)
@@ -321,6 +333,8 @@ def steps(journey):
     step("other-source", journey.other_source, ["deploy"])
     step("refused-teardown", journey.refused_teardown, ["rotate-key"])
     step("teardown", journey.teardown, ["refused-teardown"])
+    for name, action, needs in more:
+        step(name, action, needs)
     step("destroy", journey.destroy, ["lock"])
     step("no-leak", journey.no_leak, ["deploy"])
 

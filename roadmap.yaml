@@ -380,5 +380,6 @@ groups:
           credential, and teardown rules, either installed in the new cluster
           or by registering that cluster with an existing central Argo CD
           through the non-secret target description.
-        status: idea
+        status: in_progress
+        specs: [argocd-bootstrap@v1]
         dependencies: ["13", "27"]

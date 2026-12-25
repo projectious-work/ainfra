@@ -3,8 +3,9 @@
 # in containers on this computer. Needs only Docker. The Hetzner API is
 # simulated, so it costs nothing. See CONTRIBUTING.md.
 #
-# Usage: scripts/test-containers [--flux] [--small] [--keep]
+# Usage: scripts/test-containers [--flux | --argocd] [--small] [--keep]
 #   --flux   test the GitOps template with Flux and a local Git server
+#   --argocd test the GitOps template with Argo CD and a local Git server
 #   --small  one server and one worker instead of three servers and one worker
 #   --keep   leave the containers running to inspect them
 set -eu
@@ -15,14 +16,15 @@ cd "$repo_root"
 servers=3
 workers=1
 keep=false
-flux=false
+gitops=
 for argument in "$@"; do
   case "$argument" in
     --small) servers=1 ;;
     --keep) keep=true ;;
-    --flux) flux=true ;;
+    --flux) gitops=flux ;;
+    --argocd) gitops=argocd ;;
     *)
-      echo "Usage: scripts/test-containers [--flux] [--small] [--keep]" >&2
+      echo "Usage: scripts/test-containers [--flux | --argocd] [--small] [--keep]" >&2
       exit 2
       ;;
   esac
@@ -91,24 +93,23 @@ else
   : >"$context/test/containers/extra-ca.pem"
 fi
 targets="controller node"
-[ "$flux" = false ] || targets="$targets git-server"
+[ -z "$gitops" ] || targets="$targets git-server"
 for target in $targets; do
   docker build --quiet --build-arg "HTTPS_PROXY=$proxy" \
     --file "$context/test/containers/Dockerfile" --target "$target" \
     --label "$label" --tag "$prefix-$target" "$context" >/dev/null
 done
 
-if [ "$flux" = true ]; then
-  # Docker Hub has the same images as ghcr.io, which some networks block.
-  sed -n '/"flux": {/,/}/s/^ *"\(.*\)": "\(sha256:.*\)".*/\1 \2/p' \
-    test/containers/versions.json >"$context/flux-images"
-  while read -r image digest; do
-    docker pull --quiet "docker.io/fluxcd/${image%%:*}@$digest" >/dev/null
-    docker tag "docker.io/fluxcd/${image%%:*}@$digest" "ghcr.io/fluxcd/$image"
-  done <"$context/flux-images"
+if [ -n "$gitops" ]; then
+  # Each line names the image as the cluster knows it, and where it comes from.
+  sed -n "/\"$gitops\": {/,/}/s/^ *\"\(.*\)\": \"\(.*@sha256:.*\)\".*/\1 \2/p" \
+    test/containers/versions.json >"$context/images"
+  while read -r image source; do
+    docker pull --quiet "$source" >/dev/null
+    docker tag "$source" "$image"
+  done <"$context/images"
   # shellcheck disable=SC2046
-  docker save --output "$context/flux.tar" \
-    $(awk '{ print "ghcr.io/fluxcd/" $1 }' "$context/flux-images")
+  docker save --output "$context/images.tar" $(awk '{ print $1 }' "$context/images")
 fi
 
 # The network has the range of the template. Hetzner gives the first server
@@ -124,7 +125,7 @@ docker exec "$controller" sh -c 'mkdir -m 700 deployment .ssh &&
   ssh-keygen -q -t ed25519 -N "" -f .ssh/id_ed25519'
 key=$(docker exec "$controller" cat .ssh/id_ed25519.pub)
 
-if [ "$flux" = true ]; then
+if [ -n "$gitops" ]; then
   git_server=$prefix-git-server
   docker run --detach --name "$git_server" --label "$label" --network "$network" \
     --ip 10.42.255.251 --hostname git-server --cap-add NET_ADMIN \
@@ -163,9 +164,10 @@ while [ "$index" -le "$count" ]; do
       printf "%s\n" "[plugins.\"io.containerd.cri.v1.runtime\"]" \
         "restrict_oom_score_adj = true" >"$directory/oom.toml"'
   fi
-  if [ "$flux" = true ]; then
+  if [ -n "$gitops" ]; then
     docker exec "$node" ip route add 192.0.2.10 via 10.42.255.251
-    docker cp --quiet "$context/flux.tar" "$node:/var/lib/rancher/k3s/agent/images/flux.tar"
+    docker cp --quiet "$context/images.tar" \
+      "$node:/var/lib/rancher/k3s/agent/images/gitops.tar"
   fi
   # The host key comes over a way that nobody on the network can change.
   docker exec "$node" install -d -m 700 -o ainfra -g ainfra /home/ainfra/.ssh
@@ -180,7 +182,7 @@ done
 echo "Running the lifecycle with $servers servers and $workers workers."
 status=0
 journey=journey.py
-[ "$flux" = false ] || journey=flux_journey.py
+[ -z "$gitops" ] || journey=${gitops}_journey.py
 docker exec "$controller" python3 "/opt/$journey" "$servers" "$workers" || status=$?
 
 docker cp --quiet "$controller:/home/runner/report/." "$report"

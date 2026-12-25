@@ -84,9 +84,10 @@ Docker, so that the next run is faster.
 
 With `--flux`, the script tests `templates/hetzner-kubernetes-gitops` instead:
 it adds a local Git server and checks the first sync, a changed Flux, a new
-repository key, refused inputs, and the teardown. This template shares most
-files with the baseline. Change those in the baseline and run
-`scripts/sync-gitops-template`.
+repository key, refused inputs, and the teardown. With `--argocd`, it does the
+same with `templates/hetzner-kubernetes-argocd`. These templates share most files
+with the baseline and with each other. `scripts/sync-gitops-template` copies them
+and says where to change them.
 
 - The servers are privileged containers. K3s loads kernel modules and changes
   network settings of the host kernel, so use a computer that you trust with

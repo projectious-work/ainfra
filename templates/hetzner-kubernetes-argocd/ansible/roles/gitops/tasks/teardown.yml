@@ -1,0 +1,53 @@
+---
+# Both controllers stop, so that nothing restores what is deleted next. Changing
+# each Application would not last: an ApplicationSet would change it back.
+- name: Look for controllers that apply content
+  ansible.builtin.command:
+    argv: >-
+      {{ gitops_kubectl + ['--namespace', 'argocd', 'get',
+         'deployments,statefulsets', '--selector', gitops_appliers,
+         '--output', 'json'] }}
+  register: gitops_controllers
+  changed_when: false
+  check_mode: false
+
+- name: Stop all syncing
+  ansible.builtin.command:
+    argv: >-
+      {{ gitops_kubectl + ['--namespace', 'argocd', 'scale', '--replicas=0',
+         item.kind | lower ~ '/' ~ item.metadata.name] }}
+  loop: >-
+    {{ (gitops_controllers.stdout | from_json)['items']
+       | rejectattr('spec.replicas', 'equalto', 0) }}
+  loop_control:
+    label: "{{ item.metadata.name }}"
+  changed_when: true
+
+- name: Wait until syncing has stopped
+  when: not ansible_check_mode
+  ansible.builtin.command:
+    argv: >-
+      {{ gitops_kubectl + ['--namespace', 'argocd', 'wait', 'pod',
+         '--selector', 'app.kubernetes.io/name in (argocd-application-controller,argocd-applicationset-controller)',
+         '--for=delete', '--timeout=' ~ gitops_sync_timeout ~ 's'] }}
+  changed_when: false
+
+- name: Read what may exist outside the cluster
+  ansible.builtin.command:
+    argv: "{{ gitops_kubectl + ['get', 'nodes,persistentvolumes,services', '--all-namespaces', '--output', 'json'] }}"
+  register: gitops_objects
+  changed_when: false
+  check_mode: false
+
+- name: Require that nothing outside the cluster is left
+  ansible.builtin.assert:
+    that: gitops_outside | difference(gitops_retained_resources) | length == 0
+    fail_msg: >-
+      Syncing has stopped. These resources may exist outside the cluster and
+      would survive it: {{ gitops_outside | difference(gitops_retained_resources) | join(', ') }}.
+      Delete them in the cluster, or name them in gitops_retained_resources.
+    success_msg: >-
+      Syncing has stopped. Retained resources:
+      {{ gitops_outside | join(', ') | default('none', true) }}
+  vars:
+    gitops_outside: "{{ lookup('ansible.builtin.template', 'outside.json.j2') | from_json }}"

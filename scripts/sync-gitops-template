@@ -1,6 +1,7 @@
 #!/bin/sh
-# templates/hetzner-kubernetes-gitops builds the same cluster as the baseline.
-# This script copies the files that both share. Change them in the baseline.
+# The GitOps templates build the same cluster as the baseline, and both contain
+# the same checks of their inputs and of the teardown. This script copies the
+# files that they share. Change them in the template named first.
 #
 # Usage: scripts/sync-gitops-template [--check]
 #   --check  only report shared files that differ
@@ -18,8 +19,9 @@ case "${1:-}" in
     exit 2
     ;;
 esac
+status=0
 
-# Files of the baseline that the GitOps template replaces with its own.
+# Files of the baseline that a GitOps template replaces with its own.
 own() {
   case "$1" in
     README.md | ainfra-template.yaml | docs/variables.md | tofu/locals.tf) ;;
@@ -29,24 +31,38 @@ own() {
   esac
 }
 
-git -C hetzner-kubernetes-baseline ls-files --cached --others --exclude-standard | {
-  status=0
-  while read -r file; do
-    source=hetzner-kubernetes-baseline/$file
-    target=hetzner-kubernetes-gitops/$file
-    if own "$file" || [ ! -e "$source" ]; then
-      continue
-    fi
-    if ! cmp -s "$source" "$target"; then
-      if [ "$check" = true ]; then
-        echo "$target differs from the baseline. Run scripts/sync-gitops-template." >&2
-        status=1
-      else
-        mkdir -p "$(dirname -- "$target")"
-        cp -p "$source" "$target"
-        echo "copied $file"
-      fi
-    fi
-  done
-  exit "$status"
+# share SOURCE TARGET FILE
+share() {
+  cmp -s "$1/$3" "$2/$3" && return
+  if [ "$check" = true ]; then
+    echo "$2/$3 differs from $1. Run scripts/sync-gitops-template." >&2
+    status=1
+  else
+    mkdir -p "$(dirname -- "$2/$3")"
+    cp -p "$1/$3" "$2/$3"
+    echo "copied $2/$3"
+  fi
 }
+
+files=$(git -C hetzner-kubernetes-baseline ls-files --cached --others --exclude-standard)
+for file in $files; do
+  if own "$file" || [ ! -e "hetzner-kubernetes-baseline/$file" ]; then
+    continue
+  fi
+  for template in hetzner-kubernetes-gitops hetzner-kubernetes-argocd; do
+    share hetzner-kubernetes-baseline "$template" "$file"
+  done
+done
+
+for file in \
+  ansible/site.yml \
+  ansible/roles/gitops/defaults/main.yml \
+  ansible/roles/gitops/tasks/validate.yml \
+  ansible/roles/gitops/templates/outside.json.j2 \
+  examples/minimal/ansible-vars.yaml \
+  tests/outside.py \
+  tests/syntax-vars.yaml \
+  tests/validate.sh; do
+  share hetzner-kubernetes-gitops hetzner-kubernetes-argocd "$file"
+done
+exit "$status"

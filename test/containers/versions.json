@@ -23,9 +23,14 @@
     "arm64": "405df476437e027fc6d18729a5a77155c0a33a6082aeee60a799a688f3052e66"
   },
   "flux": {
-    "source-controller:v1.10.3": "sha256:bd319b86a104e1e9ead3b72031f6c34effb667d05392e5ac6dda2b3ada53637d",
-    "kustomize-controller:v1.10.3": "sha256:1602681c9415de22d3dd9164b9e12713716e82856e1010c383b5f6dd3d5ccf4d",
-    "helm-controller:v1.7.3": "sha256:c242ddc0cc273b3c9c40081e67245c5f3e943f24276792938a3185418f9d4ebd",
-    "notification-controller:v1.10.2": "sha256:74d21c931e072ab5ec8880f4b83a1cc3d243e530b20633183deea125a1069098"
+    "ghcr.io/fluxcd/source-controller:v1.10.3": "docker.io/fluxcd/source-controller@sha256:bd319b86a104e1e9ead3b72031f6c34effb667d05392e5ac6dda2b3ada53637d",
+    "ghcr.io/fluxcd/kustomize-controller:v1.10.3": "docker.io/fluxcd/kustomize-controller@sha256:1602681c9415de22d3dd9164b9e12713716e82856e1010c383b5f6dd3d5ccf4d",
+    "ghcr.io/fluxcd/helm-controller:v1.7.3": "docker.io/fluxcd/helm-controller@sha256:c242ddc0cc273b3c9c40081e67245c5f3e943f24276792938a3185418f9d4ebd",
+    "ghcr.io/fluxcd/notification-controller:v1.10.2": "docker.io/fluxcd/notification-controller@sha256:74d21c931e072ab5ec8880f4b83a1cc3d243e530b20633183deea125a1069098"
+  },
+  "argocd": {
+    "quay.io/argoproj/argocd:v3.6.7": "quay.io/argoproj/argocd@sha256:TODO",
+    "public.ecr.aws/docker/library/redis:8.10.1-alpine": "docker.io/library/redis@sha256:ef216d85ec44f4fdf7c0e6df2d1757a4734ed32fbb278cabd3181b5a27353b79",
+    "ghcr.io/dexidp/dex:v2.46.0": "docker.io/dexidp/dex@sha256:933fcd3f523338c847b88ef84a7145fb2fcb7b9917f08418612afeaaa2001777"
   }
 }

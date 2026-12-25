@@ -58,6 +58,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added the template `hetzner-kubernetes-gitops` in development. It builds the
   cluster of the baseline, installs Flux once, and connects it to an existing
   Git repository. `scripts/test-containers --flux` tests it.
+- Added the template `hetzner-kubernetes-argocd` in development. It does the
+  same with Argo CD and its web interface instead of Flux.
+  `scripts/test-containers --argocd` tests it.
 - Added the draft template `azure-kubernetes-baseline`, a private K3s cluster on
   Microsoft Azure. It was tested only against a simulated Azure API.
 
