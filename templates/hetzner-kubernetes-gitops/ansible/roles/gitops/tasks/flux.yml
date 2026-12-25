@@ -1,0 +1,138 @@
+---
+- name: Install Flux unless it already owns itself
+  when: not gitops_handed_over
+  block:
+    - name: Copy the pinned Flux manifest
+      ansible.builtin.copy:
+        src: flux-v2.10.2.yaml
+        dest: /etc/ainfra-flux.yaml
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Install the Flux controllers
+      ansible.builtin.command:
+        argv: >-
+          {{ gitops_kubectl + ['apply', '--server-side',
+             '--field-manager=ainfra', '--force-conflicts',
+             '--filename=/etc/ainfra-flux.yaml'] }}
+      changed_when: true
+
+    - name: Wait for the Flux controllers
+      ansible.builtin.command:
+        argv: >-
+          {{ gitops_kubectl + ['--namespace', 'flux-system', 'wait',
+             'deployment', '--all', '--for=condition=Available',
+             '--timeout=' ~ gitops_sync_timeout ~ 's'] }}
+      changed_when: false
+
+- name: Compare the repository key with the cluster
+  ansible.builtin.command:
+    argv: "{{ gitops_kubectl + ['diff'] + gitops_apply }}"
+    stdin: "{{ lookup('ansible.builtin.template', 'credential.yaml.j2') }}"
+  register: gitops_key
+  changed_when: ansible_check_mode and gitops_key.rc == 1
+  failed_when: gitops_key.rc > 1
+  check_mode: false
+  no_log: true
+
+- name: Deliver the repository key
+  ansible.builtin.command:
+    argv: "{{ gitops_kubectl + ['apply'] + gitops_apply }}"
+    stdin: "{{ lookup('ansible.builtin.template', 'credential.yaml.j2') }}"
+  changed_when: true
+  no_log: true
+  when: gitops_key.rc == 1
+
+- name: Compare the cluster facts with the cluster
+  ansible.builtin.command:
+    argv: "{{ gitops_kubectl + ['diff'] + gitops_apply }}"
+    stdin: "{{ lookup('ansible.builtin.template', 'facts.yaml.j2') }}"
+  register: gitops_facts
+  changed_when: ansible_check_mode and gitops_facts.rc == 1
+  failed_when: gitops_facts.rc > 1
+  check_mode: false
+
+- name: Publish the cluster facts
+  ansible.builtin.command:
+    argv: "{{ gitops_kubectl + ['apply'] + gitops_apply }}"
+    stdin: "{{ lookup('ansible.builtin.template', 'facts.yaml.j2') }}"
+  changed_when: true
+  when: gitops_facts.rc == 1
+
+- name: Point Flux to the repository
+  ansible.builtin.command:
+    argv: "{{ gitops_kubectl + ['apply'] + gitops_apply }}"
+    stdin: "{{ lookup('ansible.builtin.template', 'sync.yaml.j2') }}"
+  changed_when: true
+  when: not gitops_handed_over
+
+# Without this, Flux would wait longer after every failed attempt.
+- name: Request a sync with the current key
+  ansible.builtin.command:
+    argv: >-
+      {{ gitops_kubectl + ['--namespace', 'flux-system', 'annotate',
+         '--overwrite', 'gitrepositories.source.toolkit.fluxcd.io/flux-system',
+         'reconcile.fluxcd.io/requestedAt=' ~ gitops_request] }}
+  vars:
+    gitops_request: "{{ now(utc=true).strftime('%Y-%m-%dT%H:%M:%SZ') }}"
+  register: gitops_requested
+  changed_when: true
+  when: not gitops_handed_over or gitops_key.rc == 1
+
+- name: Wait until Flux has read the repository
+  ansible.builtin.command:
+    argv: >-
+      {{ gitops_kubectl + ['--namespace', 'flux-system', 'get',
+         'gitrepositories.source.toolkit.fluxcd.io/flux-system',
+         'kustomizations.kustomize.toolkit.fluxcd.io/flux-system',
+         '--output', 'json'] }}
+  register: gitops_status
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  retries: "{{ (gitops_sync_timeout / 5) | int }}"
+  delay: 5
+  until: gitops_synced
+  vars: &gitops_status_vars
+    gitops_items: "{{ (gitops_status.stdout | default('{}', true) | from_json)['items'] | default([]) }}"
+    gitops_source: "{{ gitops_items | selectattr('kind', 'equalto', 'GitRepository') | first | default({}) }}"
+    gitops_sync: "{{ gitops_items | selectattr('kind', 'equalto', 'Kustomization') | first | default({}) }}"
+    gitops_source_ready: "{{ gitops_source.status.conditions | default([]) | selectattr('type', 'equalto', 'Ready') | first | default({}) }}"
+    gitops_sync_ready: "{{ gitops_sync.status.conditions | default([]) | selectattr('type', 'equalto', 'Ready') | first | default({}) }}"
+    gitops_wanted_request: "{{ (gitops_requested.cmd | default([''], true) | last).split('requestedAt=') | last }}"
+    # After the handover a broken commit is a matter of the repository.
+    gitops_synced: >-
+      {{ gitops_source_ready.status | default('') == 'True'
+         and gitops_source.status.observedGeneration | default(0) == gitops_source.metadata.generation
+         and (gitops_requested is skipped
+              or gitops_source.status.lastHandledReconcileAt | default('') == gitops_wanted_request)
+         and (gitops_handed_over
+              or (gitops_sync_ready.status | default('') == 'True'
+                  and gitops_sync.status.lastAppliedRevision | default('') | length > 0)) }}
+
+- name: Require a successful sync
+  ansible.builtin.assert:
+    that: gitops_synced
+    fail_msg: >-
+      Flux could not sync {{ gitops_repository_url }}. The infrastructure is
+      unchanged. Repository: {{ gitops_source_ready.message | default(gitops_status.stderr | default('no status', true), true) }}.
+      Cluster content: {{ gitops_sync_ready.message | default('no status', true) }}
+    success_msg: >-
+      Repository: {{ gitops_source_ready.message | default('') }}.
+      Cluster content: {{ gitops_sync_ready.message | default('') }}
+  vars: *gitops_status_vars
+
+- name: Require that Flux follows the reviewed repository
+  ansible.builtin.assert:
+    that:
+      - gitops_source.spec.url == gitops_repository_url
+      - gitops_source.spec.ref.branch | default('') == gitops_repository_branch
+      - gitops_sync.spec.path | regex_replace('^\./|/$', '') == gitops_repository_path | regex_replace('/$', '')
+    fail_msg: >-
+      Flux follows {{ gitops_source.spec.url }}, branch
+      {{ gitops_source.spec.ref.branch | default('none') }}, path
+      {{ gitops_sync.spec.path }}. The deployment names another source. Flux
+      owns this setting since its first sync, so change it in the repository or
+      correct the deployment.
+  vars: *gitops_status_vars
