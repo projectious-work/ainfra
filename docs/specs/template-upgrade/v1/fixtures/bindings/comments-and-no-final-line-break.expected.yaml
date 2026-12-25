@@ -1,0 +1,13 @@
+# Example
+apiVersion: ainfra.projectious.work/v1
+kind: Deployment
+spec: # the order is free
+    template:
+        source: local:../template
+    credentialBindings:
+        api: main
+    # a comment inside spec
+
+# a comment about metadata
+metadata:
+    name: example
