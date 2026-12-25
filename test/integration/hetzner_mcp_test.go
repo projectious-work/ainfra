@@ -29,14 +29,14 @@ func TestHetznerLifecycleThroughMCP(t *testing.T) {
 		"--authoring-workspace", workspace, "--capability", "authoring", "--authorization-trust", approver.TrustPath)
 	changes := authoredFiles(t, d.root)
 	var planned mcptest.Identity
-	author.Must("ainfra.authoring.plan", map[string]any{"changes": changes}, &planned)
+	author.Must("ainfra_authoring_plan", map[string]any{"changes": changes}, &planned)
 	write := approver.Approve(workspace, "authoring-write", planned.PlanID, planned.PlanDigest)
 	write["changes"] = changes
-	author.Must("ainfra.authoring.write", write, nil)
+	author.Must("ainfra_authoring_write", write, nil)
 	var validation struct {
 		Checks []struct{ Check, Status, Message string }
 	}
-	author.Call("ainfra.authoring.validate", map[string]any{"template": "hetzner-kubernetes-baseline", "deployment": "hetzner"}, &validation)
+	author.Call("ainfra_authoring_validate", map[string]any{"template": "hetzner-kubernetes-baseline", "deployment": "hetzner"}, &validation)
 	if len(validation.Checks) != 9 {
 		t.Errorf("validation reported %d checks, want 9", len(validation.Checks))
 	}
@@ -53,20 +53,20 @@ func TestHetznerLifecycleThroughMCP(t *testing.T) {
 	operator := d.serve(t, ctx, d.environment, "--project", deployment, "--capability", "planning",
 		"--capability", "deployment", "--capability", "destruction", "--authorization-trust", approver.TrustPath)
 	var lock mcptest.Identity
-	operator.Must("ainfra.template.plan", map[string]any{"operation": "lock"}, &lock)
+	operator.Must("ainfra_template_plan", map[string]any{"operation": "lock"}, &lock)
 	approvedLock := approver.Approve(deployment, "template-lock", lock.PlanID, lock.PlanDigest)
 	approvedLock["operation"] = "lock"
-	operator.Must("ainfra.template.write", approvedLock, nil)
+	operator.Must("ainfra_template_write", approvedLock, nil)
 
 	var saved mcptest.Identity
-	operator.Must("ainfra.plan.create", map[string]any{"intent": "apply"}, &saved)
+	operator.Must("ainfra_plan_create", map[string]any{"intent": "apply"}, &saved)
 	d.requireResources(t, map[string]int{})
-	operator.Must("ainfra.apply.execute", approver.Approve(deployment, "apply", saved.RunID, saved.PlanDigest), nil)
+	operator.Must("ainfra_apply_execute", approver.Approve(deployment, "apply", saved.RunID, saved.PlanDigest), nil)
 	d.requireResources(t, map[string]int{"firewalls": 1, "networks": 1, "placement_groups": 1, "servers": 3, "ssh_keys": 1})
-	operator.Must("ainfra.status", map[string]any{}, nil)
+	operator.Must("ainfra_status", map[string]any{}, nil)
 
-	operator.Must("ainfra.plan.create", map[string]any{"intent": "destroy"}, &saved)
-	operator.Must("ainfra.destroy.execute", approver.Approve(deployment, "destroy", saved.RunID, saved.PlanDigest), nil)
+	operator.Must("ainfra_plan_create", map[string]any{"intent": "destroy"}, &saved)
+	operator.Must("ainfra_destroy_execute", approver.Approve(deployment, "destroy", saved.RunID, saved.PlanDigest), nil)
 	d.requireResources(t, map[string]int{})
 }
 

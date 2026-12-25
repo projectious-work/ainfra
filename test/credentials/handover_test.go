@@ -299,11 +299,11 @@ func TestEveryExportOfARunIsEqual(t *testing.T) {
 		Documents          []struct{ Name, Digest string }
 		Target             map[string]any
 	}
-	client.Must("ainfra.target.export", map[string]any{"runId": run}, &exported)
+	client.Must("ainfra_target_export", map[string]any{"runId": run}, &exported)
 	if exported.Applicability != "applicable" || exported.URI != "ainfra://fixture/runs/"+run || len(exported.Documents) != 3 {
 		t.Fatalf("MCP result: %+v", exported)
 	}
-	response, err := client.Session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.target.export",
+	response, err := client.Session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_target_export",
 		Arguments: map[string]any{"runId": run, "to": f.path("mcp")}})
 	if err == nil && !response.IsError {
 		t.Error("the tool accepted a destination")
@@ -329,7 +329,7 @@ func TestEveryExportOfARunIsEqual(t *testing.T) {
 		before := f.read(path)
 		f.write(path, change(before), 0o600)
 		f.refused(codes, exit, "target", "export", "--run", run, "--to", other)
-		if client.Call("ainfra.target.export", map[string]any{"runId": run}, nil) {
+		if client.Call("ainfra_target_export", map[string]any{"runId": run}, nil) {
 			t.Errorf("MCP accepted a changed %s", path)
 		}
 		f.requireMissing(other)
@@ -384,7 +384,7 @@ func TestEveryExportOfARunIsEqual(t *testing.T) {
 
 	authoring, _ := f.serve()
 	tools, err := authoring.Session.ListTools(ctx, nil)
-	if err != nil || slices.ContainsFunc(tools.Tools, func(tool *mcp.Tool) bool { return tool.Name == "ainfra.target.export" }) {
+	if err != nil || slices.ContainsFunc(tools.Tools, func(tool *mcp.Tool) bool { return tool.Name == "ainfra_target_export" }) {
 		t.Errorf("the tool is offered without the capability planning: %v", err)
 	}
 }

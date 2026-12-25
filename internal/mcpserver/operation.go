@@ -20,10 +20,10 @@ type OperationInput struct {
 }
 
 func addOperationTools(server *mcp.Server, limiter *requestLimiter, session app.MCPServeSession) {
-	addBoundedTool(server, limiter, readOnlyTool("ainfra.operation.inspect", "inspect durable ainfra operation",
+	addBoundedTool(server, limiter, readOnlyTool("ainfra_operation_inspect", "inspect durable ainfra operation",
 		"Return the retained state of one operation, also after a lost session. Never repeats it.", false),
 		func(_ context.Context, _ *mcp.CallToolRequest, input OperationInput) (*mcp.CallToolResult, Envelope[app.MCPOperation], error) {
-			const name = "ainfra.operation.inspect"
+			const name = "ainfra_operation_inspect"
 			result, err := session.InspectOperation(input.OperationID)
 			if err != nil {
 				return envelope[app.MCPOperation](name, nil, err, "AINFRA-E4602", "operation",
@@ -37,14 +37,14 @@ func addOperationTools(server *mcp.Server, limiter *requestLimiter, session app.
 	if !session.DeploymentBound() {
 		return
 	}
-	addBoundedTool(server, limiter, readOnlyTool("ainfra.plan.explain", "explain saved ainfra plan",
+	addBoundedTool(server, limiter, readOnlyTool("ainfra_plan_explain", "explain saved ainfra plan",
 		"Return sanitized facts of one saved plan. Does not replace the plan or its review.", false),
 		func(_ context.Context, _ *mcp.CallToolRequest, input RetainedArtifactInput) (*mcp.CallToolResult, Envelope[app.MCPPlanExplanation], error) {
-			const name = "ainfra.plan.explain"
+			const name = "ainfra_plan_explain"
 			result, err := session.ExplainPlan(input.RunID)
 			if err != nil {
 				return envelope[app.MCPPlanExplanation](name, nil, err, "AINFRA-E4603", "plan",
-					"Select a run ID from ainfra.plan.create or ainfra.status.")
+					"Select a run ID from ainfra_plan_create or ainfra_status.")
 			}
 			return envelope(name, &result, nil, "", "", "")
 		})
