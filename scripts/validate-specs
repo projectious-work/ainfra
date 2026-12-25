@@ -51,6 +51,18 @@ HANDOVER_INVALID = [
     ("standard-output", f"{HANDOVER}/fixtures/invalid/result-*.json"),
     ("target-policy", f"{HANDOVER}/fixtures/invalid/policy-*.yaml"),
 ]
+POLICY = "docs/specs/policy-checks/v1"
+POLICY_VALID = [
+    ("config", [f"{POLICY}/examples/config.yaml"]),
+    ("policy-input", [f"{POLICY}/examples/policy-input.json"]),
+    ("policy-decision", [f"{POLICY}/examples/policy-decision-*.json"]),
+    ("policy-evidence", [f"{POLICY}/examples/policy-evidence.json"]),
+]
+POLICY_INVALID = [
+    ("config", f"{POLICY}/fixtures/invalid/config-*.yaml"),
+    ("policy-decision", f"{POLICY}/fixtures/invalid/decision-*.json"),
+    ("policy-input", f"{POLICY}/fixtures/invalid/input-*.json"),
+]
 
 VALID = [
     ("ainfra", [f"{EXAMPLES}/deployment/ainfra.yaml",
@@ -143,10 +155,12 @@ def main():
     # document and the documents of the features.
     expect(0, "embedded metaschema", "--check-metaschema",
            *expand([f"{EMBEDDED}/*.json"]))
-    for name, patterns in VALID + FEATURE_VALID + HANDOVER_VALID:
+    for name, patterns in (VALID + FEATURE_VALID + HANDOVER_VALID
+                           + POLICY_VALID):
         expect(0, f"embedded {name}", "--schemafile",
                f"{EMBEDDED}/{name}.schema.json", *expand(patterns))
-    for name, pattern in INVALID + FEATURE_INVALID + HANDOVER_INVALID:
+    for name, pattern in (INVALID + FEATURE_INVALID + HANDOVER_INVALID
+                          + POLICY_INVALID):
         for fixture in expand([pattern]):
             expect(1, f"must be rejected: {fixture}", "--schemafile",
                    f"{EMBEDDED}/{name}.schema.json", fixture)
@@ -155,7 +169,8 @@ def main():
     published = {Path(p).name: (ROOT / p).read_bytes()
                  for p in expand([f"{SCHEMAS}/*.json",
                                   f"{FEATURE}/schemas/*.json"])
-                 + expand([f"{HANDOVER}/schemas/*.json"])}
+                 + expand([f"{HANDOVER}/schemas/*.json"])
+                 + expand([f"{POLICY}/schemas/*.json"])}
     published["credential-capabilities.json"] = (
         ROOT / FEATURE / "examples/credential-capabilities.json").read_bytes()
     embedded = {Path(p).name: (ROOT / p).read_bytes()
