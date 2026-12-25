@@ -92,9 +92,14 @@ func destroyForDeploymentWithHook(ctx context.Context, deployment project.Deploy
 	if err != nil {
 		return output.Execution{}, fmt.Errorf("read template lock: %w", err)
 	}
+	ainfra, err := runningProgram(options.AinfraVersion)
+	if err != nil {
+		return output.Execution{}, err
+	}
 	reviewed, err := runstate.LoadReviewedIntent(runstate.ReviewOptions{ID: planID,
 		RunsRoot: settings.Paths.Runs, CacheRoot: settings.Paths.Cache,
-		Deployment: deployment, Lock: lock, Executable: executable, EngineVersion: version}, "destroy")
+		Deployment: deployment, Lock: lock, Executable: executable, EngineVersion: version,
+		Ainfra: ainfra}, "destroy")
 	if err != nil {
 		return output.Execution{}, fmt.Errorf("reverify reviewed destroy plan: %w", err)
 	}

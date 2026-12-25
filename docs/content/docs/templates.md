@@ -71,6 +71,47 @@ or the path of a private file. A template cannot select a source. The operator
 does that with a [profile](/docs/deployment-credentials/). Document the minimum
 scope, expiry, and teardown of each credential.
 
+## Targets
+
+A result with `schema_version: "2"` also names the places where a workload tool
+can deploy:
+
+```json
+{
+  "schema_version": "2",
+  "hosts": {},
+  "targets": {
+    "cluster": {
+      "capabilities": ["kubernetes"],
+      "platforms": [{"os": "linux", "architecture": "amd64"}],
+      "endpoints": [
+        {
+          "protocol": "kubernetes",
+          "network": "private",
+          "address": "10.0.0.2",
+          "port": 6443,
+          "credential": "cluster-admin",
+          "trust": "cluster-ca"
+        }
+      ],
+      "references": {
+        "credentials": {"cluster-admin": {"type": "kubeconfig"}},
+        "trust": {"cluster-ca": {"type": "x509-ca"}}
+      }
+    }
+  }
+}
+```
+
+`hosts` has the same rules as in version 1, and `hosts` in this example must
+contain your hosts. The capabilities `docker`, `podman`, and `ssh` need an
+endpoint with the protocol `ssh`. References contain only names and types,
+never a value. Every reference must resolve and be used. Targets do not change
+the inventory. Version 1 stays supported. See
+[Target Handover](/docs/target-handover/) for the use of targets and the
+[schema](https://github.com/projectious-work/ainfra/blob/main/docs/specs/target-handover/v1/schemas/standard-output.schema.json)
+for all fields.
+
 ## Documentation contract
 
 `docs/variables.md` contains these H2 sections, in order: **OpenTofu

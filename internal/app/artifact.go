@@ -204,6 +204,7 @@ func generateInventoryResolved(resolved artifactContext, runID string,
 			return output.Artifact{}, err
 		}
 	}
+	resolved.reviewed.Engine = nil // ainfra generates the inventory itself.
 	if err := runstate.BeginOperation(resolved.reviewed, "inventory", now()); err != nil {
 		return output.Artifact{}, err
 	}
@@ -361,9 +362,13 @@ func resolveArtifactContextForDeployment(ctx context.Context, deployment project
 	if err != nil {
 		return artifactContext{}, err
 	}
+	ainfra, err := runningProgram(options.AinfraVersion)
+	if err != nil {
+		return artifactContext{}, err
+	}
 	reviewed, err := runstate.LoadReviewed(runstate.ReviewOptions{ID: runID,
 		RunsRoot: settings.Paths.Runs, CacheRoot: settings.Paths.Cache, Deployment: deployment,
-		Lock: lock, Executable: executable, EngineVersion: version})
+		Lock: lock, Executable: executable, EngineVersion: version, Ainfra: ainfra})
 	if err != nil {
 		return artifactContext{}, fmt.Errorf("reverify applied run: %w", err)
 	}

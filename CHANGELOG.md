@@ -32,9 +32,19 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   renews and revokes what it obtained, and redacts it from its output.
 - Added doctor checks for credentials, the MCP resource
   `ainfra://credentials/v1`, and `AINFRA_SOPS_PATH`.
+- Added result version 2, in which a template names the targets for a workload
+  tool. Version 1 stays supported.
+- Added `ainfra target export` and the MCP tool `ainfra.target.export`. They
+  hand over the targets of one exact run with an in-toto statement about its
+  origin. The command line can sign it with an Ed25519 key.
+- Added `ainfra target verify`, which checks a handover against the policy of
+  its consumer, without a deployment or network.
+- Added private evidence of the exact tools of every stage.
 
 ### Changed
 
+- The Hetzner Kubernetes baseline 1.1.0 returns result version 2 with the
+  target `cluster`.
 - The Hetzner Kubernetes baseline declares the credential slot `hcloud-api`.
   Deployments must bind it in `spec.credentialBindings`. `HCLOUD_TOKEN` is
   passed on without a binding only for templates without slots.

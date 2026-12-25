@@ -144,6 +144,30 @@ private SSH service with host-key checking enabled. After applying the removal
 plan, require an empty ownership-scoped provider query for `temporary=true` and
 repeat the tunnel connection. Cluster nodes never permit direct public SSH.
 
+### Deploy workloads on the cluster
+
+The template returns one target, `cluster`: the Kubernetes API at the private
+address of the first control-plane server, port 6443. After configure and its
+check succeeded, export it for a workload tool:
+
+```sh
+ainfra target export --run <applied-run-id> --to ./handover
+ainfra target verify ./handover --policy target-policy.yaml
+```
+
+The target names two things that the operator gives to the workload tool on a
+separate, protected way:
+
+- `cluster-admin`: a kubeconfig. K3s writes one to `/etc/rancher/k3s/k3s.yaml`
+  on each control-plane server. Replace its server address with the target.
+- `cluster-ca`: the certificate authority inside that kubeconfig.
+
+The address is reachable only inside the private network or through the tunnel.
+With several control-plane servers it still names only the first one: the
+template creates no load balancer. If this server fails, use another one by hand.
+See the ainfra documentation on
+[target handover](https://github.com/projectious-work/ainfra/blob/main/docs/content/docs/target-handover.md).
+
 Teardown requires a separately reviewed destroy plan and exact apply. After
 destroy, query every paginated Hetzner resource collection using the ownership
 labels printed by the template and wait a bounded interval for an empty result.

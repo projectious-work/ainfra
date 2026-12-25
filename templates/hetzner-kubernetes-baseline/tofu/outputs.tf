@@ -1,8 +1,8 @@
 output "ainfra_inventory" {
-  description = "Minimal secret-free inventory using private management addresses."
+  description = "Secret-free inventory and deployment target using private management addresses."
   sensitive   = false
   value = {
-    schema_version = "1"
+    schema_version = "2"
     hosts = merge(
       {
         for index, server in hcloud_server.control_plane : server.name => {
@@ -27,6 +27,28 @@ output "ainfra_inventory" {
         }
       },
     )
+    targets = {
+      cluster = {
+        capabilities = ["kubernetes"]
+        # Every server has the same type and runs workloads.
+        platforms = [{
+          os           = "linux"
+          architecture = startswith(var.server_type, "cax") ? "arm64" : "amd64"
+        }]
+        endpoints = [{
+          protocol   = "kubernetes"
+          network    = "private"
+          address    = hcloud_server_network.control_plane[0].ip
+          port       = 6443
+          credential = "cluster-admin"
+          trust      = "cluster-ca"
+        }]
+        references = {
+          credentials = { "cluster-admin" = { type = "kubeconfig" } }
+          trust       = { "cluster-ca" = { type = "x509-ca" } }
+        }
+      }
+    }
   }
 }
 

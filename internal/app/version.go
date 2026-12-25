@@ -4,6 +4,7 @@ package app
 import (
 	"runtime"
 
+	"github.com/projectious-work/ainfra/internal/inventory"
 	"github.com/projectious-work/ainfra/internal/output"
 )
 
@@ -25,7 +26,7 @@ func Version(build Build) output.Version {
 		SupportedContractVersions: output.SupportedContractVersions{
 			DocumentAPIVersions:          []string{"ainfra.projectious.work/v1"},
 			ResultAPIVersions:            []string{output.APIVersion},
-			StandardOutputSchemaVersions: []string{"1"},
+			StandardOutputSchemaVersions: []string{inventory.SchemaVersion1, inventory.SchemaVersion2},
 		},
 	}
 }

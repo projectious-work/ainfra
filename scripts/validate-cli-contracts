@@ -81,6 +81,19 @@ if [ "$status" -ne 2 ]; then
   exit 1
 fi
 
+handover=docs/specs/target-handover/v1
+"$binary" --format json target verify "$handover/examples/handover" \
+  --policy "$handover/fixtures/policies/unsigned-allowed.yaml" >"$temporary/target-verify.json"
+set +e
+"$binary" --format json target verify "$handover/examples/handover" \
+  --policy "$handover/fixtures/policies/other-deployment.yaml" >"$temporary/target-refused.json"
+status=$?
+set -e
+if [ "$status" -ne 4 ]; then
+  echo "a handover of another deployment returned $status, expected 4" >&2
+  exit 1
+fi
+
 uv run --frozen --offline check-jsonschema \
   --schemafile internal/contracts/schemas/machine-output.schema.json \
   "$temporary"/*.json

@@ -167,7 +167,10 @@ type PlanHostOptions struct {
 	Now                                            func() time.Time
 	Random                                         func([]byte) (int, error)
 	Redactor                                       *security.Redactor
-	deploy                                         *deployStages
+	// AinfraVersion is the version of the running program. Without it, stages
+	// leave no evidence about their tools.
+	AinfraVersion string
+	deploy        *deployStages
 }
 
 // Plan resolves trusted inputs and creates a saved, never-applied plan.

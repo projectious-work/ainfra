@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"sort"
@@ -102,6 +103,23 @@ type Patch struct {
 	Executables ExecutablesPatch `yaml:"executables,omitempty"`
 
 	CredentialProfiles yaml.Node `yaml:"credentialProfiles,omitempty"`
+	TargetHandover     yaml.Node `yaml:"targetHandover,omitempty"`
+}
+
+var profileName = regexp.MustCompile(`^[a-z][a-z0-9-]{1,62}$`)
+
+// signingProfile reads targetHandover. An incomplete setting is an error,
+// because it would otherwise turn signing off without a notice.
+func (patch Patch) signingProfile() (string, error) {
+	node := &patch.TargetHandover
+	if node.IsZero() {
+		return "", nil
+	}
+	if node.Kind != yaml.MappingNode || len(node.Content) != 2 || node.Content[0].Value != "signingProfile" ||
+		node.Content[1].Tag != "!!str" || !profileName.MatchString(node.Content[1].Value) {
+		return "", errors.New("targetHandover must contain only signingProfile with the name of a credential profile")
+	}
+	return node.Content[1].Value, nil
 }
 
 // UIPatch is the sparse UI portion of a configuration layer.
@@ -156,6 +174,9 @@ func Resolve(options ResolveOptions) (Effective, error) {
 			if slices.Contains(rejected, "credentialProfiles") && !options.DiagnosticProject {
 				return Effective{}, credential.ErrProjectProfiles()
 			}
+			if slices.Contains(rejected, "targetHandover") && !options.DiagnosticProject {
+				return Effective{}, credential.ErrProjectSigning()
+			}
 			if len(rejected) > 0 && !options.DiagnosticProject {
 				return Effective{}, fmt.Errorf(
 					"project configuration contains prohibited keys: %v", rejected,
@@ -165,6 +186,13 @@ func Resolve(options ResolveOptions) (Effective, error) {
 		}
 		apply(&settings, provenanceValues, patch, file.Layer, filepath.Dir(file.Path))
 		addProfiles(&settings.Credentials, patch, file.Path)
+		// loadFile has already refused an invalid setting.
+		if name, _ := patch.signingProfile(); name != "" {
+			settings.SigningProfile = name
+			if !slices.Contains(settings.Credentials.Files, file.Path) {
+				settings.Credentials.Files = append(settings.Credentials.Files, file.Path)
+			}
+		}
 	}
 	environmentPatch, err := EnvironmentPatch(options.Environment)
 	if err != nil {
@@ -232,6 +260,9 @@ func loadFile(file File) (Patch, string, error) {
 	if err := validatePatch(patch); err != nil {
 		return Patch{}, "rejected", err
 	}
+	if _, err := patch.signingProfile(); err != nil {
+		return Patch{}, "rejected", fmt.Errorf("%s config: %w", file.Layer, err)
+	}
 	return patch, "loaded", nil
 }
 
@@ -243,6 +274,9 @@ func prohibitedProjectKeys(patch Patch) []string {
 	var rejected []string
 	if !patch.CredentialProfiles.IsZero() {
 		rejected = append(rejected, "credentialProfiles")
+	}
+	if !patch.TargetHandover.IsZero() {
+		rejected = append(rejected, "targetHandover")
 	}
 	if patch.Logging.Destinations != nil {
 		rejected = append(rejected, "logging.destinations")

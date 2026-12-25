@@ -48,6 +48,10 @@ const (
 	CommandConfigure Command = "configure"
 	// CommandDeploy identifies the complete applicable deployment pipeline.
 	CommandDeploy Command = "deploy"
+	// CommandTargetExport identifies the export of a target handover.
+	CommandTargetExport Command = "target.export"
+	// CommandTargetVerify identifies the verification of a target handover.
+	CommandTargetVerify Command = "target.verify"
 	// CommandVersion identifies the version command.
 	CommandVersion Command = "version"
 )
@@ -319,4 +323,40 @@ type HelpOption struct {
 	Names     []string `json:"names"`
 	ValueName string   `json:"valueName,omitempty"`
 	Summary   string   `json:"summary"`
+}
+
+// TargetExport is the semantic result of exporting the targets of one run.
+type TargetExport struct {
+	Deployment    Deployment       `json:"deployment"`
+	RunID         string           `json:"runId"`
+	Applicability string           `json:"applicability"`
+	Reason        string           `json:"reason,omitempty"`
+	URI           string           `json:"uri,omitempty"`
+	Directory     string           `json:"directory,omitempty"`
+	Signed        *bool            `json:"signed,omitempty"`
+	Documents     []TargetDocument `json:"documents,omitempty"`
+}
+
+// TargetDocument is one exported file with the digest of its bytes.
+type TargetDocument struct {
+	Name   string `json:"name"`
+	Digest string `json:"digest"`
+}
+
+// TargetVerification is the semantic result of a successful verification. It
+// states what the producer recorded, not that the infrastructure still exists.
+type TargetVerification struct {
+	URI         string          `json:"uri"`
+	Deployment  string          `json:"deployment"`
+	RunID       string          `json:"runId"`
+	Trust       string          `json:"trust"`
+	Signers     []string        `json:"signers"`
+	CompletedAt string          `json:"completedAt"`
+	Targets     []TargetSummary `json:"targets"`
+}
+
+// TargetSummary names one verified target and what it offers.
+type TargetSummary struct {
+	Name         string   `json:"name"`
+	Capabilities []string `json:"capabilities"`
 }

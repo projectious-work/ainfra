@@ -195,6 +195,8 @@ func (run configureRun) execute(ctx context.Context, lease *credential.Lease) (o
 	if err := writeRunnerVersion(resolved.reviewed.Root, privateData, run.runnerVersion); err != nil {
 		return output.Execution{}, fmt.Errorf("retain Ansible Runner version: %w", err)
 	}
+	resolved.reviewed.Engine = &runstate.ToolIdentity{Name: "ansible-runner",
+		Version: run.runnerVersion, ExecutableDigest: adapter.Executable.Digest()}
 	if err := runstate.BeginOperation(resolved.reviewed, operation, now()); err != nil {
 		return output.Execution{}, err
 	}

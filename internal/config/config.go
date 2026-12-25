@@ -39,10 +39,14 @@ type Settings struct {
 	Paths       Paths
 	Executables Executables
 	Credentials Credentials
+	// SigningProfile names the credential profile with the key that signs
+	// target handovers. Without it, handovers are unsigned.
+	SigningProfile string
 }
 
 // Credentials holds the operator's credential profiles. A problem in them is
 // kept in Failure, because only commands that can use credentials refuse it.
+// Files lists every file with profiles or a signing profile.
 type Credentials struct {
 	Profiles map[string]credential.Profile
 	Files    []string

@@ -70,6 +70,8 @@ var toolPolicies = map[string]toolPolicy{
 	"ainfra.template.plan":       {effect: effectEvidence, capability: app.MCPPlanningCapability, success: []string{"ainfra.template.write"}, failure: []string{"ainfra.deployment.inspect"}},
 	"ainfra.template.migration.plan": {effect: effectNone, capability: app.MCPPlanningCapability, untrusted: true, success: []string{"ainfra.guide"},
 		failure: []string{"ainfra.template.inspect"}},
+	"ainfra.target.export": {effect: effectEvidence, capability: app.MCPPlanningCapability, untrusted: true, success: []string{"ainfra.guide"},
+		failure: []string{"ainfra.operation.inspect", "ainfra.status"}},
 	"ainfra.plan.create": {effect: effectEvidence, capability: app.MCPPlanningCapability, failure: []string{"ainfra.doctor.deployment", "ainfra.template.inspect"}},
 
 	"ainfra.template.write": {effect: effectFiles, capability: app.MCPDeploymentCapability, approval: true, success: []string{"ainfra.template.inspect", "ainfra.plan.create"},
@@ -77,8 +79,8 @@ var toolPolicies = map[string]toolPolicy{
 	"ainfra.reconciliation.execute": {effect: effectFiles, capability: app.MCPDeploymentCapability, approval: true, success: []string{"ainfra.doctor.deployment"},
 		failure: []string{"ainfra.operation.inspect", "ainfra.reconciliation.plan"}},
 	"ainfra.apply.execute":     {effect: effectInfrastructure, capability: app.MCPDeploymentCapability, approval: true, success: []string{"ainfra.operation.inspect", "ainfra.output.read"}, failure: []string{"ainfra.operation.inspect"}},
-	"ainfra.configure.execute": {effect: effectInfrastructure, capability: app.MCPDeploymentCapability, approval: true, success: []string{"ainfra.operation.inspect", "ainfra.output.read"}, failure: []string{"ainfra.operation.inspect"}},
-	"ainfra.deploy.execute":    {effect: effectInfrastructure, capability: app.MCPDeploymentCapability, approval: true, success: []string{"ainfra.operation.inspect", "ainfra.output.read"}, failure: []string{"ainfra.operation.inspect"}},
+	"ainfra.configure.execute": {effect: effectInfrastructure, capability: app.MCPDeploymentCapability, approval: true, success: []string{"ainfra.operation.inspect", "ainfra.output.read", "ainfra.target.export"}, failure: []string{"ainfra.operation.inspect"}},
+	"ainfra.deploy.execute":    {effect: effectInfrastructure, capability: app.MCPDeploymentCapability, approval: true, success: []string{"ainfra.operation.inspect", "ainfra.output.read", "ainfra.target.export"}, failure: []string{"ainfra.operation.inspect"}},
 	"ainfra.destroy.execute":   {effect: effectDestruction, capability: app.MCPDestructionCapability, approval: true, success: []string{"ainfra.operation.inspect"}, failure: []string{"ainfra.operation.inspect"}},
 }
 
@@ -200,6 +202,8 @@ func nothingToDo(result any) bool {
 		return len(value.Actions) == 0
 	case app.MCPTemplatePlan:
 		return !value.Candidate.Changed
+	case app.MCPTargetExport:
+		return value.Applicability == "not-applicable"
 	default:
 		return false
 	}

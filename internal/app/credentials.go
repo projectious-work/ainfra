@@ -9,6 +9,7 @@ import (
 	"github.com/projectious-work/ainfra/internal/diagnostic"
 	"github.com/projectious-work/ainfra/internal/doctor"
 	childexec "github.com/projectious-work/ainfra/internal/exec"
+	"github.com/projectious-work/ainfra/internal/handover"
 	"github.com/projectious-work/ainfra/internal/output"
 	"github.com/projectious-work/ainfra/internal/project"
 	runstate "github.com/projectious-work/ainfra/internal/run"
@@ -131,6 +132,11 @@ func laterDeployPhases(contract template.Contract) []string {
 // failure keeps its own code; base describes the remaining causes. It returns
 // the highest exit code of the credential failures and whether base applies.
 func FailureDiagnostics(err error, base diagnostic.Diagnostic) ([]diagnostic.Diagnostic, int, bool) {
+	var refused *handover.Failure
+	if errors.As(err, &refused) {
+		base.Code, base.Message, base.NextAction = refused.Code, refused.Message, refused.Next()
+		return []diagnostic.Diagnostic{base}, refused.ExitCode(), false
+	}
 	failures, other := credential.Failures(err)
 	diagnostics := make([]diagnostic.Diagnostic, 0, len(failures)+1)
 	if other || len(failures) == 0 {
