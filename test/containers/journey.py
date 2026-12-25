@@ -42,10 +42,6 @@ def require(condition, message):
 class Journey:
     """The steps and the values that later steps need."""
 
-    template = "hetzner-kubernetes-baseline"
-    # Slots other than hcloud-api, with the OpenBao path and field of each.
-    credentials = {}
-
     def __init__(self, servers, workers):
         self.servers, self.workers = servers, workers
         self.steps, self.secrets, self.processes = [], [], []
@@ -157,11 +153,9 @@ class Journey:
         self.bao("auth", "enable", "jwt")
         self.bao("write", "auth/jwt/config",
                  f"jwt_validation_pubkeys=@{public}")
-        paths = ["hetzner", "handover"] + [
-            path for path, _ in self.credentials.values()]
-        self.bao("policy", "write", "ainfra", "-", stdin="".join(
-            f'path "secret/data/{path}" {{ capabilities = ["read"] }}\n'
-            for path in paths))
+        self.bao("policy", "write", "ainfra", "-", stdin=(
+            'path "secret/data/hetzner" { capabilities = ["read"] }\n'
+            'path "secret/data/handover" { capabilities = ["read"] }\n'))
         self.bao("write", "auth/jwt/role/deployer", "role_type=jwt",
                  "bound_audiences=ainfra", "user_claim=sub",
                  "token_policies=ainfra", "token_ttl=1h")
@@ -195,13 +189,9 @@ class Journey:
         self.delivered.append(
             self.secret(private.read_text().split("\n")[1]))
         private.unlink()
-        self.store_credentials()
         for name in ("BAO_ADDR", "BAO_TOKEN", "BAO_CACERT"):
             del self.environment[name]
         self.certificates = certificates
-
-    def store_credentials(self):
-        """Store the credentials that only this template needs."""
 
     @staticmethod
     def certificate(directory):
@@ -223,8 +213,8 @@ class Journey:
     def configure_operator(self):
         """Write the configuration and lock the deployment."""
         self.background("hetzner-api", "hcloud-mock")
-        source = Path("/opt/templates") / self.template
-        template = DEPLOYMENT / self.template
+        source = Path("/opt/template")
+        template = DEPLOYMENT / "hetzner-kubernetes-baseline"
         self.command("cp", "-r", str(source), str(template))
         (template / "tofu/providers.tf").write_text(
             'provider "hcloud" {\n  endpoint = "http://127.0.0.1:8199/v1"\n}\n')
@@ -253,9 +243,9 @@ class Journey:
             # cloudflared refuses this token without contacting Cloudflare.
             "cloudflare_tunnel_token": self.secret(secrets.token_hex(24)),
         }
-        self.variables = variables | self.more_variables()
-        self.write_variables()
-        bindings = "".join(f"    {slot}: {slot}\n" for slot in self.credentials)
+        private = DEPLOYMENT / "ansible-vars.yaml"
+        private.write_text(json.dumps(variables))
+        private.chmod(0o600)
         (DEPLOYMENT / "ainfra.yaml").write_text("""\
 apiVersion: ainfra.projectious.work/v1
 kind: Deployment
@@ -263,7 +253,7 @@ metadata:
   name: containers
 spec:
   template:
-    source: local:./TEMPLATE
+    source: local:./hetzner-kubernetes-baseline
   inputs:
     tofu:
       backendConfigFiles: [backend.hcl]
@@ -272,9 +262,9 @@ spec:
       variableFiles: [ansible-vars.yaml]
   credentialBindings:
     hcloud-api: hetzner
-BINDINGS  ssh:
+  ssh:
     knownHosts: known_hosts
-""".replace("TEMPLATE", self.template).replace("BINDINGS", bindings))
+""")
         profile = """\
     provider: openbao
     address: {address}
@@ -292,22 +282,8 @@ BINDINGS  ssh:
             "credentialProfiles:\n"
             f"  hetzner:\n{profile}    path: hetzner\n    field: token\n"
             f"  handover:\n{profile}    path: handover\n    field: key\n"
-            + "".join(
-                f"  {slot}:\n{profile}    path: {path}\n    field: {field}\n"
-                for slot, (path, field) in self.credentials.items()) +
             "targetHandover:\n  signingProfile: handover\n")
         self.ainfra("template", "lock", str(DEPLOYMENT))
-
-    def more_variables(self):
-        """Return the Ansible variables that only this template has."""
-        return {}
-
-    def write_variables(self, **changes):
-        """Write the Ansible input with these changes."""
-        self.variables |= changes
-        private = DEPLOYMENT / "ansible-vars.yaml"
-        private.write_text(json.dumps(self.variables))
-        private.chmod(0o600)
 
     def reach_servers(self):
         """The inventory must name the servers that exist as containers."""
@@ -504,31 +480,27 @@ BINDINGS  ssh:
         return 1 if failed else 0
 
 
-def baseline(journey):
-    step = journey.step
-    step("tools", journey.tools)
-    step("openbao", journey.openbao)
-    step("lock", journey.configure_operator, ["openbao"])
-    step("ssh", journey.reach_servers)
-    step("deploy", journey.deploy, ["lock", "ssh"])
-    step("second-plan", journey.second_plan, ["deploy"])
-    step("handover", journey.export, ["deploy"])
-    step("use-target", journey.use_target, ["handover"])
-    step("workloads", journey.workloads, ["handover"])
-    step("firewall", journey.firewall, ["workloads"])
-    step("destroy", journey.destroy, ["lock"])
-    step("replaced-run", journey.export_after_destroy,
-         ["destroy", "handover"])
-    step("no-leak", journey.no_leak, ["deploy"])
-
-
-def main(kind=Journey, steps=baseline):
+def main():
     servers, workers = (int(value) for value in sys.argv[1:])
     os.umask(0o077)
     LOGS.mkdir(parents=True)
-    journey = kind(servers, workers)
+    journey = Journey(servers, workers)
+    step = journey.step
     try:
-        steps(journey)
+        step("tools", journey.tools)
+        step("openbao", journey.openbao)
+        step("lock", journey.configure_operator, ["openbao"])
+        step("ssh", journey.reach_servers)
+        step("deploy", journey.deploy, ["lock", "ssh"])
+        step("second-plan", journey.second_plan, ["deploy"])
+        step("handover", journey.export, ["deploy"])
+        step("use-target", journey.use_target, ["handover"])
+        step("workloads", journey.workloads, ["handover"])
+        step("firewall", journey.firewall, ["workloads"])
+        step("destroy", journey.destroy, ["lock"])
+        step("replaced-run", journey.export_after_destroy,
+             ["destroy", "handover"])
+        step("no-leak", journey.no_leak, ["deploy"])
     finally:
         code = journey.report()
         for process in journey.processes:

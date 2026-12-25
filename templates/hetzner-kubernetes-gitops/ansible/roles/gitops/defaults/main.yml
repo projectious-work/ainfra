@@ -1,5 +1,0 @@
----
-gitops_state: active
-gitops_repository_branch: main
-gitops_sync_timeout: 600
-gitops_retained_resources: []

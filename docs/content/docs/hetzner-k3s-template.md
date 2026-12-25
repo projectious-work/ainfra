@@ -11,9 +11,6 @@ addresses, initial pinned K3s bootstrap, an externally managed Cloudflare
 Tunnel, and an optional temporary SSH bastion. It does not install workloads or
 provide day-two Kubernetes operations.
 
-The template `templates/hetzner-kubernetes-gitops`, still in development, builds
-the same cluster and lets [Flux fill it from Git](/docs/gitops/).
-
 The template returns one [target](/docs/target-handover/), `cluster`: the
 Kubernetes API at the private address of the first control-plane server.
 

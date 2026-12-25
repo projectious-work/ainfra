@@ -1,6 +1,6 @@
 slug = "gitops-bootstrap"
 kind = "feature"
 version = 1
-status = "draft"
+status = "frozen"
 basis = ["ainfra@v1"]
 roadmap = ["27"]
