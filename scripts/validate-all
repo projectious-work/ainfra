@@ -26,8 +26,9 @@ run go tool staticcheck ./...
 run go tool golangci-lint run
 run go test -race ./...
 run uv run ruff check .
-run uv run ansible-lint --profile production \
-  templates/hetzner-kubernetes-baseline/ansible
+for playbooks in templates/*/ansible; do
+  run uv run ansible-lint --profile production "$playbooks"
+done
 
 printf '+ shellcheck of every shell script\n'
 git grep -lE '^#!.*(/| )(ba)?sh$' -- docs/scripts scripts templates test |

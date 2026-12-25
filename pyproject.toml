@@ -36,5 +36,5 @@ select = ["E", "F", "I", "UP"]
 # Two lines predate the limit. The owner reviewed the host script and must
 # approve each change to it.
 "scripts/container-gate-host.py" = ["E501"]
-# Several branches change this file; format it once they are merged.
-"templates/hetzner-kubernetes-baseline/tests/policy.py" = ["E501"]
+# Several branches change these files; format them once they are merged.
+"templates/*/tests/policy.py" = ["E501"]

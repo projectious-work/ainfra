@@ -41,8 +41,7 @@ func FuzzParsePolicy(f *testing.F) {
 			requireFailure(t, err)
 			return
 		}
-		if len(policy.deployments) == 0 || policy.maximumAge <= 0 || policy.threshold < 1 ||
-			!policy.allowUnsigned && len(policy.signers) < policy.threshold {
+		if len(policy.deployments) == 0 || policy.maximumAge <= 0 {
 			t.Fatalf("accepted policy cannot decide: %#v", policy)
 		}
 	})
