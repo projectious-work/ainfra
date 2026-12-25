@@ -69,7 +69,8 @@ Google credential configuration in JSON. ainfra writes it to a private file for
       variable: GOOGLE_CREDENTIAL_CONFIGURATION
   ```
 
-  For impersonation from your own account:
+  For impersonation, your own account needs the role
+  `roles/iam.serviceAccountTokenCreator` on the service account:
 
   ```sh
   gcloud auth application-default login \
@@ -238,15 +239,17 @@ load balancers, disks, or firewall rules that others added to this network
 first; Google Cloud does not delete a network that is in use. Afterwards,
 require an empty result from each command. Networks, firewall rules, and
 routers have no labels, so the name prefix of the output `ownership_scope`
-identifies them:
+identifies
+them. The full names in the filters keep a deployment apart from another one
+whose environment starts with the same text:
 
 ```sh
 gcloud compute instances list --project=<project-id> --filter='labels.managed-by=ainfra AND labels.environment=<environment>'
 gcloud compute disks list --project=<project-id> --filter='labels.managed-by=ainfra AND labels.environment=<environment>'
-gcloud compute networks list --project=<project-id> --filter='name~^ainfra-<environment>-'
-gcloud compute networks subnets list --project=<project-id> --filter='name~^ainfra-<environment>-'
-gcloud compute firewall-rules list --project=<project-id> --filter='name~^ainfra-<environment>-'
-gcloud compute routers list --project=<project-id> --filter='name~^ainfra-<environment>-'
+gcloud compute networks list --project=<project-id> --filter='name~^ainfra-<environment>-(private|nodes|egress|temporary-bastion)$'
+gcloud compute networks subnets list --project=<project-id> --filter='name~^ainfra-<environment>-(private|nodes|egress|temporary-bastion)$'
+gcloud compute firewall-rules list --project=<project-id> --filter='name~^ainfra-<environment>-(private|nodes|egress|temporary-bastion)$'
+gcloud compute routers list --project=<project-id> --filter='name~^ainfra-<environment>-(private|nodes|egress|temporary-bastion)$'
 ```
 
 The external Cloudflare Tunnel is not owned or destroyed by this template;
@@ -279,7 +282,7 @@ provider inventory before continuing.
 
 | Failure | What to do |
 |---|---|
-| `ZONE_RESOURCE_POOL_EXHAUSTED` | The zone has no capacity. Create a new plan later, or choose another machine type. |
+| `ZONE_RESOURCE_POOL_EXHAUSTED` | The zone has no capacity. Create a new plan later. For another machine type or another order of `zones`, destroy the incomplete deployment first, because existing servers cannot be resized. |
 | `QUOTA_EXCEEDED` | Request a higher quota for the region, then create a new plan. |
 | `SERVICE_DISABLED` | Enable `compute.googleapis.com` in the project. |
 | A server has no internet access | Check the errors of Cloud NAT in Cloud Logging. |
