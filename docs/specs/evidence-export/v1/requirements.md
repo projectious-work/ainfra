@@ -33,9 +33,9 @@ Terms: A *run* is one directory in the run storage whose name is a run ID. The
   name of the deployment. The documentation MUST say what follows: ainfra sees
   only its own run storage, runs from before the deployment was renamed are
   missing without a hint, and runs of two deployments with the same name appear
-  together. A directory entry is not a run when it is a link, when its name does
-  not match `runId` of the schema, or when its name has the shape of a secret
-  (`EVX-032`). Such entries are ignored.
+  together. An entry of the run storage is a run only when it is a directory,
+  not a link, and its name matches `runId` of the schema, the form that ainfra
+  gives every run. Other entries are ignored; the documentation MUST say so.
 - **EVX-012:** Export MUST work for runs in every state, and also when the
   template, the lock, or the inputs changed or are missing. It needs only a
   valid `ainfra.yaml`.
@@ -52,7 +52,8 @@ Terms: A *run* is one directory in the run storage whose name is a run ID. The
   ainfra MUST create it with mode 0700 and its files with mode 0600, and it MUST
   appear complete or not at all. An existing destination, a parent that does not
   exist, and a destination inside the run storage or the deployment MUST be
-  refused with `AINFRA-E7102`.
+  refused with `AINFRA-E7102`. An empty directory that somebody creates there
+  after this check MAY be replaced.
 - **EVX-017:** The checks of an export MUST run in this order, and the first
   failure decides the diagnostic:
 
@@ -83,9 +84,9 @@ Terms: A *run* is one directory in the run storage whose name is a run ID. The
   | Reason | Meaning |
   |---|---|
   | `incomplete-plan` | The plan record or the run record is missing. Planning failed, was interrupted, or still runs. Without a plan record, the run could belong to another deployment. |
-  | `invalid-record` | The plan record, run record, plan summary, or an approval cannot be read or has an unsupported value. An older or newer ainfra version can be the cause. When the name in the plan record cannot be read, the run could belong to another deployment. |
+  | `invalid-record` | The directory of the run cannot be opened, or the plan record, run record, plan summary, or an approval cannot be read or has an unsupported value. An older or newer ainfra version can be the cause. When the name in the plan record cannot be read, the run could belong to another deployment. |
   | `invalid-events` | The events or the tools of the stages cannot be read or have an unsupported value. |
-  | `invalid-evidence` | The files of the run cannot be listed, for example because of a symbolic link. |
+  | `invalid-evidence` | The files of the run cannot be listed or read, or `EVX-021` refuses one of them. |
 
   Without `--run`, a run whose plan record names another deployment MUST NOT be
   mentioned, also when the rest of that record is not supported.
@@ -103,11 +104,20 @@ result.
   | `plan-record.json` | `schemaVersion` is 1, `runId` is the name of the directory, `intent` is `apply` or `destroy`, `engine.name` is `opentofu`, `plan.path` is `plan.tfplan`, `plan.summaryPath` is `plan.json`. |
   | `run.json` | `schemaVersion` is 1, `runId` is the name of the directory, `operation` is `plan`, `state` is `succeeded`. `createdAt` is `plannedAt`. |
   | `plan.json` | The numbers of `plan.changes` |
-  | `authorization.json`, `authorization-deploy.json`, `authorization-configure.json` | Optional, one approval each. `schemaVersion` is 1, `planId` is the run, `planDigest` is the digest in the plan record. `operation` is `destroy` when `intent` is `destroy`, otherwise one of the others. |
+  | `authorization.json`, `authorization-deploy.json`, `authorization-configure.json` | Optional, one approval each. `schemaVersion` is 1, `planId` is the run, `planDigest` is the digest in the plan record. `operation` equals `intent` in the first file, and is `deploy` or `configure` in the others, which exist only when `intent` is `apply`. |
   | `events.jsonl` | Optional. Each event has `schemaVersion` 1, `operation`, `state`, `occurredAt`, and sometimes `exitCode`. |
-  | `tools.jsonl` | Optional. Each record has `schemaVersion` 1, `operation`, `state`, `startedAt`, `finishedAt`, `ainfra`, and sometimes `engine`. |
+  | `tools.jsonl` | Optional, for stages that ended with `succeeded`, `failed`, or `cancelled`. Each record has `schemaVersion` 1, `operation`, `state`, `startedAt`, `finishedAt`, `ainfra`, and sometimes `engine`. |
 
-  An unknown member is an unsupported value.
+  A file is supported when it is a regular file, not a link, of valid UTF-8,
+  with at most 1 MiB for `.json` and 4 MiB for `.jsonl`. Its permissions do not
+  matter. An empty `.jsonl` file has no entries; its last line feed is optional.
+  Unsupported are an unknown, repeated, or missing member, a member name in
+  another case, `null`, a time that is not RFC 3339, and anything after the
+  object of a file or line. Only these members can be missing:
+  `template.commit`, `credentials`, `outcomeReferences`, `correlationId`,
+  `exitCode`, `engine` of `tools.jsonl`, and its `name` in `ainfra`. The members
+  of all records are those in `fixtures/run-storage`, and `credentials` with the
+  bindings of the plan, which export does not read further.
 - **EVX-019:** Export MUST join the events in their recorded order:
   1. `started` begins a new execution of its operation.
   2. Any other state ends the last execution of its operation when that one is
@@ -118,7 +128,9 @@ result.
      start: the stage failed before it began.
 
   The tools of an execution are the record with the same operation, the same
-  state, and `finishedAt` equal to `occurredAt` as one of its events.
+  state, and `finishedAt` equal to `occurredAt` as one of its events. The exit
+  code is that of its last event that has one. When several records of tools
+  fit, the last one counts.
 
 ## Evidence
 
@@ -131,7 +143,9 @@ result.
   feed. It excludes the directories `workspace` and `handover` of the run, and at
   every level names that start with a dot. `workspace` is only the working copy
   of the engine, and `handover` can be added later without a new stage. A
-  symbolic link gives `invalid-evidence`. Other entries are ignored.
+  symbolic link, and a name with a backslash or a control character (Unicode
+  category Cc), give `invalid-evidence`, because the lines of the manifest could
+  not represent them. Other entries, such as sockets, are ignored.
   The manifest itself MUST NOT be exported. The documentation MUST say how an
   auditor with access to the run storage recalculates it.
 - **EVX-022:** The predicate MUST contain:
@@ -190,8 +204,9 @@ result.
   port, path, and subdirectory: no user information, no query, and no fragment.
   A local source MUST be exported as `local`, without its path.
 - **EVX-032:** A text has the shape of a secret when it contains a match of a
-  pattern in `[redaction]`. Such a text, and a text with a control character
-  (below U+0020, or U+007F), MUST be replaced as a whole with `<redacted>`. An
+  pattern in `[redaction]`; for `template.source`, also when its
+  percent-decoded form does. Such a text, and a text with an unsafe character
+  (`EVX-053`, rule 3), MUST be replaced as a whole with `<redacted>`. An
   input path MUST also be replaced when it is absolute or contains a backslash
   or the component `..`. This applies to `template.source`, `inputs[].path`,
   versions of tools, and ID, caller, and issuer of an approval. Other shapes are
@@ -216,8 +231,8 @@ result.
 - **EVX-042:** The value MUST be one PEM block `PRIVATE KEY` with an Ed25519 key
   in PKCS #8, of 8 bytes to 64 KiB. Any other value MUST be refused with
   `AINFRA-E7103`. ainfra MUST obtain it only after all other checks of
-  `EVX-017` passed, keep it only in memory, and never pass it to
-  another program. The source `openbao` with the engine `dynamic` MUST be
+  `EVX-017` passed, keep it only in memory, and never pass it to another
+  program. The source `openbao` with the engine `dynamic` MUST be
   refused with `AINFRA-E7103`. Failures to obtain the value keep the codes of
   the credential sources: `AINFRA-E6002` unknown or invalid profile,
   `AINFRA-E6003` untrusted place or unsafe file, `AINFRA-E6004` `sops` missing
@@ -253,16 +268,22 @@ result.
   broken, which a schema cannot express or validators treat differently:
   1. No JSON object has a duplicate member, and nothing follows the document.
   2. Every number is written without a fraction and without an exponent.
-  3. No text contains a control character (below U+0020, or U+007F).
-  4. Every time exists in the calendar, with at most 59 seconds.
+  3. No text contains an unsafe character: U+0000 to U+001F, U+007F to U+009F,
+     U+2028, U+2029, U+202A to U+202E, U+2066 to U+2069, U+FFFD, or a surrogate
+     without its pair.
+  4. Every time exists in the calendar, in the years 0001 to 9999, with at most
+     59 seconds.
   5. IDs are sorted in byte order within `runs` and within `unreadableRuns`, and
      none occurs twice in both together.
   6. `unreadableRuns` is empty when `selection` is `selected`.
   7. `subject` equals the list that `EVX-020` gives for `runs`.
   8. `outcome` of each run equals the value that `EVX-024` gives for `stages`.
+  9. The file is UTF-8 without a byte order mark.
 
-  Rule 1 also applies to `evidence.dsse.json`. Verification does not judge
-  texts: it does not repeat `EVX-030` to `EVX-032`.
+  Rules 1 and 9 also apply to `evidence.dsse.json`. There, `payload` and `sig`
+  MUST be canonical Base64 of RFC 4648: with padding, without line breaks, and
+  with zero in unused bits. Violations give `AINFRA-E7110`. Verification does
+  not judge texts: it does not repeat `EVX-030` to `EVX-032`.
 - **EVX-054:** When the envelope exists and the policy has signers, the payload
   MUST equal `evidence.json`, and at least `threshold` different signers MUST
   have a valid signature. A signer counts once, and only when it is not revoked
@@ -285,8 +306,9 @@ result.
 
 - **EVX-060:** The tool `ainfra.evidence.export` MUST return the statement for
   one exact run of the bound deployment under `EVX-011` to `013` and `015` to
-  `033`. A result above 1 MiB MUST be refused with `AINFRA-E7106`. It MUST NOT
-  accept a destination, obtain a key, sign, or write anything.
+  `033`. A statement above 1 MiB, encoded as in `evidence.json`, MUST be refused
+  with `AINFRA-E7106`. It MUST NOT accept a destination, obtain a key, sign, or
+  write anything.
 - **EVX-061:** The tool only reads. It needs a session that is bound to a
   deployment, but no capability and no approval.
 
@@ -298,9 +320,9 @@ result.
   content, how to sign, and how to verify with and without ainfra.
 - **EVX-071:** The cases in `[[case]]` are conformance cases for other
   verifiers. ainfra MUST pass them. Every file of `[[invalid]]` MUST be refused
-  by the schema alone. `fixtures/run-storage` is the conformance case for export:
-  the runs in it give exactly `runs` and `unreadableRuns` of its
-  `expected.json`.
+  by the schema alone. `fixtures/run-storage` is the conformance case for
+  export: the runs in it give exactly `runs` and `unreadableRuns` of its
+  `expected.json`, for a deployment with the name in that file.
 
 ## Not supported in this version
 

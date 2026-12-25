@@ -27,7 +27,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "pattern": "^runs/[A-Za-z0-9][A-Za-z0-9._-]{15,127}/evidence\\.sha256$"
+            "pattern": "^runs/[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}/evidence\\.sha256$"
           },
           "digest": {
             "type": "object",
@@ -116,7 +116,7 @@
     },
     "runId": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{15,127}$"
+      "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}$"
     },
     "digest": {
       "type": "string",
@@ -224,7 +224,7 @@
         "path": {
           "type": "string",
           "maxLength": 4096,
-          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
+          "pattern": "^(?!/)(?![\\s\\S]*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
         },
         "digest": {
           "$ref": "#/$defs/digest"

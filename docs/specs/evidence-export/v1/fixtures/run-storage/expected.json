@@ -24,7 +24,7 @@
       ],
       "plan": {
         "digest": "sha256:59d398c3dd2b35fcf92a2ed24687f8dc0e17c34175d1ae7b35800cffe49c8f75",
-        "recordDigest": "sha256:63f1a3312a3a1ed42559c83226a76df805a5618420db4c84a5591cf89c835a5a",
+        "recordDigest": "sha256:e8f24259d636102d971ebb911adaef2e90dc40674dcb22ed6ab44ac325a1ded6",
         "unchanged": true,
         "engine": {
           "name": "opentofu",
@@ -108,7 +108,7 @@
       ],
       "evidence": {
         "files": 7,
-        "digest": "sha256:37795d4f5f15956b656ca83348821a128187e7ce19bb854d792659846da8b623"
+        "digest": "sha256:7e4441508f86d5e2a74ea907c52c98b2b3790c92b9797dbf293808f96c4b4574"
       }
     },
     {
@@ -155,12 +155,22 @@
           "operation": "apply",
           "state": "inspection-required",
           "startedAt": "2026-12-02T10:00:00Z",
-          "finishedAt": "2026-12-02T10:00:30Z"
+          "finishedAt": "2026-12-02T10:00:30Z",
+          "exitCode": -1,
+          "ainfra": {
+            "version": "1.0.0",
+            "executableDigest": "sha256:f867409f49e61e5ebc904c3641c309ff7998467005022f2373b9ed655edc0b9f"
+          },
+          "engine": {
+            "name": "opentofu",
+            "version": "1.10.6",
+            "executableDigest": "sha256:cc52e9ceb39eabd803ce34abace35a582f9869d00844af61740120b0f42bdc81"
+          }
         }
       ],
       "evidence": {
-        "files": 5,
-        "digest": "sha256:8bf2b3f2a55307b3e37b101e21f87c332a4162f6f8fe343173f4570be36e8450"
+        "files": 6,
+        "digest": "sha256:4a8bab311b08b4f2ae4bc04b29c2144adc5606bbc9832f23fb3482694d7e5157"
       }
     },
     {
@@ -223,6 +233,26 @@
     },
     {
       "id": "20261209T090000Z-0123456789abcdef0123456789abcdef",
+      "reason": "invalid-record"
+    },
+    {
+      "id": "20261211T090000Z-0123456789abcdef0123456789abcdef",
+      "reason": "invalid-record"
+    },
+    {
+      "id": "20261212T090000Z-0123456789abcdef0123456789abcdef",
+      "reason": "invalid-events"
+    },
+    {
+      "id": "20261213T090000Z-0123456789abcdef0123456789abcdef",
+      "reason": "invalid-events"
+    },
+    {
+      "id": "20261214T090000Z-0123456789abcdef0123456789abcdef",
+      "reason": "invalid-record"
+    },
+    {
+      "id": "20261215T090000Z-0123456789abcdef0123456789abcdef",
       "reason": "invalid-record"
     }
   ]

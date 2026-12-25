@@ -17,7 +17,7 @@
       "digest": "sha256:594e519ae499312b29433b7dd8a97ff068defcba9755b6d5d00e84c524d67b06"
     },
     {
-      "path": "inputs\\a.tfvars",
+      "path": "inputs/AGE-SECRET-KEY-1.txt",
       "digest": "sha256:ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
     }
   ],

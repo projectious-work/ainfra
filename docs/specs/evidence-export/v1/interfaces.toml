@@ -17,8 +17,9 @@ patterns = [
   'github_pat_[A-Za-z0-9_]{20,}',
   'glpat-[A-Za-z0-9_-]{16,}',
   'xox[a-z]-[A-Za-z0-9-]{8,}',
-  'sk-[A-Za-z0-9_-]{20,}',
-  'hv[bs]\.[A-Za-z0-9_-]{20,}',
+  '(?:^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}',
+  'hv[bsr]\.[A-Za-z0-9_-]{20,}',
+  '(?:^|[^A-Za-z0-9])[sbr]\.[A-Za-z0-9]{24,}',
   'AGE-SECRET-KEY-1',
   'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}',
   '[Bb]earer +[A-Za-z0-9._~+/=-]{8,}',
@@ -248,6 +249,72 @@ expect = "AINFRA-E7110"
 export = "changed-outcome"
 policy = "unsigned-allowed"
 expect = "AINFRA-E7110"
+
+# rule 2
+[[case]]
+export = "exponent-number"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 3
+[[case]]
+export = "bidirectional-text"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 3
+[[case]]
+export = "lone-surrogate"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 4
+[[case]]
+export = "year-zero"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 9
+[[case]]
+export = "invalid-utf8"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 9
+[[case]]
+export = "byte-order-mark"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# rule 1 for the envelope
+[[case]]
+export = "envelope-duplicate"
+policy = "signed"
+expect = "AINFRA-E7110"
+
+# Base64 in EVX-053
+[[case]]
+export = "envelope-line-break"
+policy = "signed"
+expect = "AINFRA-E7110"
+
+# Base64 in EVX-053
+[[case]]
+export = "envelope-unused-bits"
+policy = "signed"
+expect = "AINFRA-E7110"
+
+# EVX-004
+[[case]]
+export = "other-predicate-type"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7110"
+
+# Exported 6 minutes after the time of verification
+[[case]]
+export = "future"
+policy = "unsigned-allowed"
+expect = "AINFRA-E7112"
 
 # EVX-052, check 2
 [[case]]
