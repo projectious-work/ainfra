@@ -41,8 +41,9 @@ func newDirectory(directory, working string) (string, error) {
 	return destination, nil
 }
 
-// writeDirectory makes the complete directory visible in one step.
-func writeDirectory(destination, prefix string, files []documentFile) (err error) {
+// writeDirectory makes the complete directory visible in one step. It calls
+// prepare, which can still set contents, once the parent proved to be writable.
+func writeDirectory(destination, prefix string, files []documentFile, prepare func() error) (err error) {
 	staging, err := os.MkdirTemp(filepath.Dir(destination), prefix)
 	if err != nil {
 		return fmt.Errorf("%w: its parent is not a writable directory", errDestination)
@@ -52,6 +53,11 @@ func writeDirectory(destination, prefix string, files []documentFile) (err error
 			err = errors.Join(err, os.RemoveAll(staging))
 		}
 	}()
+	if prepare != nil {
+		if err := prepare(); err != nil {
+			return err
+		}
+	}
 	for _, file := range files {
 		if *file.contents == nil {
 			continue

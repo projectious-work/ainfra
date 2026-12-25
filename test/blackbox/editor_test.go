@@ -18,6 +18,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/projectious-work/ainfra/internal/contracts"
 )
 
 const (
@@ -171,7 +173,14 @@ func TestSchemaExport(t *testing.T) {
 	}
 	bundle := regexp.MustCompile(`(?s)\[bundle\]\nfiles = \[\n(.+?)\n\]`).
 		FindStringSubmatch(readFile(t, filepath.Join(editorSpecification, "interfaces.toml")))[1]
-	want := regexp.MustCompile(`[a-z.-]+\.json`).FindAllString(bundle, -1)
+	// Later specifications add schemas, but the published ones stay.
+	want := append(contracts.Schemas(), contracts.SchemaCatalogName)
+	slices.Sort(want)
+	for _, name := range regexp.MustCompile(`[a-z.-]+\.json`).FindAllString(bundle, -1) {
+		if !slices.Contains(want, name) {
+			t.Errorf("%s is missing in the bundle", name)
+		}
+	}
 	entries, err := os.ReadDir(destination)
 	if err != nil || !slices.Equal(names, want) || len(entries) != len(want) {
 		t.Fatalf("files = %v, want %v; %d entries: %v", names, want, len(entries), err)

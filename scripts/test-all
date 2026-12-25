@@ -15,6 +15,7 @@ run go test -coverprofile=coverage.out ./...
 run scripts/test-container-gate
 run python3 test/licence_check_test.py
 run uv run --frozen --offline python test/handover_verifier_test.py
+run uv run --frozen --offline python test/evidence_verifier_test.py
 run uv run --frozen --offline python test/catalog_verifier_test.py
 run scripts/test-install.sh
 

@@ -43,7 +43,9 @@ type Settings struct {
 	// SigningProfile names the credential profile with the key that signs
 	// target handovers. Without it, handovers are unsigned.
 	SigningProfile string
-	Catalog        Catalog
+	// EvidenceSigningProfile does the same for evidence exports.
+	EvidenceSigningProfile string
+	Catalog                Catalog
 	// Policy holds the checks that decide before a plan or a change.
 	Policy policy.Checks
 }

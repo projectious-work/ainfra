@@ -57,6 +57,10 @@ const (
 	CommandTargetExport Command = "target.export"
 	// CommandTargetVerify identifies the verification of a target handover.
 	CommandTargetVerify Command = "target.verify"
+	// CommandEvidenceExport identifies the export of recorded evidence.
+	CommandEvidenceExport Command = "evidence.export"
+	// CommandEvidenceVerify identifies the verification of exported evidence.
+	CommandEvidenceVerify Command = "evidence.verify"
 	// CommandCatalogBuild identifies the creation of a template catalog.
 	CommandCatalogBuild Command = "catalog.build"
 	// CommandCatalogVerify identifies the verification of a template catalog.
@@ -398,6 +402,36 @@ type TargetVerification struct {
 type TargetSummary struct {
 	Name         string   `json:"name"`
 	Capabilities []string `json:"capabilities"`
+}
+
+// EvidenceExport is the semantic result of exporting recorded evidence.
+type EvidenceExport struct {
+	Deployment Deployment       `json:"deployment"`
+	Directory  string           `json:"directory"`
+	Selection  string           `json:"selection"`
+	Signed     bool             `json:"signed"`
+	Runs       EvidenceRuns     `json:"runs"`
+	Documents  []TargetDocument `json:"documents"`
+}
+
+// EvidenceRuns counts the runs of an export by outcome.
+type EvidenceRuns struct {
+	Planned    int `json:"planned"`
+	Succeeded  int `json:"succeeded"`
+	Failed     int `json:"failed"`
+	Unknown    int `json:"unknown"`
+	Unreadable int `json:"unreadable"`
+}
+
+// EvidenceVerification is the semantic result of a successful verification.
+// It states what ainfra recorded, not that the record is complete.
+type EvidenceVerification struct {
+	Deployment string       `json:"deployment"`
+	ExportedAt string       `json:"exportedAt"`
+	Selection  string       `json:"selection"`
+	Trust      string       `json:"trust"`
+	Signers    []string     `json:"signers"`
+	Runs       EvidenceRuns `json:"runs"`
 }
 
 // CatalogBuild is the semantic result of building a template catalog.

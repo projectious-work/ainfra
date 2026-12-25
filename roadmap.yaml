@@ -253,7 +253,9 @@ groups:
           Export sanitized and attributable deployment evidence for audits and
           support without exporting plans, state, credentials, or sensitive
           output.
-        status: idea
+        status: in_progress
+        specs: [evidence-export@v1]
+        devNote: docs/dev-notes/18-operational-evidence-export.md
       - id: "19"
         kind: phase
         title: Authoring and editor integration

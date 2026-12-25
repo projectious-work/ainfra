@@ -13,6 +13,7 @@ import (
 	"github.com/projectious-work/ainfra/internal/app"
 	"github.com/projectious-work/ainfra/internal/contracts"
 	"github.com/projectious-work/ainfra/internal/diagnostic"
+	"github.com/projectious-work/ainfra/internal/evidenceexport"
 	operational "github.com/projectious-work/ainfra/internal/logging"
 	"github.com/projectious-work/ainfra/internal/output"
 )
@@ -118,6 +119,9 @@ type InventoryResult = Envelope[app.MCPRetainedInventory]
 
 // TargetExportResult is the versioned target description of one run.
 type TargetExportResult = Envelope[app.MCPTargetExport]
+
+// EvidenceExportResult is the versioned evidence statement of one run.
+type EvidenceExportResult = Envelope[app.MCPEvidenceExport]
 
 // ReconciliationPlanInput is closed because the project and planner registry
 // are fixed at server startup.
@@ -444,6 +448,24 @@ func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requ
 			return nil, InventoryResult{APIVersion: output.APIVersion,
 				Tool: "ainfra_inventory_read", OK: true, Result: &result,
 				Diagnostics: []diagnostic.Diagnostic{}}, nil
+		})
+	addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra_evidence_export",
+		Description: "Describe what ainfra recorded about one run, without plan, engine output, addresses, or a signature.",
+		Annotations: &mcp.ToolAnnotations{Title: "export ainfra evidence", ReadOnlyHint: true,
+			IdempotentHint: true, OpenWorldHint: boolPointer(false)}},
+		func(ctx context.Context, _ *mcp.CallToolRequest, input RetainedArtifactInput) (*mcp.CallToolResult,
+			EvidenceExportResult, error) {
+			result, err := session.ExportEvidence(ctx, input.RunID)
+			if err != nil {
+				return &mcp.CallToolResult{IsError: true}, EvidenceExportResult{
+					APIVersion: output.APIVersion, Tool: "ainfra_evidence_export", OK: false,
+					Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: evidenceexport.CodeStorage,
+						Severity: diagnostic.SeverityError, Message: err.Error(), Component: "evidence",
+						NextAction: "Check the run storage of this deployment."}),
+				}, nil
+			}
+			return nil, EvidenceExportResult{APIVersion: output.APIVersion, Tool: "ainfra_evidence_export",
+				OK: true, Result: &result, Diagnostics: []diagnostic.Diagnostic{}}, nil
 		})
 	if session.CapabilityEnabled(app.MCPPlanningCapability) {
 		addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra_reconciliation_plan",

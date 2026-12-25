@@ -82,7 +82,7 @@ func ExportTarget(ctx context.Context, request TargetExportRequest, options Plan
 		return output.TargetExport{}, err
 	}
 	// The key is the last thing to obtain, after every check that can refuse.
-	key, err := signingKey(ctx, deployment, settings, options)
+	key, err := signingKey(ctx, settings.SigningProfile, deployment, settings, options)
 	if err != nil {
 		return output.TargetExport{}, err
 	}
@@ -104,8 +104,12 @@ func ExportTarget(ctx context.Context, request TargetExportRequest, options Plan
 }
 
 func targetDocuments(files handover.Files) []output.TargetDocument {
+	return exportedDocuments(handoverFiles(&files))
+}
+
+func exportedDocuments(files []documentFile) []output.TargetDocument {
 	documents := []output.TargetDocument{}
-	for _, file := range handoverFiles(&files) {
+	for _, file := range files {
 		if *file.contents != nil {
 			documents = append(documents, output.TargetDocument{Name: file.name, Digest: handover.Hash(*file.contents)})
 		}
@@ -442,16 +446,16 @@ func (draft *handoverDraft) retain() error {
 }
 
 // signingKey obtains the configured key, or nil when signing is off.
-func signingKey(ctx context.Context, deployment project.Deployment, settings config.Settings,
+func signingKey(ctx context.Context, profile string, deployment project.Deployment, settings config.Settings,
 	options PlanHostOptions,
 ) (ed25519.PrivateKey, error) {
-	if settings.SigningProfile == "" {
+	if profile == "" {
 		return nil, nil
 	}
 	if err := checkCredentialConfiguration(deployment, settings.Credentials); err != nil {
 		return nil, err
 	}
-	value, err := signingValue(ctx, settings.SigningProfile, deployment.Target.Root, settings, options)
+	value, err := signingValue(ctx, profile, deployment.Target.Root, settings, options)
 	if errors.Is(err, credential.ErrDynamic) {
 		return nil, handover.Fail(handover.CodeKey, "the signing profile must not use a dynamic secret")
 	}
@@ -493,7 +497,7 @@ func exportDestination(directory, working string, forbidden ...string) (string, 
 
 // writeHandover makes the complete directory visible in one step.
 func writeHandover(destination string, files handover.Files) error {
-	err := writeDirectory(destination, ".ainfra-handover-", handoverFiles(&files))
+	err := writeDirectory(destination, ".ainfra-handover-", handoverFiles(&files), nil)
 	if errors.Is(err, errDestination) {
 		return handover.Fail(handover.CodeDestination, "%s", err)
 	}
@@ -508,8 +512,8 @@ func VerifyTarget(request TargetVerifyRequest, options PlanHostOptions) (output.
 	if err != nil {
 		return output.TargetVerification{}, err
 	}
-	files, err := readHandoverDirectory(directory)
-	if err != nil {
+	var files handover.Files
+	if err := readExport(directory, handoverFiles(&files)); err != nil {
 		return output.TargetVerification{}, err
 	}
 	now := time.Now
@@ -542,24 +546,23 @@ func readPolicy(path, directory string) (handover.Policy, error) {
 	return handover.ParsePolicy(contents)
 }
 
-func readHandoverDirectory(directory string) (handover.Files, error) {
-	invalid := func(format string, arguments ...any) (handover.Files, error) {
-		return handover.Files{}, handover.Fail(handover.CodeInvalid, format, arguments...)
+// readExport reads a directory that contains exactly the expected files.
+func readExport(directory string, expected []documentFile) error {
+	invalid := func(format string, arguments ...any) error {
+		return handover.Fail(handover.CodeInvalid, format, arguments...)
 	}
 	entries, err := os.ReadDir(directory)
 	if err != nil {
-		return invalid("the handover directory cannot be read")
+		return invalid("the directory cannot be read")
 	}
 	root, err := os.OpenRoot(directory)
 	if err != nil {
-		return invalid("the handover directory cannot be read")
+		return invalid("the directory cannot be read")
 	}
 	defer func() { _ = root.Close() }()
-	var files handover.Files
-	expected := handoverFiles(&files)
 	for _, entry := range entries {
 		if !slices.ContainsFunc(expected, func(file documentFile) bool { return file.name == entry.Name() }) {
-			return invalid("the handover contains an unexpected file")
+			return invalid("the directory contains an unexpected file")
 		}
 	}
 	for _, file := range expected {
@@ -570,5 +573,5 @@ func readHandoverDirectory(directory string) (handover.Files, error) {
 			return invalid("%s is missing, not a regular file, or too large", file.name)
 		}
 	}
-	return files, nil
+	return nil
 }

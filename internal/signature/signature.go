@@ -90,20 +90,29 @@ func Read(contents []byte, payloadType string) (*Envelope, error) {
 		return nil, errors.New("the payload type or the number of signatures is not supported")
 	}
 	var err error
-	if envelope.payload, err = base64.StdEncoding.Strict().DecodeString(envelope.Payload); err != nil || len(envelope.payload) == 0 {
+	if envelope.payload, err = decodeBase64(envelope.Payload); err != nil || len(envelope.payload) == 0 {
 		return nil, errors.New("the payload is not valid base64")
 	}
 	for _, signature := range envelope.Signatures {
 		if signature.KeyID != nil && len(*signature.KeyID) > 256 {
 			return nil, errors.New("a key ID is too long")
 		}
-		decoded, err := base64.StdEncoding.Strict().DecodeString(signature.Sig)
+		decoded, err := decodeBase64(signature.Sig)
 		if err != nil || len(decoded) == 0 {
 			return nil, errors.New("a signature is not valid base64")
 		}
 		envelope.signatures = append(envelope.signatures, decoded)
 	}
 	return &envelope, nil
+}
+
+// decodeBase64 accepts only the canonical form. The decoder of the standard
+// library skips line breaks.
+func decodeBase64(text string) ([]byte, error) {
+	if strings.ContainsAny(text, "\r\n") {
+		return nil, errors.New("base64 contains a line break")
+	}
+	return base64.StdEncoding.Strict().DecodeString(text)
 }
 
 // Covers reports whether the envelope contains exactly this document.

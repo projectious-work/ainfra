@@ -43,7 +43,9 @@
         "schema.export",
         "completion",
         "catalog.build",
-        "catalog.verify"
+        "catalog.verify",
+        "evidence.export",
+        "evidence.verify"
       ]
     },
     "ok": {
@@ -142,6 +144,12 @@
     },
     {
       "$ref": "#/$defs/catalogVerifyEnvelope"
+    },
+    {
+      "$ref": "#/$defs/evidenceExportEnvelope"
+    },
+    {
+      "$ref": "#/$defs/evidenceVerifyEnvelope"
     }
   ],
   "$defs": {
@@ -668,7 +676,10 @@
             "editor.serve",
             "catalog",
             "catalog.build",
-            "catalog.verify"
+            "catalog.verify",
+            "evidence",
+            "evidence.export",
+            "evidence.verify"
           ]
         },
         "usage": {
@@ -940,7 +951,11 @@
     "templateIdentity": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["version", "resolvedRevision", "contentDigest"],
+      "required": [
+        "version",
+        "resolvedRevision",
+        "contentDigest"
+      ],
       "properties": {
         "name": {
           "type": "string",
@@ -962,7 +977,12 @@
     "templateFinding": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "subject", "action", "message"],
+      "required": [
+        "id",
+        "subject",
+        "action",
+        "message"
+      ],
       "properties": {
         "id": {
           "enum": [
@@ -990,7 +1010,11 @@
           "minLength": 1
         },
         "action": {
-          "enum": ["required", "review", "none"]
+          "enum": [
+            "required",
+            "review",
+            "none"
+          ]
         },
         "message": {
           "type": "string",
@@ -1005,10 +1029,19 @@
     "templateUpgrade": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["comparison", "from", "to", "ready", "findings"],
+      "required": [
+        "comparison",
+        "from",
+        "to",
+        "ready",
+        "findings"
+      ],
       "properties": {
         "comparison": {
-          "enum": ["complete", "candidate-only"]
+          "enum": [
+            "complete",
+            "candidate-only"
+          ]
         },
         "from": {
           "$ref": "#/$defs/templateIdentity"
@@ -2130,6 +2163,205 @@
                           "minLength": 1
                         }
                       }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "evidenceExportEnvelope": {
+      "properties": {
+        "command": {
+          "const": "evidence.export"
+        },
+        "result": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "deployment",
+                "directory",
+                "selection",
+                "signed",
+                "runs",
+                "documents"
+              ],
+              "properties": {
+                "deployment": {
+                  "$ref": "#/$defs/deployment"
+                },
+                "directory": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "selection": {
+                  "enum": [
+                    "all",
+                    "selected"
+                  ]
+                },
+                "signed": {
+                  "type": "boolean"
+                },
+                "runs": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "planned",
+                    "succeeded",
+                    "failed",
+                    "unknown",
+                    "unreadable"
+                  ],
+                  "properties": {
+                    "planned": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "succeeded": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "failed": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "unknown": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "unreadable": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  }
+                },
+                "documents": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "name",
+                      "digest"
+                    ],
+                    "properties": {
+                      "name": {
+                        "enum": [
+                          "evidence.json",
+                          "evidence.dsse.json"
+                        ]
+                      },
+                      "digest": {
+                        "$ref": "#/$defs/digest"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "evidenceVerifyEnvelope": {
+      "properties": {
+        "command": {
+          "const": "evidence.verify"
+        },
+        "result": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "deployment",
+                "exportedAt",
+                "selection",
+                "trust",
+                "signers",
+                "runs"
+              ],
+              "properties": {
+                "deployment": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{1,62}$"
+                },
+                "exportedAt": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+                },
+                "selection": {
+                  "enum": [
+                    "all",
+                    "selected"
+                  ]
+                },
+                "trust": {
+                  "enum": [
+                    "signed",
+                    "unsigned"
+                  ]
+                },
+                "signers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{1,62}$"
+                  }
+                },
+                "runs": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "planned",
+                    "succeeded",
+                    "failed",
+                    "unknown",
+                    "unreadable"
+                  ],
+                  "properties": {
+                    "planned": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "succeeded": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "failed": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "unknown": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "unreadable": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
                     }
                   }
                 }

@@ -146,6 +146,24 @@ func Render(writer io.Writer, envelope Envelope, options RenderOptions) error { 
 		_, err := io.WriteString(writer, text+
 			"This confirms what the producer recorded. It does not prove that the infrastructure still exists unchanged.\n")
 		return err
+	case EvidenceExport:
+		state := "not signed"
+		if result.Signed {
+			state = "signed"
+		}
+		_, err := fmt.Fprintf(writer, "exported evidence of %s\ndirectory %s\n%s\n%s", result.Deployment.Name,
+			result.Directory, state, evidenceRuns(result.Runs))
+		return err
+	case EvidenceVerification:
+		trust := result.Trust
+		if len(result.Signers) > 0 {
+			trust += " by " + strings.Join(result.Signers, ", ")
+		}
+		_, err := fmt.Fprintf(writer, "verified evidence of %s\ntrust %s\nexported %s\nselection %s\n%s"+
+			"This confirms what ainfra recorded. It does not prove that the record is complete "+
+			"or that the infrastructure is in this state now.\n",
+			result.Deployment, trust, result.ExportedAt, result.Selection, evidenceRuns(result.Runs))
+		return err
 	case Template:
 		state := "unchanged"
 		if result.Changed {
@@ -286,6 +304,12 @@ func Render(writer io.Writer, envelope Envelope, options RenderOptions) error { 
 	default:
 		return fmt.Errorf("render unsupported result for %s", envelope.Command)
 	}
+}
+
+func evidenceRuns(runs EvidenceRuns) string {
+	return fmt.Sprintf("runs: %d planned, %d succeeded, %d failed, %d with unknown outcome, %d unreadable\n"+
+		"Succeeded covers the stages that ran, which can be fewer than a complete deployment has.\n",
+		runs.Planned, runs.Succeeded, runs.Failed, runs.Unknown, runs.Unreadable)
 }
 
 func upgradeText(upgrade TemplateUpgrade) string {

@@ -219,7 +219,7 @@ func (files Files) Read() (Content, error) {
 		return Content{}, Fail(CodeInvalid, "%s is invalid: %s", ProvenanceFile, err)
 	}
 	if files.Envelope != nil {
-		if content.envelope, err = signature.Read(files.Envelope, payloadType); err != nil {
+		if content.envelope, err = ReadEnvelope(files.Envelope); err != nil {
 			return Content{}, Fail(CodeInvalid, "%s is invalid: %s", EnvelopeFile, err)
 		}
 	}
