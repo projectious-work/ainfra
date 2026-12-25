@@ -1,0 +1,6 @@
+slug = "aws-kubernetes-baseline"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["ainfra@v2"]
+roadmap = ["14"]
