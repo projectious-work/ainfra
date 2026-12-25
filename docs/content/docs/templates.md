@@ -126,6 +126,11 @@ the inventory. Version 1 stays supported. See
 [schema](https://github.com/projectious-work/ainfra/blob/main/docs/specs/target-handover/v1/schemas/standard-output.schema.json)
 for all fields.
 
+## Updates
+
+See [Template Updates](/docs/template-updates/#for-template-authors) for version
+numbers, deprecated variables, and `ainfra template migrate`.
+
 ## Documentation contract
 
 `docs/variables.md` contains these H2 sections, in order: **OpenTofu
