@@ -96,7 +96,7 @@ func TestBoundedToolHandlerEmitsCorrelatedAuditEvents(t *testing.T) {
 	limiter := newRequestLimiter(1)
 	limiter.audit = newRequestAudit(&logger,
 		func() time.Time { return time.Unix(0, 0) }, "example")
-	handler := boundedToolHandler(limiter, "ainfra.output.read",
+	handler := boundedToolHandler(limiter, "ainfra_output_read",
 		func(context.Context, *mcp.CallToolRequest, RetainedArtifactInput) (*mcp.CallToolResult,
 			struct{}, error) {
 			return &mcp.CallToolResult{IsError: true}, struct{}{}, nil
@@ -116,7 +116,7 @@ func TestBoundedToolHandlerEmitsCorrelatedAuditEvents(t *testing.T) {
 	}
 	if started.Message != "request started" || finished.Message != "request failed" ||
 		started.RequestID == "" || finished.RequestID != started.RequestID ||
-		started.Command != "ainfra.output.read" || started.Deployment != "example" ||
+		started.Command != "ainfra_output_read" || started.Deployment != "example" ||
 		started.RunID != runID || finished.Level != "error" {
 		t.Fatalf("unexpected audit events: start=%+v finish=%+v", started, finished)
 	}
@@ -139,7 +139,7 @@ func TestBoundedToolHandlerCorrelatesCreatedPlanOnFinish(t *testing.T) {
 	limiter.audit = newRequestAudit(&logger,
 		func() time.Time { return time.Unix(0, 0) }, "example")
 	const runID = "20260816T120000Z-0123456789abcdef"
-	handler := boundedToolHandler(limiter, "ainfra.plan.create",
+	handler := boundedToolHandler(limiter, "ainfra_plan_create",
 		func(context.Context, *mcp.CallToolRequest, CreatePlanInput) (*mcp.CallToolResult,
 			CreatePlanResult, error) {
 			return nil, CreatePlanResult{Result: &output.Plan{RunID: runID}}, nil

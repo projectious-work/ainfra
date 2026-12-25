@@ -228,16 +228,16 @@ func TestPolicyChecksKeepTheApprovalOverMCP(t *testing.T) {
 	operator := d.serve(t, ctx, d.environment, "--project", d.root, "--capability", "planning",
 		"--capability", "deployment", "--authorization-trust", approver.TrustPath)
 	check.answer(t, policyDeny)
-	operator.Refuse("ainfra.plan.create", map[string]any{"intent": "apply"}, "AINFRA-E8211")
+	operator.Refuse("ainfra_plan_create", map[string]any{"intent": "apply"}, "AINFRA-E8211")
 	check.answer(t, policyAllow)
 	var saved mcptest.Identity
-	operator.Must("ainfra.plan.create", map[string]any{"intent": "apply"}, &saved)
+	operator.Must("ainfra_plan_create", map[string]any{"intent": "apply"}, &saved)
 	approval := approver.Approve(d.root, "apply", saved.RunID, saved.PlanDigest)
 	check.answer(t, policyDeny)
-	operator.Refuse("ainfra.apply.execute", approval, "AINFRA-E8211")
+	operator.Refuse("ainfra_apply_execute", approval, "AINFRA-E8211")
 	d.requireResources(t, map[string]int{})
 	check.answer(t, policyAllow)
-	operator.Must("ainfra.apply.execute", approval, nil)
+	operator.Must("ainfra_apply_execute", approval, nil)
 	d.requireResources(t, map[string]int{"firewalls": 1, "networks": 1, "placement_groups": 1, "servers": 3, "ssh_keys": 1})
 }
 

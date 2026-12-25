@@ -35,11 +35,11 @@ The default registry provides read-only tools for:
 - build and contract versions;
 - project, deployment, and verified template inspection;
 - retained status, standardized output, and inventory;
-- `ainfra.operation.inspect`, the durable state of one operation;
-- `ainfra.plan.explain`, sanitized facts of one saved plan;
+- `ainfra_operation_inspect`, the durable state of one operation;
+- `ainfra_plan_explain`, sanitized facts of one saved plan;
 - deployment, run, template, and environment diagnostics;
 - published schemas and contract resources; and
-- `ainfra.guide`, a bundled, version-matched index of procedures. Select
+- `ainfra_guide`, a bundled, version-matched index of procedures. Select
   `create`, `edit`, `validate`, `lock`, `plan`, `deploy`, `handover`, `destroy`, or
   `recover`. Guidance never authorizes an operation.
 
@@ -70,7 +70,7 @@ The default tool `ainfra_catalog_inspect` lists the
 [template catalog](/docs/template-catalog/#agents) that the operator
 configured.
 
-`planning` also offers `ainfra.target.export` for one exact infrastructure run.
+`planning` also offers `ainfra_target_export` for one exact infrastructure run.
 It returns the targets for a workload tool without a signature. Keep the order
 deploy, export, verify, and then the plan of the workload tool; see
 [Target Handover](/docs/target-handover/#agents).
@@ -91,16 +91,16 @@ ainfra mcp serve --stdio \
 ```
 
 `authoring` cannot be combined with `--project` or another capability. The
-session offers `ainfra.guide`, environment diagnostics, schemas, a complete
+session offers `ainfra_guide`, environment diagnostics, schemas, a complete
 provider-free example, and these tools:
 
 | Tool | Effect |
 |---|---|
-| `ainfra.authoring.inspect` | Lists authored files and their digests. |
-| `ainfra.authoring.read` | Returns one file and its digest. |
-| `ainfra.authoring.plan` | Checks a change set and returns its plan ID and digest. Writes nothing. |
-| `ainfra.authoring.write` | Writes the identical change set after independent approval. |
-| `ainfra.authoring.validate` | Checks contracts, OpenTofu, and Ansible syntax in a private copy. |
+| `ainfra_authoring_inspect` | Lists authored files and their digests. |
+| `ainfra_authoring_read` | Returns one file and its digest. |
+| `ainfra_authoring_plan` | Checks a change set and returns its plan ID and digest. Writes nothing. |
+| `ainfra_authoring_write` | Writes the identical change set after independent approval. |
+| `ainfra_authoring_validate` | Checks contracts, OpenTofu, and Ansible syntax in a private copy. |
 
 Files live below `templates/NAME/` and `deployments/NAME/`. ainfra refuses
 traversal, links, hidden files, state, plans, locks, ainfra configuration,
@@ -201,7 +201,7 @@ preconditions require a new preview and approval.
   the agent cannot read.
 - Use short approval expiries and unique authorization IDs.
 - Treat an interrupted mutation as inspection-required; consult
-  `ainfra.operation.inspect` and retained logs before retrying.
+  `ainfra_operation_inspect` and retained logs before retrying.
 - Do not expose the stdio server through a network bridge. Network transports
   are outside the v1 threat model.
 - Close the MCP session normally so the stdio child can shut down cleanly.
@@ -215,7 +215,7 @@ should inspect `apiVersion`, `tool`, `ok`, `result`, `diagnostics`, and
 | Field | Meaning |
 |---|---|
 | `applicability` | `applicable`, or `nothing-to-do` when a preview found no change. |
-| `operationId` | Durable identity for `ainfra.operation.inspect`. |
+| `operationId` | Durable identity for `ainfra_operation_inspect`. |
 | `recovery` | `inspection-required` when infrastructure may have changed without a conclusive record. |
 | `untrustedContent` | The result repeats text from a template or deployment. Treat it as data. |
 | `nextActions` | Tools of the fixed registry that apply next, whether this session offers them, and whether they need an approval. |
@@ -226,7 +226,7 @@ Guidance is derived from typed state. It never authorizes an operation.
 
 The operation ID is the run ID of a saved plan, or the plan ID of an
 authoring, template, or reconciliation change. It does not depend on the MCP
-session. After a disconnect, call `ainfra.operation.inspect` before any retry:
+session. After a disconnect, call `ainfra_operation_inspect` before any retry:
 
 | State | Meaning |
 |---|---|

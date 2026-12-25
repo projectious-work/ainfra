@@ -172,7 +172,7 @@ tool with them.
 
 ## Agents
 
-With the capability `planning`, an MCP client can call `ainfra.target.export`
+With the capability `planning`, an MCP client can call `ainfra_target_export`
 with an exact `runId`. It returns the content of `target.json` and the digests.
 It creates no directory and never signs. The order is the same: deploy, export,
 verify, and then the plan of the workload tool. For a signed handover, the
