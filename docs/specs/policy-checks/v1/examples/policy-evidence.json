@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "gate": "plan",
+  "gate": "apply",
   "check": "company-rules",
   "startedAt": "2026-12-25T07:00:03Z",
   "finishedAt": "2026-12-25T07:00:04Z",

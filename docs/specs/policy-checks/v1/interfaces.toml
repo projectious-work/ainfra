@@ -11,6 +11,11 @@ field = "policyChecks"
 schema = "schemas/config.schema.json"
 
 [[document]]
+path = "result of ainfra doctor environment"
+field = "result.effectiveConfiguration.values.policyChecks"
+schema = "schemas/machine-output.schema.json"
+
+[[document]]
 path = "standard input of the program"
 schema = "schemas/policy-input.schema.json"
 
@@ -56,7 +61,7 @@ meaning = "A policy check denied the operation."
 [[diagnostic]]
 code = "AINFRA-E8212"
 exit = 1
-meaning = "A policy check gave no valid decision."
+meaning = "A policy check gave no valid decision, or its decision could not be recorded."
 
 [[diagnostic]]
 code = "AINFRA-E8213"

@@ -40,8 +40,8 @@ opa eval --stdin-input --format=raw --data /etc/ainfra/rules.rego data.ainfra.de
 3. **No answer means no.** A missing program, a timeout, or an invalid answer
    stops the operation.
 4. **No switch to ignore a check.** In an emergency, the operator changes the
-   own configuration. The gate `destroy` is separate, so that a rule does not
-   block a teardown by accident.
+   own configuration. The gate `destroy` is separate. The gate `plan` also sees
+   destroy plans, so a rule that must not block a teardown tests `intent`.
 
 ## Limits
 

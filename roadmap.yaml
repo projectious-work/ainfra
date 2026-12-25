@@ -279,7 +279,8 @@ groups:
           Pass sanitized manifests or plan summaries to an external policy
           engine at explicit lifecycle gates and enforce its result without
           owning a policy language.
-        status: idea
+        status: planned
+        specs: [policy-checks@v1]
       - id: "22"
         kind: phase
         title: Deployment-set coordination

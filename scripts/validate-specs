@@ -54,7 +54,7 @@ HANDOVER_INVALID = [
 POLICY = "docs/specs/policy-checks/v1"
 POLICY_VALID = [
     ("config", [f"{POLICY}/examples/config.yaml"]),
-    ("policy-input", [f"{POLICY}/examples/policy-input.json"]),
+    ("policy-input", [f"{POLICY}/examples/policy-input*.json"]),
     ("policy-decision", [f"{POLICY}/examples/policy-decision-*.json"]),
     ("policy-evidence", [f"{POLICY}/examples/policy-evidence.json"]),
 ]
