@@ -1,6 +1,6 @@
 #!/bin/sh
-# Run the infrastructure lifecycle tests against the simulated APIs of Hetzner
-# and Google Compute Engine, and the credential tests against a simulated
+# Run the infrastructure lifecycle tests against the simulated APIs of Hetzner,
+# AWS, and Google Compute Engine, and the credential tests against a simulated
 # OpenBao and the real sops.
 # Extra arguments go to go test, for example: scripts/test-infra -v -run Rate
 set -eu
@@ -8,7 +8,7 @@ set -eu
 repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$repo_root"
 
-for tool in tofu sops age-keygen; do
+for tool in tofu sops age-keygen uv; do
   if ! command -v "$tool" >/dev/null 2>&1; then
     echo "$tool is required in PATH." >&2
     exit 1

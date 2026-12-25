@@ -98,8 +98,8 @@ func (f *fixture) evidenceSchemas(directory string) {
 	}
 }
 
-// snapshot describes every file below the roots with its mode and content.
-func (f *fixture) snapshot(roots ...string) string {
+// treeSnapshot describes every file below the roots with its mode and content.
+func (f *fixture) treeSnapshot(roots ...string) string {
 	f.t.Helper()
 	var all strings.Builder
 	for _, root := range roots {
@@ -171,9 +171,9 @@ func TestEvidenceCoversRunsInEveryState(t *testing.T) {
 	want[destroyed] = "destroy succeeded destroy=succeeded"
 
 	f.forget()
-	before := f.snapshot(f.runs(), f.project)
+	before := f.treeSnapshot(f.runs(), f.project)
 	statement, text := f.exported("evidence")
-	if f.snapshot(f.runs(), f.project) != before || f.children("") != "" {
+	if f.treeSnapshot(f.runs(), f.project) != before || f.children("") != "" {
 		t.Errorf("the export changed something or started %q", f.children(""))
 	}
 	if len(statement.Predicate.Runs) != len(want) || len(statement.Predicate.UnreadableRuns) != 0 ||
@@ -369,7 +369,7 @@ func TestEvidenceNamesApprovals(t *testing.T) {
 	}
 
 	// An agent without any capability reads the same facts and writes nothing.
-	before := f.snapshot(f.runs(), f.project)
+	before := f.treeSnapshot(f.runs(), f.project)
 	var single struct{ Statement evidence }
 	client.Must("ainfra_evidence_export", map[string]any{"runId": identity.RunID}, &single)
 	if len(single.Statement.Predicate.Runs) != 1 ||
@@ -399,7 +399,7 @@ func TestEvidenceNamesApprovals(t *testing.T) {
 	if err == nil && !response.IsError {
 		t.Error("the tool accepted a destination")
 	}
-	if f.snapshot(f.runs(), f.project) != before {
+	if f.treeSnapshot(f.runs(), f.project) != before {
 		t.Error("the tool wrote something")
 	}
 	f.requireMissing(f.path("mcp"))

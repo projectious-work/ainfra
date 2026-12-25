@@ -38,6 +38,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added `ainfra target export` and the MCP tool `ainfra.target.export`. They
   hand over the targets of one exact run with an in-toto statement about its
   origin. The command line can sign it with an Ed25519 key.
+- Added the template `aws-kubernetes-baseline`: the private K3s cluster of the
+  Hetzner baseline on Amazon EC2. It is not certified; it was tested only
+  against a simulated AWS API.
 - Added `ainfra target verify`, which checks a handover against the policy of
   its consumer, without a deployment or network.
 - Added `ainfra evidence export` and the MCP tool `ainfra_evidence_export`. They
@@ -57,6 +60,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added `scripts/test-containers`, which deploys the Hetzner template with real
   Ansible, K3s, and OpenBao to containers on the own computer.
 
+- Added `ainfra template update --preview`, which shows before an update what a
+  newer template changes and what the deployment still needs. The update and the
+  MCP tool `ainfra_template_plan` report the same.
+- Added `--bind SLOT=PROFILE` to `ainfra template update`. It enters a missing
+  credential binding into `ainfra.yaml` and changes nothing else.
+- Added the command `ainfra template migrate`, which the help already named. It
+  shows which newer parts of the contract a template does not use yet.
 - Added policy checks. A program of the operator, for example Open Policy
   Agent, decides before ainfra publishes a plan, applies it, or destroys a
   deployment. It receives names, types, counts, and digests, but no values.

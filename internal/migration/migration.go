@@ -32,6 +32,8 @@ type Plan struct {
 	SourceVersion string   `json:"sourceVersion"`
 	TargetVersion string   `json:"targetVersion"`
 	Changes       []Change `json:"changes"`
+	// Findings name parts of the contract that the template does not use.
+	Findings []Finding `json:"findings"`
 }
 
 type manifestIdentity struct {
@@ -69,9 +71,23 @@ func Analyze(sourceRoot, targetVersion string) (Plan, error) {
 	if identity.APIVersion != v1API || identity.Kind != "Template" {
 		return Plan{}, errors.New("unsupported or ambiguous template source contract version")
 	}
-	if _, err := template.Load(root); err != nil {
+	contract, err := template.Load(root)
+	if err != nil {
 		return Plan{}, fmt.Errorf("validate template migration source: %w", err)
 	}
 	return Plan{SourceVersion: VersionV1, TargetVersion: VersionV1,
-		Changes: []Change{}}, nil
+		Changes: []Change{}, Findings: unusedFeatures(contract)}, nil
+}
+
+func unusedFeatures(contract template.Contract) []Finding {
+	collected := findings{}
+	if len(contract.Credentials) == 0 {
+		collected.add(findingCredentialFeature, "spec.credentials", ActionNone, "",
+			"the template declares no credential slot, so OpenTofu can read provider credentials from the environment of ainfra")
+	}
+	if readFacts(contract).resultVersion == "1" {
+		collected.add(findingResultFeature, "schema_version", ActionNone, "",
+			"the template returns result version 1, so a workload tool cannot receive its targets")
+	}
+	return collected.sorted()
 }

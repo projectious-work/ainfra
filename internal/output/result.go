@@ -1,7 +1,10 @@
 // Package output owns semantic command results and their renderers.
 package output
 
-import "github.com/projectious-work/ainfra/internal/diagnostic"
+import (
+	"github.com/projectious-work/ainfra/internal/diagnostic"
+	"github.com/projectious-work/ainfra/internal/migration"
+)
 
 // APIVersion is the current machine-result envelope version.
 const APIVersion = "ainfra.result/v1"
@@ -30,6 +33,8 @@ const (
 	CommandTemplateLock Command = "template.lock"
 	// CommandTemplateUpdate identifies explicit template lock replacement.
 	CommandTemplateUpdate Command = "template.update"
+	// CommandTemplateMigrate identifies template contract migration analysis.
+	CommandTemplateMigrate Command = "template.migrate"
 	// CommandPlan identifies saved planning.
 	CommandPlan Command = "plan"
 	// CommandApply identifies exact reviewed-plan execution.
@@ -162,6 +167,32 @@ type Template struct {
 	ResolvedRevision string `json:"resolvedRevision"`
 	ContentDigest    string `json:"contentDigest"`
 	Changed          bool   `json:"changed"`
+	// Preview is set when nothing was written.
+	Preview bool             `json:"preview,omitempty"`
+	Upgrade *TemplateUpgrade `json:"upgrade,omitempty"`
+	// The following fields belong to a contract migration.
+	TargetContractVersion string              `json:"targetContractVersion,omitempty"`
+	ChangeCount           *int                `json:"changeCount,omitempty"`
+	Findings              []migration.Finding `json:"findings,omitzero"`
+}
+
+// TemplateUpgrade describes the move of a deployment to another template.
+type TemplateUpgrade struct {
+	Comparison string              `json:"comparison"`
+	From       TemplateIdentity    `json:"from"`
+	To         TemplateIdentity    `json:"to"`
+	Ready      bool                `json:"ready"`
+	Findings   []migration.Finding `json:"findings"`
+	// ManifestPatch is the change of ainfra.yaml as a unified diff.
+	ManifestPatch string `json:"manifestPatch,omitempty"`
+}
+
+// TemplateIdentity names one exact template.
+type TemplateIdentity struct {
+	Name             string `json:"name,omitempty"`
+	Version          string `json:"version"`
+	ResolvedRevision string `json:"resolvedRevision"`
+	ContentDigest    string `json:"contentDigest"`
 }
 
 // Deployment identifies one canonical local deployment.

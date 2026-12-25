@@ -76,6 +76,13 @@ func main() { //nolint:funlen // Predates the limit; split it with its next chan
 			}
 			return app.TemplateUpdate(ctx, request, options)
 		},
+		TemplateMigrate: func(request app.TemplateMigrateRequest) (output.Template, error) {
+			options, err := app.HostTemplateLockOptions()
+			if err != nil {
+				return output.Template{}, err
+			}
+			return app.TemplateMigrate(request, options)
+		},
 		Plan: func(request app.PlanRequest) (output.Plan, error) {
 			options, err := hostPlanOptions(redactor)
 			if err != nil {
