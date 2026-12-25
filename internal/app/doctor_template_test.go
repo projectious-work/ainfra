@@ -13,7 +13,7 @@ func TestDoctorTemplateReportsLocalContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err := app.DoctorTemplate(
+	response, err := app.DoctorTemplate(t.Context(),
 		app.DoctorTemplateRequest{Target: root},
 		app.DoctorEnvironmentOptions{
 			GOOS: "linux", GOARCH: "arm64", WorkingDirectory: t.TempDir(),
@@ -36,7 +36,7 @@ func TestDoctorTemplateReportsCleanRoomAuthoringProof(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err := app.DoctorTemplate(
+	response, err := app.DoctorTemplate(t.Context(),
 		app.DoctorTemplateRequest{Target: root},
 		app.DoctorEnvironmentOptions{
 			GOOS: "linux", GOARCH: "arm64", WorkingDirectory: t.TempDir(),

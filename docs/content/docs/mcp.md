@@ -56,7 +56,8 @@ ainfra mcp serve --stdio \
 ```
 
 `planning` adds reconciliation, template lock/update/migration, and reviewed
-OpenTofu planning. Planning may create private run evidence or
+OpenTofu planning. The plan of a template update lists what the
+[new template needs](/docs/template-updates/). Planning may create private run evidence or
 digest-addressed template cache entries, but it does not apply infrastructure
 or publish a template lock.
 
@@ -65,6 +66,10 @@ apply, configure, and composed deploy. `destruction` adds destroy execution,
 requires `deployment`, and accepts only an approval with destroy intent.
 Enabling a capability makes tools discoverable; it does not approve a
 mutation.
+
+The default tool `ainfra_catalog_inspect` lists the
+[template catalog](/docs/template-catalog/#agents) that the operator
+configured.
 
 `planning` also offers `ainfra.target.export` for one exact infrastructure run.
 It returns the targets for a workload tool without a signature. Keep the order

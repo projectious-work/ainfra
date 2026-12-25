@@ -30,6 +30,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   environment variable, a SOPS file, or OpenBao. ainfra gives a value only to
   the declared tool and phases, compares its authority with the reviewed plan,
   renews and revokes what it obtained, and redacts it from its output.
+- Added the credential sources HashiCorp Vault and Google Secret Manager.
 - Added doctor checks for credentials, the MCP resource
   `ainfra://credentials/v1`, and `AINFRA_SOPS_PATH`.
 - Added result version 2, in which a template names the targets for a workload
@@ -37,9 +38,17 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added `ainfra target export` and the MCP tool `ainfra.target.export`. They
   hand over the targets of one exact run with an in-toto statement about its
   origin. The command line can sign it with an Ed25519 key.
+- Added the template `aws-kubernetes-baseline`: the private K3s cluster of the
+  Hetzner baseline on Amazon EC2. It is not certified; it was tested only
+  against a simulated AWS API.
 - Added `ainfra target verify`, which checks a handover against the policy of
   its consumer, without a deployment or network.
 - Added private evidence of the exact tools of every stage.
+- Added template catalogs: `ainfra catalog build` publishes a signed list of
+  recommended and revoked template versions, and `ainfra catalog verify` checks
+  it. With `templateCatalog` in the configuration, ainfra refuses templates that
+  the catalog does not accept. MCP clients read it with
+  `ainfra_catalog_inspect`.
 - Added the draft template `google-cloud-kubernetes-baseline`: K3s on private
   Compute Engine servers behind Cloud NAT, with the variables, target, and
   lifecycle of the Hetzner baseline. It was tested only against a simulated API,
@@ -50,6 +59,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   cluster of the baseline, installs Flux once, and connects it to an existing
   Git repository. `scripts/test-containers --flux` tests it.
 
+- Added `ainfra template update --preview`, which shows before an update what a
+  newer template changes and what the deployment still needs. The update and the
+  MCP tool `ainfra_template_plan` report the same.
+- Added `--bind SLOT=PROFILE` to `ainfra template update`. It enters a missing
+  credential binding into `ainfra.yaml` and changes nothing else.
+- Added the command `ainfra template migrate`, which the help already named. It
+  shows which newer parts of the contract a template does not use yet.
 - Added policy checks. A program of the operator, for example Open Policy
   Agent, decides before ainfra publishes a plan, applies it, or destroys a
   deployment. It receives names, types, counts, and digests, but no values.
@@ -75,6 +91,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- `ainfra template lock` and `template update` no longer crash for a Git source.
 - An MCP approval for an authoring, template, or reconciliation change now
   works only once even if the server restarts.
 - `ainfra plan --destroy` now refuses a plan that deletes nothing. Previously,
@@ -93,6 +110,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   looked below the deployment, where ainfra stores no runs, and always
   reported that nothing was retained. It also warns when the latest run has no
   conclusive outcome.
+- Ctrl-C now stops `ainfra template lock`, `ainfra template update`, and
+  `ainfra doctor` at once. Previously, a hanging Git process ran until its own
+  time limit.
+- The logging options now accept `--log-level=debug` as well as
+  `--log-level debug`. An unknown level or format is an invalid invocation with
+  exit code 2.
+- `--help` works with a broken configuration file and writes no log.
 - `ainfra template lock` and `ainfra template update` no longer crash for Git
   sources when `git init` prints a message.
 - The release checks scan all commits since the previous release for secrets.

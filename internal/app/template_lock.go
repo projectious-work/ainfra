@@ -24,6 +24,10 @@ type TemplateLockRequest struct {
 	Target      string
 	ProjectPath string
 	ConfigPath  string
+	// Preview reports an update without writing the lock or the deployment.
+	Preview bool
+	// Bindings are new credential bindings, from slot to profile.
+	Bindings map[string]string
 }
 
 // TemplateLockOptions supplies explicit host policy and time facts.
@@ -38,18 +42,24 @@ type TemplateLockOptions struct {
 	RunDirectory     string
 	GitPath          string
 	AcquireGit       func(context.Context, source.Reference, string, string) (source.GitAcquisition, error)
+	// settings is the resolved configuration with the template catalog.
+	settings config.Settings
 }
 
-// TemplateLock resolves, validates, materializes, and locks one local source.
-// Git sources remain unavailable until the Phase 3 Git adapter is composed.
-func TemplateLock(request TemplateLockRequest, options TemplateLockOptions) (output.Template, error) {
-	return mutateTemplateLock(context.Background(), request, options, false, true)
+// TemplateLock resolves, validates, materializes, and locks one template
+// source. A cancelled context ends a running Git acquisition.
+func TemplateLock(ctx context.Context, request TemplateLockRequest,
+	options TemplateLockOptions,
+) (output.Template, error) {
+	return mutateTemplateLock(ctx, request, options, false)
 }
 
 // TemplateUpdate explicitly replaces an existing template binding after
 // resolving and validating the currently requested source.
-func TemplateUpdate(request TemplateLockRequest, options TemplateLockOptions) (output.Template, error) {
-	return mutateTemplateLock(context.Background(), request, options, true, true)
+func TemplateUpdate(ctx context.Context, request TemplateLockRequest,
+	options TemplateLockOptions,
+) (output.Template, error) {
+	return mutateTemplateLock(ctx, request, options, true)
 }
 
 func mutateTemplateLock(
@@ -57,7 +67,6 @@ func mutateTemplateLock(
 	request TemplateLockRequest,
 	options TemplateLockOptions,
 	allowUpdate bool,
-	publish bool,
 ) (output.Template, error) {
 	environmentPath := options.Environment["AINFRA_PROJECT"]
 	if request.Target != "" && (request.ProjectPath != "" || environmentPath != "") {
@@ -74,43 +83,37 @@ func mutateTemplateLock(
 	if err != nil {
 		return output.Template{}, fmt.Errorf("resolve template configuration: %w", err)
 	}
-	return resolveTemplateLockMutation(ctx, deployment, options, allowUpdate, publish)
-}
-
-func resolveTemplateLockMutation(ctx context.Context, deployment project.Deployment,
-	options TemplateLockOptions, allowUpdate, publish bool,
-) (output.Template, error) {
-	result, document, err := planTemplateLockMutation(ctx, deployment, options, allowUpdate)
-	if err != nil {
-		return output.Template{}, err
+	if allowUpdate {
+		return updateTemplate(ctx, deployment, request, options)
 	}
-	if !publish || !result.Changed {
-		return result, nil
+	result, document, _, err := planTemplateLockMutation(ctx, deployment, options, false)
+	if err != nil || !result.Changed {
+		return result, err
 	}
-	if err := lockfile.Write(filepath.Join(deployment.Target.Root, lockfile.Filename), document); err != nil {
-		return output.Template{}, err
-	}
-	return result, nil
+	return result, lockfile.Write(filepath.Join(deployment.Target.Root, lockfile.Filename), document)
 }
 
 func planTemplateLockMutation(ctx context.Context, deployment project.Deployment,
 	options TemplateLockOptions, allowUpdate bool,
-) (output.Template, lockfile.Document, error) {
+) (output.Template, lockfile.Document, *output.TemplateUpgrade, error) {
 	reference, err := source.Parse(deployment.Template.Source, deployment.Template.Ref)
 	if err != nil {
-		return output.Template{}, lockfile.Document{}, fmt.Errorf("parse template source: %w", err)
+		return output.Template{}, lockfile.Document{}, nil, fmt.Errorf("parse template source: %w", err)
 	}
 	materialized, immutable, err := resolveTemplate(ctx, reference, deployment.Target.Root, options)
 	if err != nil {
-		return output.Template{}, lockfile.Document{}, err
+		return output.Template{}, lockfile.Document{}, nil, err
 	}
 	contract, err := template.LoadMaterialized(materialized.Path)
 	if err != nil {
-		return output.Template{}, lockfile.Document{}, fmt.Errorf("validate materialized template: %w", err)
+		return output.Template{}, lockfile.Document{}, nil, fmt.Errorf("validate materialized template: %w", err)
 	}
 	now := time.Now
 	if options.Now != nil {
 		now = options.Now
+	}
+	if err := requireListed(deployment, options.settings, materialized.Digest, now); err != nil {
+		return output.Template{}, lockfile.Document{}, nil, err
 	}
 	document := lockfile.New(lockfile.Template{
 		Source: reference.Display, RequestedRef: reference.RequestedRef,
@@ -120,20 +123,25 @@ func planTemplateLockMutation(ctx context.Context, deployment project.Deployment
 	})
 	lockPath := filepath.Join(deployment.Target.Root, lockfile.Filename)
 	if existing, readErr := lockfile.Read(lockPath); readErr == nil {
+		var upgrade *output.TemplateUpgrade
+		if allowUpdate {
+			upgrade = compareTemplates(deployment, existing, document, contract, options)
+		}
 		if lockfile.Equivalent(existing, document) {
-			return templateLockResult(document, false), document, nil
+			return templateLockResult(document, false), document, upgrade, nil
 		}
 		if !allowUpdate {
-			return output.Template{}, lockfile.Document{}, errors.New(
+			return output.Template{}, lockfile.Document{}, nil, errors.New(
 				"template lock already exists with a different binding; use 'ainfra template update'",
 			)
 		}
+		return templateLockResult(document, true), document, upgrade, nil
 	} else if !errors.Is(readErr, os.ErrNotExist) {
-		return output.Template{}, lockfile.Document{}, readErr
+		return output.Template{}, lockfile.Document{}, nil, readErr
 	} else if allowUpdate {
-		return output.Template{}, lockfile.Document{}, errors.New("template update requires an existing ainfra.lock")
+		return output.Template{}, lockfile.Document{}, nil, errors.New("template update requires an existing ainfra.lock")
 	}
-	return templateLockResult(document, true), document, nil
+	return templateLockResult(document, true), document, nil, nil
 }
 
 func resolveTemplate(
@@ -266,5 +274,6 @@ func resolveTemplateConfiguration(
 	}
 	options.CacheDirectory = effective.Settings.Paths.Cache
 	options.GitPath = effective.Settings.Executables.Git
+	options.settings = effective.Settings
 	return options, nil
 }

@@ -1,0 +1,364 @@
+# Interface catalog of azure-kubernetes-baseline v1.
+schema = 1
+
+[template]
+name = "azure-kubernetes-baseline"
+path = "templates/azure-kubernetes-baseline"
+opentofu = ">=1.10.0 <2.0.0"
+ansible = ">=2.18.0 <3.0.0"
+
+[credential]
+slot = "azure-client-secret"
+engine = "tofu"
+phases = ["plan", "apply", "destroy"]
+environment = "ARM_CLIENT_SECRET"
+
+[versions]
+azurerm = "5.16.0"
+k3s = "v1.36.1+k3s1"
+cloudflared = "2026.7.2"
+
+[tags]
+managed-by = "ainfra"
+template = "azure-kubernetes-baseline-v0"
+environment = "value of the variable environment"
+
+[[variable]]
+engine = "tofu"
+name = "subscription_id"
+type = "string"
+required = true
+allowed = "Lowercase UUID"
+
+[[variable]]
+engine = "tofu"
+name = "tenant_id"
+type = "string"
+required = true
+allowed = "Lowercase UUID"
+
+[[variable]]
+engine = "tofu"
+name = "client_id"
+type = "string"
+required = true
+allowed = "Lowercase UUID"
+
+[[variable]]
+engine = "tofu"
+name = "environment"
+type = "string"
+required = true
+allowed = "Lowercase DNS-style name, 2-31 characters"
+
+[[variable]]
+engine = "tofu"
+name = "location"
+type = "string"
+required = false
+default = "germanywestcentral"
+allowed = "Region with the selected zones, StandardV2 NAT Gateway, and the server type"
+
+[[variable]]
+engine = "tofu"
+name = "zones"
+type = "list(string)"
+required = false
+default = "[\"1\", \"2\", \"3\"]"
+allowed = "Distinct values of 1, 2, 3"
+
+[[variable]]
+engine = "tofu"
+name = "control_plane_count"
+type = "number"
+required = false
+default = "3"
+allowed = "1, 3, or 5"
+
+[[variable]]
+engine = "tofu"
+name = "worker_count"
+type = "number"
+required = false
+default = "0"
+allowed = "Integer from 0 through 20"
+
+[[variable]]
+engine = "tofu"
+name = "image"
+type = "string"
+required = false
+default = "debian-13"
+allowed = "Exactly debian-13"
+
+[[variable]]
+engine = "tofu"
+name = "image_version"
+type = "string"
+required = false
+default = "latest"
+allowed = "latest or an exact version"
+
+[[variable]]
+engine = "tofu"
+name = "server_type"
+type = "string"
+required = false
+default = "Standard_B2s_v2"
+allowed = "Azure size with premium storage"
+
+[[variable]]
+engine = "tofu"
+name = "bastion_server_type"
+type = "string"
+required = false
+default = "Standard_B2s_v2"
+allowed = "Azure size with premium storage"
+
+[[variable]]
+engine = "tofu"
+name = "private_cidr"
+type = "string"
+required = false
+default = "10.42.0.0/16"
+allowed = "RFC1918 IPv4, /16 through /24"
+
+[[variable]]
+engine = "tofu"
+name = "admin_ssh_public_keys"
+type = "list(string)"
+required = true
+allowed = "One or more ssh-ed25519 public keys"
+
+[[variable]]
+engine = "tofu"
+name = "enable_temporary_bastion"
+type = "bool"
+required = false
+default = "false"
+allowed = "Boolean"
+
+[[variable]]
+engine = "tofu"
+name = "bastion_admin_cidrs"
+type = "list(string)"
+required = false
+default = "[]"
+allowed = "IPv4 /24 and narrower"
+
+[[variable]]
+engine = "tofu"
+name = "tunnel_hostname"
+type = "string"
+required = true
+allowed = "Valid DNS hostname"
+
+[[variable]]
+engine = "ansible"
+name = "ainfra_admin_user"
+type = "string"
+required = false
+default = "ainfra"
+allowed = "Existing non-root account"
+
+[[variable]]
+engine = "ansible"
+name = "ainfra_ssh_port"
+type = "integer"
+required = false
+default = "22"
+allowed = "1-65535"
+
+[[variable]]
+engine = "ansible"
+name = "ainfra_private_cidr"
+type = "string"
+required = false
+default = "10.42.0.0/16"
+allowed = "Must equal OpenTofu private_cidr"
+
+[[variable]]
+engine = "ansible"
+name = "ainfra_unattended_reboot"
+type = "bool"
+required = false
+default = "false"
+allowed = "Boolean"
+
+[[variable]]
+engine = "ansible"
+name = "ainfra_unattended_reboot_time"
+type = "string"
+required = false
+default = "03:30"
+allowed = "24-hour HH:MM"
+
+[[variable]]
+engine = "ansible"
+name = "k3s_version"
+type = "string"
+required = false
+default = "v1.36.1+k3s1"
+allowed = "Exact documented release"
+
+[[variable]]
+engine = "ansible"
+name = "k3s_binary_sha256"
+type = "string"
+required = true
+allowed = "64 lowercase hex characters"
+
+[[variable]]
+engine = "ansible"
+name = "k3s_cluster_cidr"
+type = "string"
+required = false
+default = "10.52.0.0/16"
+allowed = "Must not overlap the Azure private CIDR"
+
+[[variable]]
+engine = "ansible"
+name = "k3s_service_cidr"
+type = "string"
+required = false
+default = "10.53.0.0/16"
+allowed = "Must not overlap the Azure private CIDR"
+
+[[variable]]
+engine = "ansible"
+name = "k3s_cluster_token"
+type = "string"
+required = true
+allowed = "External value, at least 32 characters"
+sensitive = true
+
+[[variable]]
+engine = "ansible"
+name = "cloudflared_version"
+type = "string"
+required = false
+default = "2026.7.2"
+allowed = "Exact documented release"
+
+[[variable]]
+engine = "ansible"
+name = "cloudflared_binary_sha256"
+type = "string"
+required = true
+allowed = "64 lowercase hex characters"
+
+[[variable]]
+engine = "ansible"
+name = "cloudflare_tunnel_token"
+type = "string"
+required = true
+allowed = "Externally issued tunnel token"
+sensitive = true
+
+[[output]]
+name = "ainfra_inventory"
+content = "standard output, schema version 2"
+schema = "schemas/standard-output.schema.json"
+
+[[output]]
+name = "temporary_bastion"
+content = "name and public_ipv4, or null without bastion"
+
+[[output]]
+name = "management"
+content = "tunnel_hostname and private_cidr"
+
+[[output]]
+name = "ownership"
+content = "the tags in [tags]"
+
+[[output]]
+name = "resource_group"
+content = "name of the resource group"
+
+[[node_group]]
+role = "control-plane"
+name = "ainfra-<environment>-control-<NN>"
+groups = ["k3s_cluster", "k3s_servers"]
+
+[[node_group]]
+role = "worker"
+name = "ainfra-<environment>-worker-<NN>"
+groups = ["k3s_agents", "k3s_cluster"]
+
+[target]
+name = "cluster"
+capabilities = ["kubernetes"]
+protocol = "kubernetes"
+network = "private"
+port = 6443
+credential = { name = "cluster-admin", type = "kubeconfig" }
+trust = { name = "cluster-ca", type = "x509-ca" }
+
+[pods]
+node_tcp_ports = [6443, 10250]
+
+[[resource]]
+type = "resourceGroups"
+count = "1"
+
+[[resource]]
+type = "Microsoft.Network/virtualNetworks"
+count = "1"
+
+[[resource]]
+type = "Microsoft.Network/virtualNetworks/subnets"
+count = "1"
+
+[[resource]]
+type = "Microsoft.Network/natGateways"
+count = "1, SKU StandardV2"
+
+[[resource]]
+type = "Microsoft.Network/publicIPAddresses"
+count = "1, SKU StandardV2, for the NAT gateway; 1, SKU Standard, for the bastion"
+
+[[resource]]
+type = "Microsoft.Network/networkSecurityGroups"
+count = "1 for the nodes; 1 for the bastion"
+
+[[resource]]
+type = "Microsoft.Network/networkInterfaces"
+count = "1 per machine"
+
+[[resource]]
+type = "Microsoft.Compute/virtualMachines"
+count = "1 per node; 1 for the bastion"
+
+[[resource]]
+type = "Microsoft.Compute/disks"
+count = "1 per machine, created and deleted with it"
+
+[[ingress]]
+protocol = "icmp"
+purpose = "diagnostics"
+
+[[ingress]]
+protocol = "tcp"
+ports = "22"
+purpose = "SSH"
+
+[[ingress]]
+protocol = "tcp"
+ports = "2379-2380"
+purpose = "etcd"
+
+[[ingress]]
+protocol = "tcp"
+ports = "6443"
+purpose = "Kubernetes API"
+
+[[ingress]]
+protocol = "tcp"
+ports = "10250"
+purpose = "kubelet"
+
+[[ingress]]
+protocol = "udp"
+ports = "8472"
+purpose = "Flannel VXLAN"

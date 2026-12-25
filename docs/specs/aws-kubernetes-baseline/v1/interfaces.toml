@@ -1,0 +1,267 @@
+# Interface catalog of aws-kubernetes-baseline v1.
+schema = 1
+
+[template]
+path = "templates/aws-kubernetes-baseline"
+playbook = "site.yml"
+result = "ainfra_inventory"
+tags = ["managed-by=ainfra", "template=aws-kubernetes-baseline-v1", "environment=<environment>"]
+
+# Engines. The template pins the exact versions of provider, K3s, and cloudflared.
+[versions]
+tofu = ">=1.10.0 <2.0.0"
+ansible = ">=2.18.0 <3.0.0"
+
+[targets]
+architectures = ["amd64", "arm64"]
+image = "debian-13"
+not_supported = ["Amazon EKS", "IPv6"]
+
+[[credential]]
+name = "aws-access-key-id"
+engine = "tofu"
+phases = ["plan", "apply", "destroy"]
+environment = "AWS_ACCESS_KEY_ID"
+
+[[credential]]
+name = "aws-secret-access-key"
+engine = "tofu"
+phases = ["plan", "apply", "destroy"]
+environment = "AWS_SECRET_ACCESS_KEY"
+
+[[credential]]
+name = "aws-session-token"
+engine = "tofu"
+phases = ["plan", "apply", "destroy"]
+environment = "AWS_SESSION_TOKEN"
+
+[[variable]]
+engine = "tofu"
+name = "environment"
+type = "string"
+required = true
+constraint = "Lowercase DNS-style name, 2-31 characters"
+
+[[variable]]
+engine = "tofu"
+name = "account_id"
+type = "string"
+required = true
+constraint = "12 digits"
+
+[[variable]]
+engine = "tofu"
+name = "region"
+type = "string"
+required = false
+default = "eu-central-1"
+constraint = "AWS region name"
+
+[[variable]]
+engine = "tofu"
+name = "availability_zones"
+type = "list(string)"
+required = false
+default = ["eu-central-1a", "eu-central-1b", "eu-central-1c"]
+constraint = "One to three different zones of region"
+
+[[variable]]
+engine = "tofu"
+name = "control_plane_count"
+type = "number"
+required = false
+default = 3
+constraint = "1, 3, or 5"
+
+[[variable]]
+engine = "tofu"
+name = "worker_count"
+type = "number"
+required = false
+default = 0
+constraint = "Integer from 0 through 20"
+
+[[variable]]
+engine = "tofu"
+name = "image_id"
+type = "string"
+required = true
+constraint = "ID of an official Debian 13 image in region"
+
+[[variable]]
+engine = "tofu"
+name = "server_type"
+type = "string"
+required = false
+default = "t3.medium"
+constraint = "EC2 instance type"
+
+[[variable]]
+engine = "tofu"
+name = "bastion_server_type"
+type = "string"
+required = false
+default = "t3.micro"
+constraint = "EC2 instance type with the same architecture"
+
+[[variable]]
+engine = "tofu"
+name = "root_volume_size"
+type = "number"
+required = false
+default = 40
+constraint = "Integer GiB from 20 through 1000"
+
+[[variable]]
+engine = "tofu"
+name = "private_cidr"
+type = "string"
+required = false
+default = "10.42.0.0/16"
+constraint = "RFC1918 IPv4, /16 through /24"
+
+[[variable]]
+engine = "tofu"
+name = "admin_ssh_public_keys"
+type = "list(string)"
+required = true
+constraint = "One or more Ed25519 public keys"
+
+[[variable]]
+engine = "tofu"
+name = "enable_temporary_bastion"
+type = "bool"
+required = false
+default = false
+constraint = "Boolean"
+
+[[variable]]
+engine = "tofu"
+name = "bastion_admin_cidrs"
+type = "list(string)"
+required = false
+default = []
+constraint = "IPv4 /24 and narrower"
+
+[[variable]]
+engine = "tofu"
+name = "tunnel_hostname"
+type = "string"
+required = true
+constraint = "Valid DNS hostname"
+
+[[variable]]
+engine = "ansible"
+name = "ainfra_admin_user"
+type = "string"
+required = false
+default = "ainfra"
+constraint = "Existing non-root account"
+
+[[variable]]
+engine = "ansible"
+name = "ainfra_ssh_port"
+type = "integer"
+required = false
+default = 22
+constraint = "1-65535"
+
+[[variable]]
+engine = "ansible"
+name = "ainfra_private_cidr"
+type = "string"
+required = false
+default = "10.42.0.0/16"
+constraint = "Must equal OpenTofu private_cidr"
+
+[[variable]]
+engine = "ansible"
+name = "ainfra_unattended_reboot"
+type = "bool"
+required = false
+default = false
+constraint = "Boolean"
+
+[[variable]]
+engine = "ansible"
+name = "ainfra_unattended_reboot_time"
+type = "string"
+required = false
+default = "03:30"
+constraint = "24-hour HH:MM"
+
+[[variable]]
+engine = "ansible"
+name = "k3s_version"
+type = "string"
+required = false
+constraint = "Exact documented release"
+
+[[variable]]
+engine = "ansible"
+name = "k3s_binary_sha256"
+type = "string"
+required = true
+constraint = "64 lowercase hex characters"
+
+[[variable]]
+engine = "ansible"
+name = "k3s_cluster_cidr"
+type = "string"
+required = false
+default = "10.52.0.0/16"
+constraint = "Must not overlap the private network"
+
+[[variable]]
+engine = "ansible"
+name = "k3s_service_cidr"
+type = "string"
+required = false
+default = "10.53.0.0/16"
+constraint = "Must not overlap the private network"
+
+[[variable]]
+engine = "ansible"
+name = "k3s_cluster_token"
+type = "string"
+required = true
+sensitive = true
+constraint = "External value, at least 32 characters"
+
+[[variable]]
+engine = "ansible"
+name = "cloudflared_version"
+type = "string"
+required = false
+constraint = "Exact documented release"
+
+[[variable]]
+engine = "ansible"
+name = "cloudflared_binary_sha256"
+type = "string"
+required = true
+constraint = "64 lowercase hex characters"
+
+[[variable]]
+engine = "ansible"
+name = "cloudflare_tunnel_token"
+type = "string"
+required = true
+sensitive = true
+constraint = "Externally issued tunnel token"
+
+[[output]]
+name = "ainfra_inventory"
+shape = "result version 2 of target-handover@v1"
+
+[[output]]
+name = "temporary_bastion"
+shape = "null, or an object with name and public_ipv4"
+
+[[output]]
+name = "management"
+shape = "object with tunnel_hostname and private_cidr"
+
+[[output]]
+name = "ownership"
+shape = "map of the ownership tags"

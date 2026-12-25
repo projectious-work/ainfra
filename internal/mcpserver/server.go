@@ -61,6 +61,12 @@ type DeploymentInspectResult = Envelope[app.MCPDeploymentContract]
 // may be inspected.
 type TemplateInspectInput struct{}
 
+// CatalogInspectInput is closed because only the operator selects a catalog.
+type CatalogInspectInput struct{}
+
+// CatalogInspectResult is the versioned list of the configured catalog.
+type CatalogInspectResult = Envelope[output.CatalogVerification]
+
 // TemplateInspectResult is the versioned verified template contract.
 type TemplateInspectResult = Envelope[app.MCPTemplateContract]
 
@@ -220,7 +226,7 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 	return server
 }
 
-func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requestLimiter) {
+func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requestLimiter) { //nolint:funlen // Predates the limit; the tool registry should move out.
 	redactor := session.Redactor()
 	logger := slog.New(slog.NewTextHandler(options.Stderr, &slog.HandlerOptions{
 		ReplaceAttr: func(_ []string, attribute slog.Attr) slog.Attr {
@@ -291,6 +297,25 @@ func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requ
 				Tool: "ainfra.template.inspect", OK: true, Result: &contract,
 				Diagnostics: []diagnostic.Diagnostic{}}, nil
 		})
+	addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra_catalog_inspect",
+		Description: "Verify and list the template catalog that the operator configured.",
+		Annotations: &mcp.ToolAnnotations{Title: "inspect ainfra template catalog",
+			ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: boolPointer(false)}},
+		func(_ context.Context, _ *mcp.CallToolRequest, _ CatalogInspectInput) (*mcp.CallToolResult,
+			CatalogInspectResult, error) {
+			result, err := session.InspectCatalog()
+			if err != nil {
+				return &mcp.CallToolResult{IsError: true}, CatalogInspectResult{
+					APIVersion: output.APIVersion, Tool: "ainfra_catalog_inspect", OK: false,
+					Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: "AINFRA-E7801",
+						Severity: diagnostic.SeverityError, Message: err.Error(), Component: "catalog",
+						NextAction: "Ask the operator to correct the template catalog."}),
+				}, nil
+			}
+			return nil, CatalogInspectResult{APIVersion: output.APIVersion,
+				Tool: "ainfra_catalog_inspect", OK: true, Result: &result,
+				Diagnostics: []diagnostic.Diagnostic{}}, nil
+		})
 	addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra.status",
 		Description: "Return sanitized retained lifecycle status for the startup project.",
 		Annotations: &mcp.ToolAnnotations{Title: "ainfra retained status", ReadOnlyHint: true,
@@ -314,9 +339,9 @@ func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requ
 		Description: "Diagnose the startup project without reconciliation or mutation.",
 		Annotations: &mcp.ToolAnnotations{Title: "diagnose ainfra project", ReadOnlyHint: true,
 			IdempotentHint: true, OpenWorldHint: boolPointer(false)}},
-		func(_ context.Context, _ *mcp.CallToolRequest, _ DoctorDeploymentInput) (*mcp.CallToolResult,
+		func(ctx context.Context, _ *mcp.CallToolRequest, _ DoctorDeploymentInput) (*mcp.CallToolResult,
 			DoctorDeploymentResult, error) {
-			result, err := session.DoctorDeployment()
+			result, err := session.DoctorDeployment(ctx)
 			if err != nil {
 				code := "AINFRA-E2300"
 				var doctorError *app.DoctorError
@@ -362,9 +387,9 @@ func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requ
 		Description: "Diagnose the verified template bound to the startup project.",
 		Annotations: &mcp.ToolAnnotations{Title: "diagnose bound ainfra template", ReadOnlyHint: true,
 			IdempotentHint: true, OpenWorldHint: boolPointer(false)}},
-		func(_ context.Context, _ *mcp.CallToolRequest, _ DoctorTemplateInput) (*mcp.CallToolResult,
+		func(ctx context.Context, _ *mcp.CallToolRequest, _ DoctorTemplateInput) (*mcp.CallToolResult,
 			DoctorTemplateResult, error) {
-			result, err := session.DoctorTemplate()
+			result, err := session.DoctorTemplate(ctx)
 			if err != nil {
 				return &mcp.CallToolResult{IsError: true}, DoctorTemplateResult{
 					APIVersion: output.APIVersion, Tool: "ainfra.doctor.template", OK: false,
@@ -425,9 +450,9 @@ func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requ
 			Description: "Preview registered local repairs without applying them.",
 			Annotations: &mcp.ToolAnnotations{Title: "plan ainfra reconciliation",
 				ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: boolPointer(false)}},
-			func(_ context.Context, _ *mcp.CallToolRequest, _ ReconciliationPlanInput) (*mcp.CallToolResult,
+			func(ctx context.Context, _ *mcp.CallToolRequest, _ ReconciliationPlanInput) (*mcp.CallToolResult,
 				ReconciliationPlanResult, error) {
-				result, err := session.PlanReconciliation()
+				result, err := session.PlanReconciliation(ctx)
 				if err != nil {
 					return &mcp.CallToolResult{IsError: true}, ReconciliationPlanResult{
 						APIVersion: output.APIVersion, Tool: "ainfra.reconciliation.plan", OK: false,
@@ -749,7 +774,7 @@ func contractCatalog() string {
 			{Name: "documentation", URI: "https://projectious-work.github.io/ainfra/docs/"},
 			{Name: "roadmap", URI: "https://projectious-work.github.io/ainfra/docs/roadmap/"},
 			{Name: "v1 specification", URI: "https://github.com/projectious-work/ainfra/tree/main/docs/specs/ainfra/v1"},
-			{Name: "deployment credentials specification", URI: "https://github.com/projectious-work/ainfra/tree/main/docs/specs/deployment-credentials/v1"},
+			{Name: "deployment credentials specification", URI: "https://github.com/projectious-work/ainfra/tree/main/docs/specs/deployment-credentials/v2"},
 		},
 	}
 	contents, err := json.Marshal(value)

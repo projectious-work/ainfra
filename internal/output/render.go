@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/projectious-work/ainfra/internal/diagnostic"
+	"github.com/projectious-work/ainfra/internal/migration"
 	"github.com/projectious-work/ainfra/internal/security"
 )
 
@@ -56,7 +57,7 @@ type RenderOptions struct {
 }
 
 // Render writes one semantic result in the selected presentation.
-func Render(writer io.Writer, envelope Envelope, options RenderOptions) error {
+func Render(writer io.Writer, envelope Envelope, options RenderOptions) error { //nolint:funlen // Predates the limit; split it with its next change.
 	envelope.Result = options.Redactor.Value(envelope.Result)
 	envelope.Diagnostics, _ = options.Redactor.Value(envelope.Diagnostics).([]diagnostic.Diagnostic)
 	if options.Format == FormatJSON {
@@ -123,6 +124,16 @@ func Render(writer io.Writer, envelope Envelope, options RenderOptions) error {
 		}
 		_, err := fmt.Fprintf(writer, "exported %s\ndirectory %s\n%s\n", result.URI, result.Directory, state)
 		return err
+	case CatalogBuild:
+		state := "not signed"
+		if result.Signed {
+			state = "signed"
+		}
+		_, err := fmt.Fprintf(writer, "built catalog %s, sequence %d, with %d template versions\ndirectory %s\n%s\n",
+			result.Name, result.Sequence, result.Templates, result.Directory, state)
+		return err
+	case CatalogVerification:
+		return renderCatalog(writer, result)
 	case TargetVerification:
 		trust := result.Trust
 		if len(result.Signers) > 0 {
@@ -140,6 +151,18 @@ func Render(writer io.Writer, envelope Envelope, options RenderOptions) error {
 		if result.Changed {
 			state = "written"
 		}
+		if result.Preview {
+			state = "preview: the lock would change"
+			if !result.Changed {
+				state = "preview: the lock would not change"
+			}
+		}
+		if envelope.Command == CommandTemplateMigrate {
+			_, err := fmt.Fprintf(writer, "template %s uses contract %s, target %s\nautomatic changes %d\n%s",
+				result.Source, result.ResolvedRevision, result.TargetContractVersion,
+				*result.ChangeCount, findingText(result.Findings))
+			return err
+		}
 		operation := "lock"
 		if envelope.Command == CommandTemplateUpdate {
 			operation = "update"
@@ -148,6 +171,10 @@ func Render(writer io.Writer, envelope Envelope, options RenderOptions) error {
 			writer, "template %s %s\nsource %s\nresolved %s\ndigest %s\n",
 			operation, state, result.Source, result.ResolvedRevision, result.ContentDigest,
 		)
+		if err != nil || result.Upgrade == nil {
+			return err
+		}
+		_, err = io.WriteString(writer, upgradeText(*result.Upgrade))
 		return err
 	case Init:
 		_, err := fmt.Fprintf(
@@ -253,4 +280,57 @@ func Render(writer io.Writer, envelope Envelope, options RenderOptions) error {
 	default:
 		return fmt.Errorf("render unsupported result for %s", envelope.Command)
 	}
+}
+
+func upgradeText(upgrade TemplateUpgrade) string {
+	text := fmt.Sprintf("version %s to %s\n", upgrade.From.Version, upgrade.To.Version)
+	if upgrade.Comparison == "candidate-only" {
+		text += "The locked template is not in the cache, so only the needs of the new one are known.\n"
+	}
+	text += findingText(upgrade.Findings)
+	if upgrade.ManifestPatch != "" {
+		text += upgrade.ManifestPatch
+	}
+	if upgrade.Ready {
+		return text + "ready: review the next plan with 'ainfra plan'\n"
+	}
+	return text + "not ready: 'ainfra plan' fails until every required item is resolved\n"
+}
+
+func findingText(findings []migration.Finding) string {
+	var text strings.Builder
+	for _, finding := range findings {
+		_, _ = fmt.Fprintf(&text, "[%s] %s: %s\n", finding.Action, finding.ID, finding.Message)
+		if finding.NextAction != "" {
+			text.WriteString("  next: " + finding.NextAction + "\n")
+		}
+	}
+	return text.String()
+}
+
+func renderCatalog(writer io.Writer, result CatalogVerification) error {
+	trust := result.Trust
+	if len(result.Signers) > 0 {
+		trust += " by " + strings.Join(result.Signers, ", ")
+	}
+	text := fmt.Sprintf("catalog %s, sequence %d, issued %s\n%s\n", result.Name, result.Sequence, result.IssuedAt, trust)
+	for _, entry := range result.Templates {
+		text += fmt.Sprintf("%s %s: %s", entry.Name, entry.Version, entry.State)
+		if len(entry.Refusals) > 0 {
+			text += ", refused (" + strings.Join(entry.Refusals, ", ") + ")"
+		}
+		if !entry.Supported {
+			text += ", not supported by this ainfra version"
+		}
+		text += fmt.Sprintf("\n  source %s\n  ref %s\n", entry.Source, entry.Ref)
+		if entry.Reason != "" {
+			text += "  reason: " + entry.Reason + "\n"
+		}
+		if entry.Replacement != "" {
+			text += "  replacement: " + entry.Replacement + "\n"
+		}
+	}
+	text += "The publisher recorded this list. A signature does not prove that a template is free of errors.\n"
+	_, err := io.WriteString(writer, text)
+	return err
 }

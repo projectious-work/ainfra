@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Stable diagnostic codes of deployment-credentials@v1.
+// Stable diagnostic codes of deployment-credentials@v2.
 const (
 	CodeContract      = "AINFRA-E6001"
 	CodeProfile       = "AINFRA-E6002"

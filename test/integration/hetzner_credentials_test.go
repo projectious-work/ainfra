@@ -11,14 +11,15 @@ import (
 	"testing"
 
 	"github.com/projectious-work/ainfra/test/baomock"
+	"github.com/projectious-work/ainfra/test/cloudmock"
 )
 
 // TestHetznerTokenFromSecretStores repeats the lifecycle with the provider
-// token in an encrypted file and in OpenBao.
+// token in an encrypted file and in every supported secret store.
 func TestHetznerTokenFromSecretStores(t *testing.T) {
 	t.Parallel()
 	for name, prepare := range map[string]func(*testing.T, *deployment, string) string{
-		"sops": sopsProfile, "openbao": openBaoProfile,
+		"sops": sopsProfile, "openbao": openBaoProfile, "vault": vaultProfile, "google-secret-manager": googleProfile,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -74,4 +75,21 @@ func openBaoProfile(t *testing.T, _ *deployment, home string) string {
 	write(t, jwt, "header.payload.signature")
 	return fmt.Sprintf("provider: openbao\naddress: %s\ncaFile: %s\nauth: {method: jwt, role: ainfra-deployer, jwtFile: %s}\n"+
 		"engine: kv-v2\nmount: infrastructure\npath: hetzner/mock\nfield: token", endpoint.URL, authority, jwt)
+}
+
+func vaultProfile(t *testing.T, d *deployment, home string) string {
+	t.Helper()
+	return strings.Replace(openBaoProfile(t, d, home), "provider: openbao", "provider: vault", 1)
+}
+
+func googleProfile(t *testing.T, _ *deployment, home string) string {
+	t.Helper()
+	endpoint := httptest.NewTLSServer(cloudmock.New(providerToken))
+	t.Cleanup(endpoint.Close)
+	authority, jwt := filepath.Join(home, "ca.pem"), filepath.Join(home, "identity.jwt")
+	write(t, authority, string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: endpoint.Certificate().Raw})))
+	write(t, jwt, cloudmock.Token("job:infrastructure"))
+	return fmt.Sprintf("provider: google-secret-manager\nproject: example-project\nsecret: api-token\nidentityProvider: %s\n"+
+		"serviceAccount: %s\njwtFile: %s\ncaFile: %s\nendpoints: {sts: %q, iamCredentials: %q, secretManager: %q}",
+		cloudmock.IdentityProvider, cloudmock.ServiceAccount, jwt, authority, endpoint.URL, endpoint.URL, endpoint.URL)
 }

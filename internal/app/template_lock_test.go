@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/projectious-work/ainfra/internal/app"
 	lockfile "github.com/projectious-work/ainfra/internal/lock"
+	"github.com/projectious-work/ainfra/internal/output"
 	"github.com/projectious-work/ainfra/internal/source"
 )
 
@@ -35,7 +37,7 @@ spec:
 		WorkingDirectory: deployment, CacheDirectory: cacheRoot,
 		Environment: map[string]string{}, Now: func() time.Time { return now },
 	}
-	first, err := app.TemplateLock(app.TemplateLockRequest{}, options)
+	first, err := app.TemplateLock(t.Context(), app.TemplateLockRequest{}, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +54,7 @@ spec:
 		document.Template.ResolvedAt != now {
 		t.Fatalf("unexpected lock: %#v", document)
 	}
-	second, err := app.TemplateLock(app.TemplateLockRequest{}, options)
+	second, err := app.TemplateLock(t.Context(), app.TemplateLockRequest{}, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,11 +83,11 @@ spec:
 		WorkingDirectory: deployment, CacheDirectory: t.TempDir(),
 		Environment: map[string]string{},
 	}
-	if _, err := app.TemplateLock(app.TemplateLockRequest{}, options); err != nil {
+	if _, err := app.TemplateLock(t.Context(), app.TemplateLockRequest{}, options); err != nil {
 		t.Fatal(err)
 	}
 	writeTestFile(t, filepath.Join(templateRoot, "README.md"), "tofu changed\n")
-	if _, err := app.TemplateLock(app.TemplateLockRequest{}, options); err == nil ||
+	if _, err := app.TemplateLock(t.Context(), app.TemplateLockRequest{}, options); err == nil ||
 		!strings.Contains(err.Error(), "template update") {
 		t.Fatalf("changed binding error = %v", err)
 	}
@@ -133,7 +135,7 @@ executables:
 		},
 	}
 	request := app.TemplateLockRequest{ConfigPath: configPath}
-	if _, err := app.TemplateLock(request, options); err != nil {
+	if _, err := app.TemplateLock(t.Context(), request, options); err != nil {
 		t.Fatal(err)
 	}
 	first, err := lockfile.Read(filepath.Join(deployment, lockfile.Filename))
@@ -149,7 +151,7 @@ executables:
 		t.Fatalf("Git lock persisted credentials: %#v", first.Template)
 	}
 	commit = strings.Repeat("b", 40)
-	updated, err := app.TemplateUpdate(request, options)
+	updated, err := app.TemplateUpdate(t.Context(), request, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +183,7 @@ kind: CLIConfig
 paths:
   cache: `+configuredCache+`
 `)
-	_, err := app.TemplateLock(app.TemplateLockRequest{
+	_, err := app.TemplateLock(t.Context(), app.TemplateLockRequest{
 		Target: deployment, ConfigPath: configPath,
 	}, app.TemplateLockOptions{
 		WorkingDirectory: repository, HomeDirectory: t.TempDir(), GOOS: "linux",
@@ -194,6 +196,34 @@ paths:
 	entries, err := os.ReadDir(filepath.Join(configuredCache, "templates", "sha256"))
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("configured cache entries=%d err=%v", len(entries), err)
+	}
+}
+
+func TestTemplateLockPassesCancellationToGitAcquisition(t *testing.T) {
+	t.Parallel()
+	deployment := t.TempDir()
+	writeTestFile(t, filepath.Join(deployment, "ainfra.yaml"), `apiVersion: ainfra.projectious.work/v1
+kind: Deployment
+metadata:
+  name: cancelled
+spec:
+  template:
+    source: git::https://example.com/templates.git//base
+    ref: v1.0.0
+`)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	options := app.TemplateLockOptions{WorkingDirectory: deployment, CacheDirectory: t.TempDir(),
+		Environment: map[string]string{}, GitPath: "/usr/bin/git",
+		AcquireGit: func(ctx context.Context, _ source.Reference, _, _ string) (source.GitAcquisition, error) {
+			return source.GitAcquisition{}, context.Cause(ctx)
+		}}
+	for name, mutate := range map[string]func(context.Context, app.TemplateLockRequest,
+		app.TemplateLockOptions) (output.Template, error){
+		"lock": app.TemplateLock, "update": app.TemplateUpdate} {
+		if _, err := mutate(ctx, app.TemplateLockRequest{}, options); !errors.Is(err, context.Canceled) {
+			t.Errorf("%s error = %v", name, err)
+		}
 	}
 }
 
@@ -218,7 +248,7 @@ kind: CLIConfig
 paths:
   cache: /tmp/project-controlled
 `)
-	_, err := app.TemplateLock(app.TemplateLockRequest{Target: deployment}, app.TemplateLockOptions{
+	_, err := app.TemplateLock(t.Context(), app.TemplateLockRequest{Target: deployment}, app.TemplateLockOptions{
 		WorkingDirectory: repository, HomeDirectory: t.TempDir(), GOOS: "linux",
 		CacheDirectory: filepath.Join(t.TempDir(), "cache"),
 		RunDirectory:   filepath.Join(t.TempDir(), "runs"), Environment: map[string]string{},

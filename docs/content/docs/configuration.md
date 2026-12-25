@@ -55,6 +55,8 @@ resolved lazily, so local-only locking does not require it.
 [deployment credentials](/docs/deployment-credentials/). Project configuration
 cannot contain it. The same holds for `targetHandover.signingProfile`, which
 selects the key for a signed [target handover](/docs/target-handover/), and for
+`templateCatalog`, which selects the [catalog](/docs/template-catalog/) of
+accepted templates, and for
 `policyChecks`, which names the programs that
 [decide about a plan or a change](/docs/policy-checks/).
 

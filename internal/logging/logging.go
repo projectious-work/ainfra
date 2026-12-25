@@ -190,6 +190,7 @@ type WriterSink struct {
 	Format string
 }
 
+// WriteEvent renders one event to the writer. It is safe for concurrent use.
 func (sink *WriterSink) WriteEvent(event Event) error {
 	sink.mu.Lock()
 	defer sink.mu.Unlock()
@@ -221,6 +222,8 @@ type FileSink struct {
 	options FileOptions
 }
 
+// NewFileSink checks the location of a rotating log file. The first event
+// creates the file.
 func NewFileSink(options FileOptions) (*FileSink, error) {
 	if !filepath.IsAbs(options.Path) {
 		return nil, errors.New("absolute operational log path required")
@@ -241,6 +244,7 @@ func NewFileSink(options FileOptions) (*FileSink, error) {
 	return &FileSink{options: options}, nil
 }
 
+// WriteEvent appends one event and rotates the file when it is full.
 func (sink *FileSink) WriteEvent(event Event) error {
 	sink.mu.Lock()
 	defer sink.mu.Unlock()

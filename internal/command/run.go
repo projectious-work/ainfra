@@ -40,6 +40,7 @@ type Options struct {
 	DoctorAll         func(app.DoctorAllRequest) (app.DoctorEnvironmentResponse, error)
 	TemplateLock      func(app.TemplateLockRequest) (output.Template, error)
 	TemplateUpdate    func(app.TemplateLockRequest) (output.Template, error)
+	TemplateMigrate   func(app.TemplateMigrateRequest) (output.Template, error)
 	Plan              func(app.PlanRequest) (output.Plan, error)
 	Apply             func(app.ApplyRequest) (output.Execution, error)
 	Destroy           func(app.DestroyRequest) (output.Execution, error)
@@ -48,6 +49,8 @@ type Options struct {
 	Output            func(app.ArtifactRequest) (output.Artifact, error)
 	Inventory         func(app.ArtifactRequest) (output.Artifact, error)
 	TargetExport      func(app.TargetExportRequest) (output.TargetExport, error)
+	CatalogBuild      func(app.CatalogBuildRequest) (output.CatalogBuild, error)
+	CatalogVerify     func(app.CatalogVerifyRequest) (output.CatalogVerification, error)
 	TargetVerify      func(app.TargetVerifyRequest) (output.TargetVerification, error)
 	Configure         func(app.ConfigureRequest) (output.Execution, error)
 	Deploy            func(app.DeployRequest) (output.Execution, error)
@@ -60,7 +63,7 @@ type Options struct {
 }
 
 // Run parses one CLI invocation, renders its result, and returns its exit code.
-func Run(arguments []string, options Options) (exit ExitCode) {
+func Run(arguments []string, options Options) (exit ExitCode) { //nolint:funlen // Predates the limit; split it with its next change.
 	if options.Context == nil {
 		options.Context = context.Background()
 	}
@@ -97,7 +100,7 @@ func Run(arguments []string, options Options) (exit ExitCode) {
 		return failInvocation(arguments, err.Error(), options.IO)
 	}
 
-	if len(arguments) == 0 || helpRequested || (len(positional) > 0 && positional[0] == "help") {
+	if len(arguments) == 0 || asksForHelp(positional, helpRequested) {
 		topic, topicErr := normalizeHelpTopic(positional, helpRequested)
 		if topicErr != nil {
 			return failInvocation(arguments, topicErr.Error(), options.IO)
@@ -136,6 +139,9 @@ func Run(arguments []string, options Options) (exit ExitCode) {
 		(positional[1] == "lock" || positional[1] == "update") {
 		return runTemplateLock(arguments, controlArguments, positional, renderOptions, options)
 	}
+	if len(positional) >= 2 && len(positional) <= 3 && positional[0] == "template" && positional[1] == "migrate" {
+		return runTemplateMigrate(arguments, controlArguments, positional[2:], renderOptions, options)
+	}
 	if len(positional) >= 1 && len(positional) <= 2 && positional[0] == "plan" {
 		return runPlan(arguments, controlArguments, positional, renderOptions, options)
 	}
@@ -160,6 +166,12 @@ func Run(arguments []string, options Options) (exit ExitCode) {
 	}
 	if len(positional) >= 2 && len(positional) <= 3 && positional[0] == "target" && positional[1] == "verify" {
 		return runTargetVerify(arguments, controlArguments, positional[2:], renderOptions, options)
+	}
+	if len(positional) >= 2 && len(positional) <= 3 && positional[0] == "catalog" && positional[1] == "build" {
+		return runCatalogBuild(arguments, controlArguments, positional[2:], renderOptions, options)
+	}
+	if len(positional) >= 2 && len(positional) <= 3 && positional[0] == "catalog" && positional[1] == "verify" {
+		return runCatalogVerify(arguments, controlArguments, positional[2:], renderOptions, options)
 	}
 	if len(positional) >= 1 && len(positional) <= 2 && positional[0] == "configure" {
 		return runConfigure(arguments, controlArguments, positional, renderOptions, options)
@@ -626,13 +638,19 @@ func runTemplateLock(
 	configPath := flags.String("config", "", "configuration path")
 	nonInteractive := flags.Bool("non-interactive", false, "disable prompts")
 	yes := flags.Bool("yes", false, "confirm mutation")
+	operation := positional[1]
+	var preview bool
+	bindings := map[string]string{}
+	if operation == "update" {
+		flags.BoolVar(&preview, "preview", false, "report the update without writing")
+		flags.Func("bind", "new credential binding", bindingFlag(bindings))
+	}
 	if err := flags.Parse(controlArguments); err != nil {
 		return failInvocation(arguments, err.Error(), options.IO)
 	}
 	if *yes && !*nonInteractive {
 		return failInvocation(arguments, "--yes requires --non-interactive", options.IO)
 	}
-	operation := positional[1]
 	commandName := output.CommandTemplateLock
 	mutation := options.TemplateLock
 	if operation == "update" {
@@ -647,9 +665,14 @@ func runTemplateLock(
 	}
 	result, err := mutation(app.TemplateLockRequest{
 		Target: target, ProjectPath: *projectPath, ConfigPath: *configPath,
+		Preview: preview, Bindings: bindings,
 	})
 	if err != nil {
 		exit, code := ExitInvalidInput, "AINFRA-E3001"
+		var upgrade *app.UpgradeFailure
+		if errors.As(err, &upgrade) {
+			return fail(commandName, upgrade.Diagnostic("template-update"), exit, nil, err, renderOptions, options.IO)
+		}
 		var refusal *security.Refusal
 		if errors.As(err, &refusal) {
 			exit, code = ExitSecurity, "AINFRA-E3004"
@@ -909,6 +932,16 @@ func runDoctorDeployment(
 	return ExitSuccess
 }
 
+// HelpRequested reports whether Run only shows static help.
+func HelpRequested(arguments []string) bool {
+	_, _, positional, helpRequested := splitInvocation(arguments)
+	return len(arguments) == 0 || asksForHelp(positional, helpRequested)
+}
+
+func asksForHelp(positional []string, helpRequested bool) bool {
+	return helpRequested || len(positional) > 0 && positional[0] == "help"
+}
+
 func splitInvocation(arguments []string) (
 	renderArguments, controlArguments, positional []string,
 	help bool,
@@ -940,6 +973,10 @@ func splitInvocation(arguments []string) (
 		if argument == "--syslog" || argument == "-v" || argument == "-vv" || argument == "-vvv" {
 			continue
 		}
+		if strings.HasPrefix(argument, "--log-level=") || strings.HasPrefix(argument, "--log-format=") ||
+			strings.HasPrefix(argument, "--log-file=") {
+			continue
+		}
 		if stringsHasRenderPrefix(argument) {
 			renderArguments = append(renderArguments, argument)
 			continue
@@ -947,7 +984,8 @@ func splitInvocation(arguments []string) (
 		if argument == "--config" || argument == "--project" ||
 			argument == "--authorization-trust" || argument == "--authoring-workspace" || argument == "--plan" ||
 			argument == "--run" || argument == "--source" || argument == "--stream" ||
-			argument == "--capability" || argument == "--to" || argument == "--policy" {
+			argument == "--capability" || argument == "--to" || argument == "--policy" ||
+			argument == "--bind" || argument == "--previous" {
 			controlArguments = append(controlArguments, argument)
 			if index+1 < len(arguments) {
 				index++
@@ -957,7 +995,8 @@ func splitInvocation(arguments []string) (
 		}
 		if argument == "--reconcile" || argument == "--non-interactive" ||
 			argument == "--yes" || argument == "--destroy" || argument == "--check" ||
-			argument == "--errors" || argument == "--raw" || argument == "--stdio" {
+			argument == "--errors" || argument == "--raw" || argument == "--stdio" ||
+			argument == "--preview" || argument == "--write" {
 			controlArguments = append(controlArguments, argument)
 			continue
 		}
@@ -979,7 +1018,10 @@ func stringsHasControlPrefix(argument string) bool {
 		strings.HasPrefix(argument, "--plan=") ||
 		strings.HasPrefix(argument, "--run=") ||
 		strings.HasPrefix(argument, "--to=") ||
-		strings.HasPrefix(argument, "--policy=")
+		strings.HasPrefix(argument, "--policy=") ||
+		strings.HasPrefix(argument, "--bind=") ||
+		strings.HasPrefix(argument, "--preview=") ||
+		strings.HasPrefix(argument, "--write=")
 }
 
 func runDoctorEnvironment(
@@ -1094,7 +1136,8 @@ func failDoctorWithExit(
 		Code: code, Severity: diagnostic.SeverityError,
 		Check: check, Scope: scope, Status: "fail",
 		Reconciliation: "not_available", Component: "configuration",
-		Message: message, NextAction: "Correct the configuration and rerun 'ainfra doctor environment'.",
+		Message: message, NextAction: "Correct the configuration and rerun 'ainfra " +
+			strings.ReplaceAll(string(command), ".", " ") + "'.",
 	}
 	if requestedJSON(arguments) {
 		if err := output.Render(
@@ -1153,6 +1196,11 @@ func requestedJSON(arguments []string) bool {
 		}
 	}
 	return false
+}
+
+// RefuseInvocation reports a malformed option that was found before Run.
+func RefuseInvocation(arguments []string, message string, streams IO) ExitCode {
+	return failInvocation(arguments, message, streams)
 }
 
 func failInvocation(arguments []string, message string, streams IO) ExitCode {

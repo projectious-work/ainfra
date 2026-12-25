@@ -55,12 +55,17 @@ the real Hetzner provider against a simulated API in `test/hcloudmock/`. It
 covers plan, apply, inventory, a repeated plan, bastion removal, destroy with a
 leak check, rate limits, and recovery from partial failures. It also tests
 credentials with an OpenBao simulated in `test/baomock/` and the real `sops`.
-Some of these tests wait for the end of a lease, so the script takes about 80
-seconds. The Google Cloud template runs the same way against the Compute Engine
-API simulated in `test/gcemock/`. The script needs OpenTofu, `sops` 3.9.0 or
-later, and `age-keygen`, and downloads the locked providers once from GitHub. No
-server is started, so it does not test Ansible, K3s, or networking, and it does not replace the live
-certification of a template.
+Some of these tests wait for the end of a lease, so the script takes about two
+minutes. It needs OpenTofu, `sops` 3.9.0 or later, and `age-keygen`, and
+downloads the locked providers once from GitHub.
+
+The Google Cloud template runs the same way against the Compute Engine API
+simulated in `test/gcemock/`, and the AWS template against
+[moto](https://github.com/getmoto/moto), extended in `test/awsmock/server.py`.
+The AWS tests also need `uv` and 1 GB in `tmp/` for the unpacked provider.
+
+No server is started, so the script does not test Ansible, K3s, or networking,
+and it does not replace the live certification of a template.
 
 Test Ansible, K3s, and OpenBao in containers on your own computer:
 
@@ -332,5 +337,5 @@ before changing a long-lived branch or preparing a release.
 | `docs/` | Hugo/projectious.work brand-theme end-user documentation |
 | `docs/specs/` | Normative specifications, examples, schemas, and fixtures |
 | `scripts/` | Local validation and release tooling |
-| `test/` | Black-box and integration tests and the simulated Hetzner API |
+| `test/` | Black-box and integration tests and the simulated provider APIs |
 | `context/` | processkit-managed project context |

@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Offline Phase 9 policy and native-variable documentation checks."""
 
-from pathlib import Path
 import re
-
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -205,7 +205,11 @@ groups:
           Add comparable certified templates for AWS, Microsoft Azure, and
           Google Cloud while preserving the same native-file and output
           contracts.
-        status: idea
+        status: in_progress
+        specs:
+          - aws-kubernetes-baseline@v1
+          - azure-kubernetes-baseline@v1
+          - google-cloud-kubernetes-baseline@v1
       - id: "15"
         kind: phase
         title: Specialized compute infrastructure templates
@@ -229,7 +233,9 @@ groups:
         summary: >-
           Improve fixtures, compatibility diagnosis, deprecation reporting,
           and safe template-contract migration previews as contracts evolve.
-        status: idea
+        status: in_progress
+        specs: [template-upgrade@v1]
+        devNote: docs/dev-notes/16-template-upgrades.md
       - id: "17"
         kind: phase
         title: Catalog and trust metadata
@@ -237,7 +243,9 @@ groups:
           Define interoperable discovery metadata for certified Git-hosted
           templates, including compatibility, publisher identity, signatures,
           attestations, and revocation.
-        status: idea
+        status: in_progress
+        specs: [template-catalog@v1]
+        devNote: docs/dev-notes/17-template-catalog.md
       - id: "18"
         kind: phase
         title: Operational evidence export
@@ -325,7 +333,9 @@ groups:
           while preserving the bounded provider capability contract,
           engine-native delivery, and provider-neutral template and lifecycle
           core; attestation-gated KBS integration remains in Phase 26.
-        status: idea
+        status: in_progress
+        specs: [deployment-credentials@v2]
+        devNote: docs/dev-notes/25-additional-credential-providers.md
 
   - id: confidential-infrastructure
     title: Confidential infrastructure

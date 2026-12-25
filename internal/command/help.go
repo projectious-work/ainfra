@@ -2,7 +2,7 @@ package command
 
 import "github.com/projectious-work/ainfra/internal/output"
 
-func helpFor(topic string) (output.Help, bool) {
+func helpFor(topic string) (output.Help, bool) { //nolint:funlen // One flat table of help topics.
 	options := func(extra ...output.HelpOption) []output.HelpOption {
 		return append(extra,
 			output.HelpOption{Names: []string{"-v", "-vv", "-vvv"}, Summary: "Increase operational log verbosity."},
@@ -35,6 +35,7 @@ func helpFor(topic string) (output.Help, bool) {
 				{Name: "init", Summary: "Create a minimal deployment definition."},
 				{Name: "doctor", Summary: "Diagnose ainfra contracts and prerequisites."},
 				{Name: "template", Summary: "Manage immutable template sources."},
+				{Name: "catalog", Summary: "Publish or verify a list of template versions."},
 				{Name: "plan", Summary: "Create a saved apply or destroy plan."},
 				{Name: "apply", Summary: "Apply an exact reviewed plan."},
 				{Name: "configure", Summary: "Run Ansible configuration."},
@@ -64,6 +65,12 @@ func helpFor(topic string) (output.Help, bool) {
 				{Name: "update", Summary: "Update a template lock."},
 				{Name: "migrate", Summary: "Preview a contract migration."},
 			}, Arguments: []output.HelpArgument{}, Options: options()},
+		"catalog": {Topic: "catalog", Usage: "ainfra catalog <command> [options]",
+			Summary: "Publish or verify a list of recommended and revoked template versions.",
+			Subcommands: []output.HelpNamedItem{
+				{Name: "build", Summary: "Build a catalog from exact Git commits."},
+				{Name: "verify", Summary: "Verify a catalog against a policy and list its templates."},
+			}, Arguments: []output.HelpArgument{}, Options: options()},
 		"target": {Topic: "target", Usage: "ainfra target <command> [options]",
 			Summary: "Hand over the targets of one infrastructure run to a workload tool. Order: deploy, export, verify, then the plan of the workload tool.",
 			Subcommands: []output.HelpNamedItem{
@@ -89,7 +96,7 @@ func helpFor(topic string) (output.Help, bool) {
 		"doctor.run":         command("doctor.run", "ainfra doctor run [TARGET] [--reconcile]", "Diagnose retained run evidence.", argument("TARGET", "Deployment or project target.", false), reconcileOptions()...),
 		"doctor.environment": command("doctor.environment", "ainfra doctor environment [--reconcile]", "Diagnose the execution environment.", nil, reconcileOptions()...),
 		"template.lock":      command("template.lock", "ainfra template lock [DEPLOYMENT] [options]", "Lock a template source.", argument("DEPLOYMENT", "Deployment directory or manifest.", false)),
-		"template.update":    command("template.update", "ainfra template update [DEPLOYMENT] [options]", "Update a template lock.", argument("DEPLOYMENT", "Deployment directory or manifest.", false)),
+		"template.update":    command("template.update", "ainfra template update [DEPLOYMENT] [--preview] [--bind SLOT=PROFILE]", "Move a deployment to the selected template and report what changes.", argument("DEPLOYMENT", "Deployment directory or manifest.", false), output.HelpOption{Names: []string{"--preview"}, Summary: "Report the update without writing the lock or ainfra.yaml."}, output.HelpOption{Names: []string{"--bind"}, ValueName: "SLOT=PROFILE", Summary: "Add a missing credential binding to ainfra.yaml; repeatable."}),
 		"template.migrate":   command("template.migrate", "ainfra template migrate SOURCE --to VERSION [--write]", "Preview a template contract migration.", argument("SOURCE", "Local template working copy.", true), output.HelpOption{Names: []string{"--to"}, ValueName: "VERSION", Summary: "Select the target contract version."}, output.HelpOption{Names: []string{"--write"}, Summary: "Apply safe deterministic changes."}),
 		"plan":               command("plan", "ainfra plan [DEPLOYMENT] [--destroy] [options]", "Create a saved apply or destroy plan.", argument("DEPLOYMENT", "Deployment directory or ainfra.yaml path.", false), output.HelpOption{Names: []string{"--destroy"}, Summary: "Create a destroy plan."}),
 		"apply":              command("apply", "ainfra apply [DEPLOYMENT] --plan RUN_ID [options]", "Apply an exact reviewed plan.", argument("DEPLOYMENT", "Deployment directory or manifest.", false), output.HelpOption{Names: []string{"--plan"}, ValueName: "RUN_ID", Summary: "Select the reviewed plan."}),
@@ -97,6 +104,14 @@ func helpFor(topic string) (output.Help, bool) {
 		"deploy":             command("deploy", "ainfra deploy [DEPLOYMENT] --plan RUN_ID [options]", "Run applicable deployment stages.", argument("DEPLOYMENT", "Deployment directory or manifest.", false), output.HelpOption{Names: []string{"--plan"}, ValueName: "RUN_ID", Summary: "Select the reviewed plan."}),
 		"output":             command("output", "ainfra output [DEPLOYMENT] --run RUN_ID", "Show standardized template output.", argument("DEPLOYMENT", "Deployment directory or manifest.", false), output.HelpOption{Names: []string{"--run"}, ValueName: "RUN_ID", Summary: "Select the retained run."}),
 		"inventory":          command("inventory", "ainfra inventory [DEPLOYMENT] --run RUN_ID", "Generate deterministic inventory.", argument("DEPLOYMENT", "Deployment directory or manifest.", false), output.HelpOption{Names: []string{"--run"}, ValueName: "RUN_ID", Summary: "Select the retained run."}),
+		"catalog.build": command("catalog.build", "ainfra catalog build FILE --to DIRECTORY [--previous DIRECTORY]",
+			"Build a catalog from exact Git commits into a new directory.", argument("FILE", "Source file of the publisher.", true),
+			output.HelpOption{Names: []string{"--to"}, ValueName: "DIRECTORY", Summary: "Create this new catalog directory."},
+			output.HelpOption{Names: []string{"--previous"}, ValueName: "DIRECTORY", Summary: "Continue this published catalog."},
+			output.HelpOption{Names: []string{"--config"}, ValueName: "PATH", Summary: "Select a configuration file."}),
+		"catalog.verify": command("catalog.verify", "ainfra catalog verify DIRECTORY --policy FILE",
+			"Verify a catalog and list its templates. This does not prove that a template is free of errors.", argument("DIRECTORY", "Catalog directory.", true),
+			output.HelpOption{Names: []string{"--policy"}, ValueName: "FILE", Summary: "Select the policy of the consumer."}),
 		"target.export": command("target.export", "ainfra target export [DEPLOYMENT] --run RUN_ID --to DIRECTORY",
 			"Export the targets of one exact infrastructure run into a new directory.", argument("DEPLOYMENT", "Deployment directory or manifest.", false),
 			output.HelpOption{Names: []string{"--run"}, ValueName: "RUN_ID", Summary: "Select the exact infrastructure run."},
