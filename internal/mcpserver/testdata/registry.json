@@ -57,6 +57,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -65,6 +68,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -418,6 +424,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -426,6 +435,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -657,6 +669,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -665,6 +680,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -874,6 +892,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -882,6 +903,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -1065,6 +1089,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -1073,6 +1100,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -1324,6 +1354,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -1332,6 +1365,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -1600,6 +1636,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -1608,6 +1647,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -1985,6 +2027,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -1993,6 +2038,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -2346,6 +2394,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -2354,6 +2405,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -2607,6 +2661,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -2615,6 +2672,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -2968,6 +3028,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -2976,6 +3039,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -3188,6 +3254,9 @@
          "code": {
           "type": "string"
          },
+         "column": {
+          "type": "integer"
+         },
          "component": {
           "type": "string"
          },
@@ -3196,6 +3265,9 @@
          },
          "evidence": {
           "type": "string"
+         },
+         "line": {
+          "type": "integer"
          },
          "message": {
           "type": "string"
@@ -3318,6 +3390,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -3326,6 +3401,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -3538,6 +3616,9 @@
          "code": {
           "type": "string"
          },
+         "column": {
+          "type": "integer"
+         },
          "component": {
           "type": "string"
          },
@@ -3546,6 +3627,9 @@
          },
          "evidence": {
           "type": "string"
+         },
+         "line": {
+          "type": "integer"
          },
          "message": {
           "type": "string"
@@ -3668,6 +3752,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -3676,6 +3763,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -3888,6 +3978,9 @@
          "code": {
           "type": "string"
          },
+         "column": {
+          "type": "integer"
+         },
          "component": {
           "type": "string"
          },
@@ -3896,6 +3989,9 @@
          },
          "evidence": {
           "type": "string"
+         },
+         "line": {
+          "type": "integer"
          },
          "message": {
           "type": "string"
@@ -4018,6 +4114,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -4026,6 +4125,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -4238,6 +4340,9 @@
          "code": {
           "type": "string"
          },
+         "column": {
+          "type": "integer"
+         },
          "component": {
           "type": "string"
          },
@@ -4246,6 +4351,9 @@
          },
          "evidence": {
           "type": "string"
+         },
+         "line": {
+          "type": "integer"
          },
          "message": {
           "type": "string"
@@ -4374,6 +4482,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -4382,6 +4493,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -4654,6 +4768,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -4662,6 +4779,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -4857,6 +4977,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -4865,6 +4988,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -5119,6 +5245,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -5127,6 +5256,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -5531,6 +5663,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -5539,6 +5674,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -5823,6 +5961,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -5831,6 +5972,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -6082,6 +6226,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -6090,6 +6237,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -6279,6 +6429,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -6287,6 +6440,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -6528,6 +6684,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -6536,6 +6695,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -6801,6 +6963,9 @@
            "code": {
             "type": "string"
            },
+           "column": {
+            "type": "integer"
+           },
            "component": {
             "type": "string"
            },
@@ -6809,6 +6974,9 @@
            },
            "evidence": {
             "type": "string"
+           },
+           "line": {
+            "type": "integer"
            },
            "message": {
             "type": "string"
@@ -6947,6 +7115,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -6955,6 +7126,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -7202,6 +7376,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -7210,6 +7387,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -7633,6 +7813,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -7641,6 +7824,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -7874,6 +8060,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -7882,6 +8071,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -8105,6 +8297,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -8113,6 +8308,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -8336,6 +8534,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -8344,6 +8545,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"
@@ -8572,6 +8776,9 @@
        "code": {
         "type": "string"
        },
+       "column": {
+        "type": "integer"
+       },
        "component": {
         "type": "string"
        },
@@ -8580,6 +8787,9 @@
        },
        "evidence": {
         "type": "string"
+       },
+       "line": {
+        "type": "integer"
        },
        "message": {
         "type": "string"

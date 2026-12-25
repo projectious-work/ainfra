@@ -12,6 +12,7 @@ import (
 
 	"github.com/projectious-work/ainfra/internal/app"
 	"github.com/projectious-work/ainfra/internal/diagnostic"
+	"github.com/projectious-work/ainfra/internal/document"
 	"github.com/projectious-work/ainfra/internal/initialize"
 	operational "github.com/projectious-work/ainfra/internal/logging"
 	"github.com/projectious-work/ainfra/internal/output"
@@ -53,6 +54,7 @@ type Options struct {
 	Deploy            func(app.DeployRequest) (output.Execution, error)
 	MCPServe          func(context.Context, app.MCPServeRequest) error
 	Initialize        func(string) (initialize.Result, error)
+	SchemaExport      func(directory string) (output.SchemaExport, error)
 	// Redactor knows every credential that this process acquires.
 	Redactor    *security.Redactor
 	Operational *operational.Logger
@@ -160,6 +162,15 @@ func Run(arguments []string, options Options) (exit ExitCode) {
 	}
 	if len(positional) >= 2 && len(positional) <= 3 && positional[0] == "target" && positional[1] == "verify" {
 		return runTargetVerify(arguments, controlArguments, positional[2:], renderOptions, options)
+	}
+	if len(positional) == 2 && positional[0] == "schema" && positional[1] == "export" {
+		return runSchemaExport(arguments, controlArguments, renderOptions, options)
+	}
+	if len(positional) == 2 && positional[0] == "completion" {
+		return runCompletion(arguments, controlArguments, positional[1], renderOptions, options)
+	}
+	if len(positional) == 2 && positional[0] == "editor" && positional[1] == "serve" {
+		return runEditorServe(arguments, renderArguments, controlArguments, options)
 	}
 	if len(positional) >= 1 && len(positional) <= 2 && positional[0] == "configure" {
 		return runConfigure(arguments, controlArguments, positional, renderOptions, options)
@@ -718,7 +729,7 @@ func runDoctorTarget(
 			}
 		}
 		code, exit = credentialOutcome(err, code, exit)
-		return failDoctorWithExit(arguments, commandName, code, err.Error(), options.IO, exit)
+		return failDoctorCause(arguments, commandName, code, err, options.IO, exit)
 	}
 	if common.Reconcile && len(response.ReconciliationPlan) > 0 {
 		if !confirmReconciliation(response.ReconciliationPlan, common, options.IO) {
@@ -831,9 +842,7 @@ func runDoctorTemplate(
 			code = "AINFRA-E2405"
 		}
 		code, exit = credentialOutcome(err, code, exit)
-		return failDoctorWithExit(
-			arguments, output.CommandDoctorTemplate, code, err.Error(), options.IO, exit,
-		)
+		return failDoctorCause(arguments, output.CommandDoctorTemplate, code, err, options.IO, exit)
 	}
 	return renderDoctorResponse(
 		output.CommandDoctorTemplate, response, renderOptions, options.IO,
@@ -873,9 +882,7 @@ func runDoctorDeployment(
 			code = "AINFRA-E2304"
 		}
 		code, exit = credentialOutcome(err, code, exit)
-		return failDoctorWithExit(
-			arguments, output.CommandDoctorDeployment, code, err.Error(), options.IO, exit,
-		)
+		return failDoctorCause(arguments, output.CommandDoctorDeployment, code, err, options.IO, exit)
 	}
 	if common.Reconcile && len(response.ReconciliationPlan) > 0 {
 		if !confirmReconciliation(response.ReconciliationPlan, common, options.IO) {
@@ -1071,6 +1078,17 @@ func failDoctorWithExit(
 	streams IO,
 	exit ExitCode,
 ) ExitCode {
+	return failDoctorCause(arguments, command, code, errors.New(message), streams, exit)
+}
+
+func failDoctorCause(
+	arguments []string,
+	command output.Command,
+	code string,
+	cause error,
+	streams IO,
+	exit ExitCode,
+) ExitCode {
 	scope := "environment"
 	check := "environment.configuration"
 	if command == output.CommandDoctorDeployment {
@@ -1086,27 +1104,35 @@ func failDoctorWithExit(
 		check = "run.contract"
 	}
 	if command == output.CommandDoctorAll {
-		scope = "all"
+		// The published scopes have no "all". Its deployment was refused.
+		scope = "deployment"
 		check = "doctor.all"
 	}
-	diagnosticValue := diagnostic.Diagnostic{
+	diagnostics := []diagnostic.Diagnostic{{
 		Code: code, Severity: diagnostic.SeverityError,
 		Check: check, Scope: scope, Status: "fail",
 		Reconciliation: "not_available", Component: "configuration",
-		Message: message, NextAction: "Correct the configuration and rerun 'ainfra doctor environment'.",
+		Message: cause.Error(), NextAction: "Correct the configuration and rerun 'ainfra doctor environment'.",
+	}}
+	if len(document.Errors(cause)) > 0 {
+		diagnostics[0].Component = "contract"
+		diagnostics[0].NextAction = "Correct the file and rerun the command."
+		diagnostics, _, _ = app.FailureDiagnostics(cause, diagnostics[0])
 	}
 	if requestedJSON(arguments) {
 		if err := output.Render(
 			streams.Stdout,
-			output.Failure(command, diagnosticValue),
+			output.Failure(command, diagnostics...),
 			output.RenderOptions{Format: output.FormatJSON},
 		); err != nil {
 			return ExitOperationFailed
 		}
 		return exit
 	}
-	if _, err := fmt.Fprintf(streams.Stderr, "%s: %s\n", diagnosticValue.Code, message); err != nil {
-		return ExitOperationFailed
+	for _, value := range diagnostics {
+		if _, err := fmt.Fprint(streams.Stderr, failureText(value)); err != nil {
+			return ExitOperationFailed
+		}
 	}
 	return exit
 }

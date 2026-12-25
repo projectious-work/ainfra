@@ -8,6 +8,7 @@ import (
 	"github.com/projectious-work/ainfra/internal/credential"
 	"github.com/projectious-work/ainfra/internal/diagnostic"
 	"github.com/projectious-work/ainfra/internal/doctor"
+	"github.com/projectious-work/ainfra/internal/document"
 	childexec "github.com/projectious-work/ainfra/internal/exec"
 	"github.com/projectious-work/ainfra/internal/handover"
 	"github.com/projectious-work/ainfra/internal/output"
@@ -137,6 +138,9 @@ func FailureDiagnostics(err error, base diagnostic.Diagnostic) ([]diagnostic.Dia
 		base.Code, base.Message, base.NextAction = refused.Code, refused.Message, refused.Next()
 		return []diagnostic.Diagnostic{base}, refused.ExitCode(), false
 	}
+	if located := document.Errors(err); len(located) > 0 {
+		return positionedDiagnostics(located, base)
+	}
 	failures, other := credential.Failures(err)
 	diagnostics := make([]diagnostic.Diagnostic, 0, len(failures)+1)
 	if other || len(failures) == 0 {
@@ -150,6 +154,25 @@ func FailureDiagnostics(err error, base diagnostic.Diagnostic) ([]diagnostic.Dia
 		exit = max(exit, failure.ExitCode())
 	}
 	return diagnostics, exit, len(diagnostics) > len(failures)
+}
+
+// positionedDiagnostics reports every problem of a refused file at its place.
+func positionedDiagnostics(located []*document.Error, base diagnostic.Diagnostic) ([]diagnostic.Diagnostic, int, bool) {
+	diagnostics := make([]diagnostic.Diagnostic, len(located))
+	exit, baseApplies := 0, false
+	for index, problem := range located {
+		value := base
+		value.Path, value.Line, value.Column = problem.Path, problem.Line, problem.Column
+		value.Message = problem.Cause.Error()
+		if failures, _ := credential.Failures(problem); len(failures) > 0 {
+			value.Code, value.NextAction = failures[0].Code, failures[0].Next
+			exit = max(exit, failures[0].ExitCode())
+		} else {
+			baseApplies = true
+		}
+		diagnostics[index] = value
+	}
+	return diagnostics, exit, baseApplies
 }
 
 // credentialInspection holds the facts for the credential checks of doctor.

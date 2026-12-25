@@ -128,22 +128,33 @@ func ParseSlots(node *yaml.Node) ([]Slot, error) {
 	names, destinations := map[string]bool{}, map[string]bool{}
 	for index, slot := range slots {
 		if !symbolPattern.MatchString(slot.Name) {
-			return nil, fail(CodeContract, "credential slot %d has an invalid name", index)
+			return nil, fail(CodeContract, "credential slot %d has an invalid name", index).at(entry(node.Content[index], "name"))
 		}
 		if names[slot.Name] {
-			return nil, fail(CodeContract, "credential slot %q is declared twice", slot.Name)
+			return nil, fail(CodeContract, "credential slot %q is declared twice", slot.Name).at(entry(node.Content[index], "name"))
 		}
 		names[slot.Name] = true
 		if err := validateSlot(slot, mapping(node.Content[index])); err != nil {
-			return nil, fail(CodeContract, "credential slot %q: %s", slot.Name, err)
+			return nil, fail(CodeContract, "credential slot %q: %s", slot.Name, err).at(node.Content[index])
 		}
 		destination := slot.Engine + "\x00" + slot.Delivery.variable()
 		if destinations[destination] {
-			return nil, fail(CodeContract, "credential slot %q uses a destination that is already taken", slot.Name)
+			return nil, fail(CodeContract, "credential slot %q uses a destination that is already taken", slot.Name).
+				at(entry(node.Content[index], "delivery"))
 		}
 		destinations[destination] = true
 	}
 	return slots, nil
+}
+
+// entry returns the value of a field, or the mapping when the field is missing.
+func entry(node *yaml.Node, name string) *yaml.Node {
+	for index := 0; node.Kind == yaml.MappingNode && index+1 < len(node.Content); index += 2 {
+		if node.Content[index].Value == name {
+			return node.Content[index+1]
+		}
+	}
+	return node
 }
 
 func validateSlot(slot Slot, present map[string]bool) error {
@@ -218,14 +229,14 @@ func ParseBindings(node *yaml.Node) (map[string]string, error) {
 	for index := 0; index+1 < len(node.Content); index += 2 {
 		slot, profile := node.Content[index], node.Content[index+1]
 		if slot.Tag != "!!str" || !symbolPattern.MatchString(slot.Value) {
-			return nil, fail(CodeContract, "spec.credentialBindings has an invalid slot name")
+			return nil, fail(CodeContract, "spec.credentialBindings has an invalid slot name").at(slot)
 		}
 		if profile.Kind != yaml.ScalarNode || profile.Tag != "!!str" ||
 			!symbolPattern.MatchString(profile.Value) {
-			return nil, fail(CodeContract, "the binding of slot %q is not a profile name", slot.Value)
+			return nil, fail(CodeContract, "the binding of slot %q is not a profile name", slot.Value).at(profile)
 		}
 		if _, duplicate := bindings[slot.Value]; duplicate {
-			return nil, fail(CodeContract, "slot %q is bound twice", slot.Value)
+			return nil, fail(CodeContract, "slot %q is bound twice", slot.Value).at(slot)
 		}
 		bindings[slot.Value] = profile.Value
 	}

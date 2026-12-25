@@ -5,13 +5,13 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 
 	"github.com/projectious-work/ainfra/internal/credential"
+	documentfile "github.com/projectious-work/ainfra/internal/document"
 	"github.com/projectious-work/ainfra/internal/project"
 	"github.com/projectious-work/ainfra/internal/security"
 	"github.com/projectious-work/ainfra/internal/source"
@@ -116,16 +116,17 @@ func load(path string, requireMatchingBasename bool) (Contract, error) {
 	if err != nil {
 		return Contract{}, fmt.Errorf("read template manifest: %w", err)
 	}
-	document, err := decode(contents)
+	var document document
+	file, err := documentfile.Decode(manifestPath, "template manifest", contents, &document)
 	if err != nil {
 		return Contract{}, err
 	}
-	if err := validateDocument(root, document, requireMatchingBasename); err != nil {
+	if err := validateDocument(root, document, file, requireMatchingBasename); err != nil {
 		return Contract{}, err
 	}
 	tofuDirectory, err := requiredDirectory(root, document.Spec.Engines.Tofu.Directory)
 	if err != nil {
-		return Contract{}, fmt.Errorf("validate OpenTofu directory: %w", err)
+		return Contract{}, file.At("spec.engines.tofu.directory", fmt.Errorf("validate OpenTofu directory: %w", err))
 	}
 	_ = tofuDirectory
 	for _, path := range []string{"README.md", "docs/variables.md", "examples/minimal/ainfra.yaml"} {
@@ -143,11 +144,11 @@ func load(path string, requireMatchingBasename bool) (Contract, error) {
 		return Contract{}, fmt.Errorf("read template README: %w", err)
 	}
 	if !bytes.Contains(readme, []byte("tofu ")) {
-		return Contract{}, errors.New("template README must document direct OpenTofu commands")
+		return Contract{}, readmeError(root, "template README must document direct OpenTofu commands")
 	}
 	credentials, err := credential.ParseSlots(&document.Spec.Credentials)
 	if err != nil {
-		return Contract{}, err
+		return Contract{}, file.At("spec.credentials", err)
 	}
 	contract := Contract{
 		Credentials: credentials,
@@ -163,16 +164,18 @@ func load(path string, requireMatchingBasename bool) (Contract, error) {
 		declaration := document.Spec.Engines.Ansible
 		ansibleDirectory, dirErr := requiredDirectory(root, declaration.Directory)
 		if dirErr != nil {
-			return Contract{}, fmt.Errorf("validate Ansible directory: %w", dirErr)
+			return Contract{}, file.At("spec.engines.ansible.directory",
+				fmt.Errorf("validate Ansible directory: %w", dirErr))
 		}
 		if _, fileErr := requiredFile(ansibleDirectory, declaration.Playbook); fileErr != nil {
-			return Contract{}, fmt.Errorf("validate Ansible playbook: %w", fileErr)
+			return Contract{}, file.At("spec.engines.ansible.playbook",
+				fmt.Errorf("validate Ansible playbook: %w", fileErr))
 		}
 		if _, fileErr := requiredFile(ansibleDirectory, "requirements.yml"); fileErr != nil {
 			return Contract{}, fmt.Errorf("validate Ansible requirements: %w", fileErr)
 		}
 		if !bytes.Contains(readme, []byte("ansible-playbook ")) {
-			return Contract{}, errors.New("template README must document direct Ansible commands")
+			return Contract{}, readmeError(root, "template README must document direct Ansible commands")
 		}
 		contract.Ansible = &AnsibleEngine{
 			Engine:   Engine{Directory: declaration.Directory, Version: declaration.Version},
@@ -219,49 +222,42 @@ func canonicalDirectory(path string) (string, error) {
 	return filepath.Clean(absolute), nil
 }
 
-func decode(contents []byte) (document, error) {
-	decoder := yaml.NewDecoder(bytes.NewReader(contents))
-	decoder.KnownFields(true)
-	var parsed document
-	if err := decoder.Decode(&parsed); err != nil {
-		return document{}, fmt.Errorf("parse template manifest: %w", err)
-	}
-	var trailing any
-	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
-		if err == nil {
-			return document{}, errors.New("template manifest must contain exactly one document")
-		}
-		return document{}, fmt.Errorf("parse trailing template document: %w", err)
-	}
-	return parsed, nil
+func readmeError(root, message string) error {
+	return &documentfile.Error{Path: filepath.Join(root, "README.md"), Line: 1, Cause: errors.New(message)}
 }
 
-func validateDocument(root string, document document, requireMatchingBasename bool) error {
-	if document.APIVersion != "ainfra.projectious.work/v1" || document.Kind != "Template" {
-		return errors.New("unsupported template manifest contract")
+func validateDocument(root string, document document, file documentfile.File, requireMatchingBasename bool) error {
+	if document.APIVersion != "ainfra.projectious.work/v1" {
+		return file.At("apiVersion", errors.New("unsupported template manifest contract"))
+	}
+	if document.Kind != "Template" {
+		return file.At("kind", errors.New("unsupported template manifest contract"))
 	}
 	if !namePattern.MatchString(document.Metadata.Name) {
-		return fmt.Errorf("invalid template name %q", document.Metadata.Name)
+		return file.At("metadata.name", fmt.Errorf("invalid template name %q", document.Metadata.Name))
 	}
 	if requireMatchingBasename && filepath.Base(root) != document.Metadata.Name {
-		return fmt.Errorf("template name %q must match directory basename", document.Metadata.Name)
+		return file.At("metadata.name",
+			fmt.Errorf("template name %q must match directory basename", document.Metadata.Name))
 	}
 	if !versionPattern.MatchString(document.Metadata.Version) {
-		return fmt.Errorf("invalid template version %q", document.Metadata.Version)
+		return file.At("metadata.version", fmt.Errorf("invalid template version %q", document.Metadata.Version))
 	}
-	if strings.TrimSpace(document.Spec.Engines.Tofu.Directory) == "" ||
-		strings.TrimSpace(document.Spec.Engines.Tofu.Version) == "" {
-		return errors.New("opentofu directory and version are required")
+	if strings.TrimSpace(document.Spec.Engines.Tofu.Directory) == "" {
+		return file.At("spec.engines.tofu.directory", errors.New("opentofu directory and version are required"))
+	}
+	if strings.TrimSpace(document.Spec.Engines.Tofu.Version) == "" {
+		return file.At("spec.engines.tofu.version", errors.New("opentofu directory and version are required"))
+	}
+	if document.Spec.Outputs.Inventory == "" {
+		return file.At("spec.outputs.inventory", errors.New("inventory declaration is required"))
 	}
 	hasAnsible := document.Spec.Engines.Ansible != nil
 	if document.Spec.Outputs.Inventory == "none" && hasAnsible {
-		return errors.New("ansible must be omitted when inventory is none")
+		return file.At("spec.outputs.inventory", errors.New("ansible must be omitted when inventory is none"))
 	}
 	if document.Spec.Outputs.Inventory != "none" && !hasAnsible {
-		return errors.New("ansible is required when inventory names an output")
-	}
-	if document.Spec.Outputs.Inventory == "" {
-		return errors.New("inventory declaration is required")
+		return file.At("spec.outputs.inventory", errors.New("ansible is required when inventory names an output"))
 	}
 	return nil
 }

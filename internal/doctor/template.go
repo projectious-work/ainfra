@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/projectious-work/ainfra/internal/diagnostic"
@@ -58,7 +59,7 @@ func templateAuthoringLayout(root, inventory string) Definition {
 						fmt.Sprintf("template authoring layout requires %s", path))
 				}
 				if path == "tests/validate.sh" && info.Mode().Perm()&0o111 == 0 {
-					return templateFailure("AINFRA-E2406", root,
+					return templateFailure("AINFRA-E2406", filepath.Join(root, path),
 						"template clean-room validation script must be executable")
 				}
 			}
@@ -68,6 +69,7 @@ func templateAuthoringLayout(root, inventory string) Definition {
 }
 
 func templateVariableReference(root string) Definition {
+	path := filepath.Join(root, "docs", "variables.md")
 	return Definition{ID: "template.variable-reference", Scope: ScopeTemplate,
 		Run: func(context.Context, Input, Capabilities) diagnostic.Diagnostic {
 			contents, err := templateRead(root, "docs/variables.md")
@@ -82,7 +84,7 @@ func templateVariableReference(root string) Definition {
 			for _, section := range sections {
 				position := bytes.Index(contents, []byte(section))
 				if position < 0 || position < last {
-					return templateFailure("AINFRA-E2407", root,
+					return templateFailure("AINFRA-E2407", path,
 						"standard variable reference sections are missing or out of order")
 				}
 				last = position
@@ -92,16 +94,17 @@ func templateVariableReference(root string) Definition {
 				"Valid values and constraints", "Sensitive", "Description",
 			} {
 				if !bytes.Contains(contents, []byte(column)) {
-					return templateFailure("AINFRA-E2407", root,
+					return templateFailure("AINFRA-E2407", path,
 						"standard variable reference table columns are incomplete")
 				}
 			}
-			return templatePass("AINFRA-E2407", root,
+			return templatePass("AINFRA-E2407", path,
 				"standard native-variable reference structure is present")
 		}}
 }
 
 func templateAuthoringReadme(root string) Definition {
+	path := filepath.Join(root, "README.md")
 	return Definition{ID: "template.authoring-readme", Scope: ScopeTemplate,
 		Run: func(context.Context, Input, Capabilities) diagnostic.Diagnostic {
 			contents, err := templateRead(root, "README.md")
@@ -113,11 +116,11 @@ func templateAuthoringReadme(root string) Definition {
 				"Failure", "Teardown", "Compatibility", "Validation",
 			} {
 				if !bytes.Contains(bytes.ToLower(contents), []byte(strings.ToLower(section))) {
-					return templateFailure("AINFRA-E2408", root,
+					return templateFailure("AINFRA-E2408", path,
 						"template README is missing required authoring guidance: "+section)
 				}
 			}
-			return templatePass("AINFRA-E2408", root,
+			return templatePass("AINFRA-E2408", path,
 				"template README covers required authoring and lifecycle guidance")
 		}}
 }

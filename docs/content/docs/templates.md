@@ -57,6 +57,9 @@ than duplicating it in ainfra.
    ./tests/validate.sh
    ```
 
+Your editor can suggest fields and show the findings of doctor; see
+[Editor Integration](/docs/editor/).
+
 `ainfra doctor template` validates the portable authoring contract. It reports
 native OpenTofu and Ansible validation as delegated, so the clean-room script
 must run compatible tools itself. A passing doctor report is not authorization

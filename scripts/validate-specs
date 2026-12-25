@@ -51,6 +51,7 @@ HANDOVER_INVALID = [
     ("standard-output", f"{HANDOVER}/fixtures/invalid/result-*.json"),
     ("target-policy", f"{HANDOVER}/fixtures/invalid/policy-*.yaml"),
 ]
+EDITOR = "docs/specs/editor-integration/v1"
 
 VALID = [
     ("ainfra", [f"{EXAMPLES}/deployment/ainfra.yaml",
@@ -155,9 +156,12 @@ def main():
     published = {Path(p).name: (ROOT / p).read_bytes()
                  for p in expand([f"{SCHEMAS}/*.json",
                                   f"{FEATURE}/schemas/*.json"])
-                 + expand([f"{HANDOVER}/schemas/*.json"])}
+                 + expand([f"{HANDOVER}/schemas/*.json"])
+                 + expand([f"{EDITOR}/schemas/*.json"])}
     published["credential-capabilities.json"] = (
         ROOT / FEATURE / "examples/credential-capabilities.json").read_bytes()
+    published["schema-catalog.json"] = (
+        ROOT / EDITOR / "examples/catalog.json").read_bytes()
     embedded = {Path(p).name: (ROOT / p).read_bytes()
                 for p in expand([f"{EMBEDDED}/*.json",
                                  "internal/contracts/*.json"])}

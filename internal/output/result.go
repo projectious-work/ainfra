@@ -52,6 +52,10 @@ const (
 	CommandTargetExport Command = "target.export"
 	// CommandTargetVerify identifies the verification of a target handover.
 	CommandTargetVerify Command = "target.verify"
+	// CommandSchemaExport identifies the export of the published schemas.
+	CommandSchemaExport Command = "schema.export"
+	// CommandCompletion identifies the generation of a shell completion script.
+	CommandCompletion Command = "completion"
 	// CommandVersion identifies the version command.
 	CommandVersion Command = "version"
 )
@@ -359,4 +363,22 @@ type TargetVerification struct {
 type TargetSummary struct {
 	Name         string   `json:"name"`
 	Capabilities []string `json:"capabilities"`
+}
+
+// SchemaExport is the semantic result of exporting the published schemas.
+type SchemaExport struct {
+	Directory string       `json:"directory"`
+	Files     []SchemaFile `json:"files"`
+}
+
+// SchemaFile is one file of the schema bundle.
+type SchemaFile struct {
+	Name   string `json:"name"`
+	Digest string `json:"digest"`
+}
+
+// Completion is the completion script for one shell.
+type Completion struct {
+	Shell  string `json:"shell"`
+	Script string `json:"script"`
 }

@@ -13,6 +13,14 @@ var files embed.FS
 //go:embed credential-capabilities.json
 var CredentialCapabilities string
 
+// SchemaCatalog names the files that belong to each schema of the bundle.
+//
+//go:embed schema-catalog.json
+var SchemaCatalog string
+
+// SchemaCatalogName is the name of the catalog in an exported bundle.
+const SchemaCatalogName = "catalog.json"
+
 var schemaNames = []string{
 	"ainfra.schema.json",
 	"config.schema.json",

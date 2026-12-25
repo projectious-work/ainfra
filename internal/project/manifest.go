@@ -1,16 +1,15 @@
 package project
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 
 	"github.com/projectious-work/ainfra/internal/credential"
+	documentfile "github.com/projectious-work/ainfra/internal/document"
 	"github.com/projectious-work/ainfra/internal/security"
 	"github.com/projectious-work/ainfra/internal/source"
 	"go.yaml.in/yaml/v3"
@@ -109,17 +108,18 @@ func Load(options ResolveOptions) (Deployment, error) {
 	if err != nil {
 		return Deployment{}, fmt.Errorf("read deployment manifest: %w", err)
 	}
-	document, err := decodeManifest(contents)
+	var document manifestDocument
+	file, err := documentfile.Decode(target.ManifestPath, "deployment manifest", contents, &document)
 	if err != nil {
 		return Deployment{}, err
 	}
-	parsedSource, err := validateManifest(target, document)
+	parsedSource, err := validateManifest(target, document, file)
 	if err != nil {
 		return Deployment{}, err
 	}
 	bindings, err := credential.ParseBindings(&document.Spec.CredentialBindings)
 	if err != nil {
-		return Deployment{}, err
+		return Deployment{}, file.At("spec.credentialBindings", err)
 	}
 	return Deployment{
 		CredentialBindings: bindings,
@@ -139,42 +139,33 @@ func Load(options ResolveOptions) (Deployment, error) {
 	}, nil
 }
 
-func decodeManifest(contents []byte) (manifestDocument, error) {
-	decoder := yaml.NewDecoder(bytes.NewReader(contents))
-	decoder.KnownFields(true)
-	var document manifestDocument
-	if err := decoder.Decode(&document); err != nil {
-		return manifestDocument{}, fmt.Errorf("parse deployment manifest: %w", err)
-	}
-	var trailing any
-	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
-		if err == nil {
-			return manifestDocument{}, errors.New("deployment manifest must contain exactly one document")
-		}
-		return manifestDocument{}, fmt.Errorf("parse trailing deployment document: %w", err)
-	}
-	return document, nil
-}
-
-func validateManifest(target Target, document manifestDocument) (source.Reference, error) {
+func validateManifest(target Target, document manifestDocument, file documentfile.File) (source.Reference, error) {
 	if document.APIVersion != documentAPIVersion {
-		return source.Reference{}, fmt.Errorf("unsupported deployment apiVersion %q", document.APIVersion)
+		return source.Reference{}, file.At("apiVersion",
+			fmt.Errorf("unsupported deployment apiVersion %q", document.APIVersion))
 	}
 	if document.Kind != "Deployment" {
-		return source.Reference{}, fmt.Errorf("deployment kind must be %q", "Deployment")
+		return source.Reference{}, file.At("kind", fmt.Errorf("deployment kind must be %q", "Deployment"))
 	}
 	if !deploymentNamePattern.MatchString(document.Metadata.Name) {
-		return source.Reference{}, fmt.Errorf("invalid deployment metadata.name %q", document.Metadata.Name)
+		return source.Reference{}, file.At("metadata.name",
+			fmt.Errorf("invalid deployment metadata.name %q", document.Metadata.Name))
 	}
 	if document.Metadata.Description != "" &&
 		strings.TrimSpace(document.Metadata.Description) == "" {
-		return source.Reference{}, errors.New("deployment metadata.description must not be blank")
+		return source.Reference{}, file.At("metadata.description",
+			errors.New("deployment metadata.description must not be blank"))
 	}
 	parsedSource, err := source.Parse(
 		document.Spec.Template.Source, document.Spec.Template.Ref,
 	)
 	if err != nil {
-		return source.Reference{}, fmt.Errorf("validate deployment spec.template.source: %w", err)
+		reference, field := document.Spec.Template, "spec.template.source"
+		if (strings.HasPrefix(reference.Source, "git::") && strings.TrimSpace(reference.Ref) == "") ||
+			(strings.HasPrefix(reference.Source, "local:") && reference.Ref != "") {
+			field = "spec.template.ref"
+		}
+		return source.Reference{}, file.At(field, fmt.Errorf("validate deployment spec.template.source: %w", err))
 	}
 	groups := []struct {
 		name  string
@@ -185,27 +176,28 @@ func validateManifest(target Target, document manifestDocument) (source.Referenc
 		{name: "spec.inputs.ansible.variableFiles", paths: document.Spec.Inputs.Ansible.VariableFiles},
 	}
 	for _, group := range groups {
-		if err := validateNativePaths(target.Root, group.name, group.paths); err != nil {
+		if err := validateNativePaths(target.Root, group.name, group.paths, file); err != nil {
 			return source.Reference{}, err
 		}
 	}
 	if document.Spec.SSH.KnownHosts != "" {
 		if err := validateRelativeFile(target.Root, "spec.ssh.knownHosts", document.Spec.SSH.KnownHosts); err != nil {
-			return source.Reference{}, err
+			return source.Reference{}, file.At("spec.ssh.knownHosts", err)
 		}
 	}
 	return parsedSource, nil
 }
 
-func validateNativePaths(root, field string, paths []string) error {
+func validateNativePaths(root, field string, paths []string, file documentfile.File) error {
 	seen := make(map[string]struct{}, len(paths))
-	for _, path := range paths {
+	for index, path := range paths {
+		position := fmt.Sprintf("%s.%d", field, index)
 		if _, exists := seen[path]; exists {
-			return fmt.Errorf("%s contains duplicate path %q", field, path)
+			return file.At(position, fmt.Errorf("%s contains duplicate path %q", field, path))
 		}
 		seen[path] = struct{}{}
 		if err := validateRelativeFile(root, field, path); err != nil {
-			return err
+			return file.At(position, err)
 		}
 	}
 	return nil

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // Stable diagnostic codes of deployment-credentials@v1.
@@ -26,6 +28,16 @@ type Failure struct {
 	Code    string
 	Message string
 	Next    string
+
+	line, column int
+}
+
+// Position returns the line and column of the cause in its file, or zeros.
+func (failure *Failure) Position() (line, column int) { return failure.line, failure.column }
+
+func (failure *Failure) at(node *yaml.Node) *Failure {
+	failure.line, failure.column = node.Line, node.Column
+	return failure
 }
 
 func (failure *Failure) Error() string { return failure.Message }

@@ -42,6 +42,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added private evidence of the exact tools of every stage.
 - Added `scripts/test-containers`, which deploys the Hetzner template with real
   Ansible, K3s, and OpenBao to containers on the own computer.
+- Added `line` and `column` to diagnostics. Doctor names the place of a
+  problem in `ainfra.yaml` and `ainfra-template.yaml`, and reports all unknown
+  fields at once.
+- Added `ainfra schema export` for YAML language servers, and descriptions of
+  every field in the schemas of deployments and templates.
+- Added `ainfra editor serve`, which shows doctor findings in editors with the
+  Language Server Protocol.
+- Added `ainfra completion` for Bash, Zsh, and Fish.
 
 ### Changed
 

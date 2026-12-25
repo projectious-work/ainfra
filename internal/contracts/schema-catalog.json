@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "schemas": [
+    {
+      "name": "ainfra deployment",
+      "description": "Selects a template and its native input files.",
+      "fileMatch": ["ainfra.yaml"],
+      "url": "ainfra.schema.json"
+    },
+    {
+      "name": "ainfra template",
+      "description": "Declares engines, outputs, and credential slots of a template.",
+      "fileMatch": ["ainfra-template.yaml"],
+      "url": "template-manifest.schema.json"
+    },
+    {
+      "name": "ainfra configuration",
+      "description": "Settings of the operator or of a project.",
+      "fileMatch": ["ainfra.config.yaml", "**/ainfra/config.yaml"],
+      "url": "config.schema.json"
+    },
+    {
+      "name": "ainfra lock",
+      "description": "Exact template version. Written by ainfra template lock.",
+      "fileMatch": ["ainfra.lock"],
+      "url": "lock.schema.json"
+    }
+  ]
+}

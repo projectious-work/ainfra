@@ -39,7 +39,9 @@
         "help",
         "invocation",
         "target.export",
-        "target.verify"
+        "target.verify",
+        "schema.export",
+        "completion"
       ]
     },
     "ok": {
@@ -126,6 +128,12 @@
     },
     {
       "$ref": "#/$defs/invocationEnvelope"
+    },
+    {
+      "$ref": "#/$defs/schemaExportEnvelope"
+    },
+    {
+      "$ref": "#/$defs/completionEnvelope"
     }
   ],
   "$defs": {
@@ -186,6 +194,16 @@
           "type": "string",
           "minLength": 1
         },
+        "line": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Line in path, counted from 1."
+        },
+        "column": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Unicode character in the line, counted from 1."
+        },
         "message": {
           "type": "string",
           "minLength": 1
@@ -202,6 +220,14 @@
           "type": "string",
           "format": "uri"
         }
+      },
+      "dependentRequired": {
+        "line": [
+          "path"
+        ],
+        "column": [
+          "line"
+        ]
       }
     },
     "deployment": {
@@ -618,7 +644,17 @@
             "logs",
             "status",
             "destroy",
-            "version"
+            "version",
+            "target",
+            "target.export",
+            "target.verify",
+            "mcp",
+            "mcp.serve",
+            "schema",
+            "schema.export",
+            "completion",
+            "editor",
+            "editor.serve"
           ]
         },
         "usage": {
@@ -1667,6 +1703,89 @@
               }
             }
           ]
+        }
+      }
+    },
+    "schemaExportEnvelope": {
+      "properties": {
+        "command": {
+          "const": "schema.export"
+        },
+        "result": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "directory",
+                "files"
+              ],
+              "properties": {
+                "directory": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "files": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "name",
+                      "digest"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z.-]*\\.json$"
+                      },
+                      "digest": {
+                        "$ref": "#/$defs/digest"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "completionEnvelope": {
+      "properties": {
+        "command": {
+          "const": "completion"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "shell",
+            "script"
+          ],
+          "properties": {
+            "shell": {
+              "enum": [
+                "bash",
+                "zsh",
+                "fish"
+              ]
+            },
+            "script": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "diagnostics": {
+          "maxItems": 0
         }
       }
     }
