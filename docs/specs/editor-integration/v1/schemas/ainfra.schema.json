@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projectious.work/ainfra/v1/ainfra.schema.json",
+  "title": "ainfra v1 deployment",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "properties": {
+    "apiVersion": {
+      "const": "ainfra.projectious.work/v1",
+      "description": "Contract version of this file."
+    },
+    "kind": {
+      "const": "Deployment",
+      "description": "A deployment selects one template and its input files."
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,62}$",
+          "description": "Name of the deployment. Lower-case letters, digits, and hyphens."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Purpose of the deployment, for people."
+        }
+      },
+      "description": "Identity of the deployment."
+    },
+    "spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "template"
+      ],
+      "properties": {
+        "template": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source"
+          ],
+          "properties": {
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "description": "local:PATH for a directory, or git::https://... or git::ssh://... for a repository."
+            },
+            "ref": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Git tag, branch, or commit. Required for a Git source, not allowed for a local one."
+            }
+          },
+          "oneOf": [
+            {
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "pattern": "^local:[^\\r\\n]+$"
+                }
+              },
+              "not": {
+                "required": [
+                  "ref"
+                ]
+              }
+            },
+            {
+              "required": [
+                "ref"
+              ],
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "pattern": "^git::(?:https|ssh)://[^\\r\\n]+$"
+                }
+              }
+            }
+          ],
+          "description": "Template that ainfra locks in ainfra.lock."
+        },
+        "inputs": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tofu": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "variableFiles": {
+                  "$ref": "#/$defs/relativePaths",
+                  "description": "Variable files, passed as -var-file in this order. Relative to this file."
+                },
+                "backendConfigFiles": {
+                  "$ref": "#/$defs/relativePaths",
+                  "description": "Backend files, passed as -backend-config in this order. Relative to this file."
+                }
+              },
+              "description": "Files for OpenTofu."
+            },
+            "ansible": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "variableFiles": {
+                  "$ref": "#/$defs/relativePaths",
+                  "description": "Variable files, passed to Ansible in this order. Relative to this file."
+                }
+              },
+              "description": "Files for Ansible."
+            }
+          },
+          "description": "Native files that ainfra passes on unchanged."
+        },
+        "ssh": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "knownHosts": {
+              "$ref": "#/$defs/relativePath",
+              "description": "known_hosts file with the independently checked host keys. Relative to this file."
+            }
+          },
+          "description": "Trust for SSH connections to the hosts."
+        },
+        "credentialBindings": {
+          "type": "object",
+          "maxProperties": 32,
+          "propertyNames": {
+            "$ref": "#/$defs/symbol"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/symbol"
+          },
+          "description": "Maps each credential slot of the template to a profile in the configuration of the operator. Never contains a secret."
+        }
+      },
+      "description": "Template, native input files, and credential bindings."
+    }
+  },
+  "$defs": {
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+    },
+    "relativePaths": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/relativePath"
+      },
+      "uniqueItems": true
+    },
+    "symbol": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,62}$"
+    }
+  }
+}

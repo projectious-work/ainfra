@@ -1,0 +1,168 @@
+# Interface catalog of editor-integration v1.
+schema = 1
+
+[targets]
+platforms = ["linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64"]
+shells = ["bash", "zsh", "fish"]
+not_supported = ["windows"]
+
+[[command]]
+name = "ainfra schema export"
+required_options = ["--to DIRECTORY"]
+result_command = "schema.export"
+schema = "schemas/machine-output.schema.json"
+
+[[command]]
+name = "ainfra completion"
+arguments = ["SHELL"]
+result_command = "completion"
+schema = "schemas/machine-output.schema.json"
+
+[[command]]
+name = "ainfra editor serve"
+required_options = ["--stdio"]
+options = ["--config PATH"]
+
+# New optional fields of every diagnostic.
+[diagnostic_fields]
+line = "integer, from 1; needs path"
+column = "integer, from 1; needs line"
+schema = "schemas/machine-output.schema.json"
+
+# The bundle. Each schema has the name that ainfra://contracts/v1 lists.
+[bundle]
+files = [
+  "ainfra.schema.json",
+  "catalog.json",
+  "config.schema.json",
+  "deployment-provenance.schema.json",
+  "engine-evidence-profile.schema.json",
+  "lock.schema.json",
+  "machine-output.schema.json",
+  "plan-record.schema.json",
+  "provenance-envelope.schema.json",
+  "run-record.schema.json",
+  "standard-output.schema.json",
+  "target-description.schema.json",
+  "target-policy.schema.json",
+  "template-manifest.schema.json",
+]
+
+[lsp]
+version = "3.17"
+transport = "stdio"
+requests = ["initialize", "shutdown"]
+notifications = [
+  "initialized",
+  "exit",
+  "textDocument/didOpen",
+  "textDocument/didSave",
+  "textDocument/didChange",
+  "textDocument/didClose",
+  "workspace/didChangeWorkspaceFolders",
+]
+sends = ["textDocument/publishDiagnostics"]
+position_encoding = "utf-16"
+server_name = "ainfra"
+
+[lsp.capabilities]
+"textDocumentSync.openClose" = true
+"textDocumentSync.change" = 0
+"textDocumentSync.save" = true
+"workspace.workspaceFolders.supported" = true
+"workspace.workspaceFolders.changeNotifications" = true
+
+[[values]]
+option = "--log-level"
+values = ["error", "warn", "info", "debug", "trace"]
+
+[[values]]
+option = "--log-format"
+values = ["text", "json"]
+
+[[values]]
+option = "--format"
+values = ["text", "json"]
+
+[[values]]
+option = "--output-style"
+values = ["auto", "rich", "plain"]
+
+[[values]]
+option = "--color"
+values = ["auto", "always", "never"]
+
+[[values]]
+option = "--source"
+values = ["ainfra", "opentofu", "ansible-runner"]
+
+[[values]]
+option = "--stream"
+values = ["stdout", "stderr", "events"]
+
+[[values]]
+argument = "SHELL"
+values = ["bash", "zsh", "fish"]
+
+[[diagnostic]]
+code = "AINFRA-E8101"
+exit = 2
+meaning = "The destination of the bundle exists or cannot be created."
+
+[[diagnostic]]
+code = "AINFRA-E8102"
+exit = 1
+meaning = "The editor server cannot read or write its messages."
+
+# Position cases. Each file replaces the contract file of a valid directory:
+# of examples/deployment in ainfra@v1 for "deployment", and of
+# examples/template-example for "template". A position is LINE or LINE:COLUMN.
+[[case]]
+file = "fixtures/manifests/deployment-unknown-fields.yaml"
+kind = "deployment"
+positions = ["5", "10"]
+
+[[case]]
+file = "fixtures/manifests/deployment-name.yaml"
+kind = "deployment"
+positions = ["4:9"]
+
+[[case]]
+file = "fixtures/manifests/deployment-no-source.yaml"
+kind = "deployment"
+positions = ["6:3"]
+
+[[case]]
+file = "fixtures/manifests/deployment-missing-file.yaml"
+kind = "deployment"
+positions = ["12:11"]
+
+[[case]]
+file = "fixtures/manifests/deployment-binding.yaml"
+kind = "deployment"
+positions = ["9:17"]
+
+[[case]]
+file = "fixtures/manifests/deployment-syntax.yaml"
+kind = "deployment"
+positions = ["4"]
+
+[[case]]
+file = "fixtures/manifests/deployment-empty.yaml"
+kind = "deployment"
+positions = ["1:1"]
+
+[[case]]
+file = "fixtures/manifests/template-version.yaml"
+kind = "template"
+positions = ["5:12"]
+
+[[case]]
+file = "fixtures/manifests/template-inventory.yaml"
+kind = "template"
+positions = ["16:16"]
+
+[[case]]
+file = "fixtures/manifests/template-slot-twice.yaml"
+kind = "template"
+positions = ["22:13"]

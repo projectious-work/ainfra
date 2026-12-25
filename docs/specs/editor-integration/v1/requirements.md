@@ -1,0 +1,148 @@
+# Requirements
+
+The words **MUST**, **MUST NOT**, and **MAY** are normative requirement levels.
+File formats are defined by the schemas in [schemas/](schemas/). Commands,
+codes, files, and cases are defined by [interfaces.toml](interfaces.toml).
+
+Terms: A *contract file* is an `ainfra.yaml` or `ainfra-template.yaml`. The
+*position* of a finding is its file, line, and column.
+
+## Contract
+
+- **EDT-001:** The schemas of this version replace the schemas of the same name
+  in earlier specifications. They only add descriptions, positions, commands,
+  and help topics. A document that was valid before stays valid.
+- **EDT-002:** The binary MUST embed these schemas and serve them at
+  `ainfra://schemas/v1/NAME`.
+- **EDT-003:** Nothing in this version adds a file format or a setting for
+  templates or deployments. ainfra MUST NOT write editor settings.
+
+## Positions
+
+- **EDT-010:** A diagnostic MAY have `line` and `column`. Both count from 1, and
+  `column` counts Unicode characters. `path` is then the absolute path of the
+  file.
+- **EDT-011:** When a doctor command refuses a contract file because of its
+  content, every diagnostic for it MUST have `path` and `line`. `column` is
+  missing only when the YAML parser reports none.
+- **EDT-012:** The position is that of the wrong value. For a missing field it
+  is the key of the nearest parent that exists, and line 1, column 1 when there
+  is none.
+- **EDT-013:** Unknown fields, repeated fields, and values of a wrong type MUST
+  all be reported at once, one diagnostic for each, in the order of the file.
+- **EDT-014:** Codes and exit codes of doctor do not change. Text output MUST
+  show each position as `PATH:LINE:COLUMN`, without the missing parts.
+- **EDT-015:** A doctor finding about the content of one existing file MUST name
+  this file in `path`, not its directory.
+
+## Schema bundle
+
+- **EDT-020:** `ainfra schema export --to DIRECTORY` MUST create the directory
+  with exactly the embedded schemas and `catalog.json`. The content MUST depend
+  only on the ainfra version.
+- **EDT-021:** `catalog.json` MUST have the bytes of
+  [examples/catalog.json](examples/catalog.json). It names the files that
+  belong to a schema; each `url` is relative to the catalog.
+- **EDT-022:** The directory MUST appear complete or not at all. An existing
+  destination, or a parent that does not exist, MUST be refused with
+  `AINFRA-E8101`.
+- **EDT-023:** The export MUST work without a deployment and without network.
+  The result lists every file with its SHA-256 digest, sorted by name.
+- **EDT-024:** In the schemas of `ainfra.yaml` and `ainfra-template.yaml`, every
+  field MUST have a description.
+
+## Shell completion
+
+- **EDT-030:** `ainfra completion SHELL` MUST print a completion script for
+  `bash`, `zsh`, or `fish`. Another name MUST be refused as an invalid
+  invocation. In JSON format, `script` has the same text.
+- **EDT-031:** The script MUST offer the commands, subcommands, and options that
+  `ainfra help` lists, the fixed values of `[[values]]`, and file names where a
+  path is expected. `ainfra help` MUST list `--config` and `--project` for
+  every command that accepts them.
+- **EDT-032:** Completing MUST NOT start ainfra or another program that reads a
+  deployment, a configuration, or the run storage.
+
+## Editor server
+
+- **EDT-040:** `ainfra editor serve --stdio` MUST speak LSP 3.17 over standard
+  input and output with the messages in `[lsp]`. `--stdio` is required. Another
+  request MUST get the error `-32601`, and another notification MUST be
+  ignored.
+- **EDT-041:** When a file is opened or saved, the server MUST check the
+  contract directory it belongs to: the nearest directory, from the directory of the
+  file up to its workspace folder, that contains a contract file. A file
+  outside every workspace folder, or without such a directory, MUST NOT be
+  checked. Without a workspace folder, only the directory of the file counts.
+- **EDT-042:** A directory with `ainfra-template.yaml` is checked like
+  `ainfra doctor template DIRECTORY`, otherwise like
+  `ainfra doctor deployment DIRECTORY`. The server MUST publish exactly the
+  findings with the status `fail` or `warning`, and the diagnostics of a
+  refused file, of the JSON result of that command.
+- **EDT-043:** An LSP diagnostic has the source `ainfra`, the code, the message,
+  and the next action on a line of its own. `error` and `warning` keep their
+  severity. Its range starts at the position and ends at the end of the line.
+  Without a line, it is the start of the file.
+- **EDT-044:** A finding whose `path` is missing, is not a regular file, or lies
+  outside the contract directory MUST be published for its contract file.
+- **EDT-045:** Findings that no longer apply MUST be removed with the next check
+  of the same directory. When a file is saved, every directory whose last check
+  had a finding for this file MUST be checked again too.
+- **EDT-046:** The server MUST check the saved files, never the text that the
+  editor sends. It MUST NOT change a file, reconcile, start OpenTofu or
+  Ansible, obtain a credential, or use the network.
+- **EDT-047:** `AINFRA_PROJECT` MUST be ignored. `--config` selects the
+  configuration as for other commands.
+- **EDT-048:** A message over 16 MiB, or one that is not valid LSP framing, MUST
+  end the server with `AINFRA-E8102`. After `shutdown` and `exit` the exit code
+  is 0. After `exit` alone, and when the input ends, it is 1. Standard output
+  MUST contain only LSP messages.
+- **EDT-049:** The server is not offered through MCP. Agents use the doctor
+  tools of `ainfra@v1`, whose results have the same positions.
+
+## Documentation
+
+- **EDT-050:** The documentation MUST show, with tested settings, how to use the
+  schemas in VS Code and Neovim, the editor server in Neovim and Helix, and the
+  completion in each shell. It MUST say that VS Code cannot start the editor
+  server without an extension.
+
+## Not supported in this version
+
+An extension for an editor, a marketplace, or a schema registry; checks of
+unsaved text by ainfra; completion of run IDs; PowerShell. Documentation MUST
+NOT claim support for anything in this section.
+
+## Security and data
+
+### Data
+
+| Data | Class | Handling and retention |
+|---|---|---|
+| Schema bundle | public | Content of the binary. The operator deletes it. |
+| Contract files and other files of a template | internal | Read during a check. Only findings leave the process. |
+| Text from the editor | internal | Received because LSP sends it, never used, stored, or logged. |
+
+This version needs no secret, credential, or key and stores no other data.
+
+### Trust boundaries and access
+
+| Boundary | Authentication and authorization |
+|---|---|
+| Editor to ainfra | The editor starts the server as its own user over standard input and output. There is no network port. |
+| Workspace to ainfra | None. Its files are untrusted input and are only read. A project file cannot select an executable, as `ainfra@v1` defines. |
+
+Cryptography: SHA-256 for digests, allowed by the company table. Not
+applicable, because ainfra is a local program of one user without network
+access here: tenant boundaries, TLS (`SDC-017`), and a key store (`SDC-021`).
+
+### Threats
+
+| STRIDE | Threat | Control |
+|---|---|---|
+| Spoofing | Another program poses as the editor | It already runs as the same user; the server gives it nothing more |
+| Tampering | A project makes ainfra write or run something | `EDT-046` |
+| Repudiation | Not applicable: the server changes nothing | `EDT-046` |
+| Information disclosure | A finding shows files outside the workspace | `EDT-041`; the containment rules of `ainfra@v1` |
+| Denial of service | A huge message | `EDT-048` |
+| Elevation of privilege | Completion of a word runs a command | `EDT-032`; the script is fixed text of the binary |
