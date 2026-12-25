@@ -8,13 +8,15 @@ AWS and Azure have their own notes.
 
 | Requirement | Evidence |
 |---|---|
-| `GCK-002`, `003`, `015`, `030` | `tests/policy.py` and `tests/tofu/plan.tftest.hcl` of the template |
-| `GCK-001`, `010`, `013`, `016`, `040`, `041` | `TestGoogleLifecycleLeavesNothingBehind` |
+| `GCK-002`, `003`, `012`, `014`, `015`, `016`, `020`, `021`, `030` | `tests/policy.py` and `tests/tofu/plan.tftest.hcl` of the template |
+| `GCK-001`, `010`, `013`, `040`, `041` | `TestGoogleLifecycleLeavesNothingBehind` |
 | `GCK-011`, `012`, `014`, `020`, `021` | `TestGoogleServersArePrivateAndHaveNoCloudIdentity` |
+| `GCK-015`, `021` | `TestGoogleServersSurviveANewImageAndANewKey` |
 | `GCK-042` | `TestGooglePartialFailureIsReportedAndRecoverable`, `TestGoogleRateLimitIsRetried` |
 | `GCK-023` | `tests/firewall.sh`, run as root in network namespaces |
 | `GCK-024` | pins in the Ansible roles; the same roles ran in `scripts/test-containers` for the Hetzner template |
-| `GCK-022`, journey 7 | open, needs a real project |
+| `GCK-022` | the setting is tested; reading the keys, and journey 7, need a real project |
+| `GCK-031` | read by a person or agent, no test |
 
 ## 2026-12-25 Findings
 
@@ -53,3 +55,23 @@ the tests, by the agent that wrote them.
 
 `tests/firewall.sh` shows that a pod cannot read the metadata server. A mocked
 plan shows that a key with a line break is refused.
+
+## 2026-12-25 Independent review
+
+Another agent reviewed the merged template. The author of the template checked
+each finding.
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| `sshd -t` fails before the first start of SSH and stops the startup script, so nothing is installed. Reproduced with the script in a Debian 13 container. | high | fixed; the new script passed in the same container |
+| Accelerator machine types G and CT are accepted (`GCK-003`). | medium | fixed |
+| The package step can wait for an answer or fail at a lock. | medium | fixed |
+| Changes to security settings keep the offline tests green. | medium | fixed; 12 such changes now fail |
+| The firewall test covers DNS only over TCP. | medium | fixed |
+| Networks with host bits, empty hostname labels, and incomplete keys are accepted. | low | fixed; the other templates still accept them |
+| The role for impersonation is missing in the README. | low | fixed; confirmed in the provider documentation |
+| The README advises another machine type after a capacity failure, which then fails. | low | fixed |
+| The simulated API does not replace SSH keys. | low | fixed |
+| Documented variables that no longer exist are not found. | low | fixed |
+| The teardown filter also matches other deployments. | low | fixed |
+| Another `ainfra_ssh_port` than 22 blocks SSH. | low | documented; the cause is in the roles that all templates share, and is open |
