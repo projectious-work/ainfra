@@ -293,6 +293,9 @@ func TestUnusableValuesAreRefused(t *testing.T) {
 			t.Errorf("%s: exit=%d %s", name, done.exit, done.text)
 		}
 	}
+	// A refused short value must not blank out unrelated text such as the code.
+	f.environment["OPERATOR_TOKEN"] = "6005"
+	f.refused("E6005", 1, "plan")
 	f.requireNoPlanning()
 	f.environment["OPERATOR_TOKEN"] = secret + "\n"
 	f.plan()
@@ -455,6 +458,18 @@ func TestDeployWithTwoEngines(t *testing.T) {
 	if f.engines() != "apply output configure configure" {
 		t.Errorf("started engines: %s", f.engines())
 	}
+	f.requireNowhere("configuration-token")
+}
+
+func TestFailedConfigurationKeepsNoCredential(t *testing.T) {
+	t.Parallel()
+	f := start(t, ansibleSlot, "\n    host: main", environmentProfile)
+	run := f.plan()
+	f.write(f.path("control/fail-configure"), "", 0o600)
+	if failed := f.run("deploy", "--plan", run); failed.OK || !strings.Contains(f.engines(), "configure") {
+		t.Fatalf("result: %s", failed.text)
+	}
+	f.requireNowhere()
 }
 
 func TestDeploySourceFailsAfterApply(t *testing.T) {

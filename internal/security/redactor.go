@@ -3,11 +3,13 @@ package security
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"reflect"
 	"sort"
 	"strings"
 	"sync"
+	"unicode/utf16"
 )
 
 // Redactor removes the credentials that one process acquired from everything
@@ -54,8 +56,9 @@ func encodedForms(value string) []string {
 	forms := []string{value,
 		base64.StdEncoding.EncodeToString(raw), base64.RawStdEncoding.EncodeToString(raw),
 		base64.URLEncoding.EncodeToString(raw), base64.RawURLEncoding.EncodeToString(raw)}
-	for _, escaped := range []string{url.QueryEscape(value), url.PathEscape(value),
-		strings.ReplaceAll(url.QueryEscape(value), "+", "%20")} {
+	percent := strings.ReplaceAll(url.QueryEscape(value), "+", "%20")
+	for _, escaped := range []string{url.QueryEscape(value), url.PathEscape(value), percent,
+		strings.ReplaceAll(percent, "%2F", "/"), javaScriptPercent.Replace(percent)} {
 		forms = append(forms, escaped, lowerPercent(escaped))
 	}
 	for _, escapeHTML := range []bool{true, false} {
@@ -64,10 +67,30 @@ func encodedForms(value string) []string {
 		encoder.SetEscapeHTML(escapeHTML)
 		if encoder.Encode(value) == nil {
 			quoted := strings.TrimSuffix(text.String(), "\n")
-			forms = append(forms, quoted[1:len(quoted)-1])
+			quoted = quoted[1 : len(quoted)-1]
+			forms = append(forms, quoted, asciiJSON(quoted, "\\u%04x"), asciiJSON(quoted, "\\u%04X"))
 		}
 	}
 	return forms
+}
+
+// javaScriptPercent restores what encodeURIComponent does not encode.
+var javaScriptPercent = strings.NewReplacer("%21", "!", "%27", "'", "%28", "(", "%29", ")", "%2A", "*")
+
+// asciiJSON escapes what encoders such as that of Ansible do not leave as
+// UTF-8 in a JSON string.
+func asciiJSON(quoted, format string) string {
+	var text strings.Builder
+	for _, character := range quoted {
+		if character < 0x7f {
+			text.WriteRune(character)
+			continue
+		}
+		for _, unit := range utf16.Encode([]rune{character}) {
+			fmt.Fprintf(&text, format, unit)
+		}
+	}
+	return text.String()
 }
 
 func lowerPercent(value string) string {

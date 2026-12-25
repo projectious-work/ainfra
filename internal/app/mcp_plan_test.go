@@ -3,6 +3,8 @@ package app
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
@@ -123,6 +125,13 @@ printf '%s\n' '{"event":"playbook_on_stats","event_data":{"changed":{},"dark":{}
 		deploymentContract.Template.Source != "local:../template-example" {
 		t.Fatalf("unexpected deployment contract: %+v", deploymentContract)
 	}
+	remote := session
+	remote.project.Template.Ref = "v1.0.0"
+	remote.project.Template.Source = "git::https://user:hidden-1@git.example.invalid/template.git?access_token=hidden-2"
+	if shown := remote.InspectDeployment().Template.Source; strings.Contains(shown, "hidden") ||
+		!strings.HasPrefix(shown, "git::https://redacted@git.example.invalid/template.git") {
+		t.Fatalf("template source with a credential: %s", shown)
+	}
 	migrationPlan, err := session.PlanTemplateMigration(migration.VersionV1)
 	if err != nil {
 		t.Fatal(err)
@@ -218,7 +227,25 @@ printf '%s\n' '{"event":"playbook_on_stats","event_data":{"changed":{},"dark":{}
 		Caller: "agent-1", ProjectRoot: projectRoot, Operation: "apply",
 		PlanID: result.RunID, PlanDigest: result.PlanDigest, Intent: "apply",
 		ApprovedAt: now.Add(-time.Minute), ExpiresAt: now.Add(time.Minute)}
+	requireSwapRefused(t, session, grant, "authorization.json", MCPServeSession.ApplyAuthorized)
+	cancelled, cancelDuringPreparation := context.WithCancel(context.Background())
 	session.authorization = mcpPlanAuthorizationProvider{grant: grant}
+	authorized := false
+	session.now = func() time.Time {
+		if authorized {
+			cancelDuringPreparation()
+		}
+		authorized = true
+		return now
+	}
+	if _, err := session.ApplyAuthorized(cancelled, MCPApplyRequest{
+		PlanID: result.RunID, Caller: "agent-1", Approval: "opaque-secret"}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled apply: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(runsRoot, result.RunID, "authorization.json")); !os.IsNotExist(err) {
+		t.Fatalf("the cancelled apply consumed its approval: %v", err)
+	}
+	session.now = func() time.Time { return now }
 	applied, err := session.ApplyAuthorized(context.Background(), MCPApplyRequest{
 		PlanID: result.RunID, Caller: "agent-1", Approval: "opaque-secret"})
 	if err != nil {
@@ -276,6 +303,7 @@ printf '%s\n' '{"event":"playbook_on_stats","event_data":{"changed":{},"dark":{}
 	grant.AuthorizationID = "approval-deploy-1"
 	grant.PlanID, grant.PlanDigest = deployPlan.RunID, deployPlan.PlanDigest
 	grant.Operation, grant.Intent = "deploy", "apply"
+	requireSwapRefused(t, session, grant, "authorization-deploy.json", MCPServeSession.DeployAuthorized)
 	session.authorization = mcpPlanAuthorizationProvider{grant: grant}
 	deployed, err := session.DeployAuthorized(context.Background(), MCPExecutionRequest{
 		PlanID: deployPlan.RunID, Caller: "agent-1", Approval: "deploy-approval"})
@@ -306,6 +334,7 @@ printf '%s\n' '{"event":"playbook_on_stats","event_data":{"changed":{},"dark":{}
 		t.Fatal("apply-intent approval authorized destruction")
 	}
 	grant.Operation, grant.Intent = "destroy", "destroy"
+	requireSwapRefused(t, session, grant, "authorization.json", MCPServeSession.DestroyAuthorized)
 	session.authorization = mcpPlanAuthorizationProvider{grant: grant}
 	destroyed, err := session.DestroyAuthorized(context.Background(), MCPApplyRequest{
 		PlanID: destroyPlan.RunID, Caller: "agent-1", Approval: "destroy-approval"})
@@ -490,6 +519,44 @@ spec:
 	information, err := os.Stat(filepath.Join(root, ".ainfra"))
 	if err != nil || !information.IsDir() || information.Mode().Perm() != 0o700 {
 		t.Fatalf("reconciliation result mode=%v err=%v", information, err)
+	}
+}
+
+// requireSwapRefused replaces the saved plan together with its record after
+// the operator approved the original digest.
+func requireSwapRefused(t *testing.T, session MCPServeSession, grant MCPAuthorizationGrant, evidence string,
+	execute func(MCPServeSession, context.Context, MCPExecutionRequest) (MCPExecutionResult, error),
+) {
+	t.Helper()
+	root := filepath.Join(session.runsRoot, grant.PlanID)
+	planPath, recordPath := filepath.Join(root, "plan.tfplan"), filepath.Join(root, "plan-record.json")
+	plan, planErr := os.ReadFile(planPath)
+	record, recordErr := os.ReadFile(recordPath)
+	if err := errors.Join(planErr, recordErr); err != nil {
+		t.Fatal(err)
+	}
+	write := func(plan, record []byte) error {
+		return errors.Join(os.WriteFile(planPath, plan, 0o600), os.WriteFile(recordPath, record, 0o600))
+	}
+	session.authorization = mcpAuthorizationFunc(func(context.Context, string) (MCPAuthorizationGrant, error) {
+		swapped := []byte("another plan\n")
+		sum := sha256.Sum256(swapped)
+		changed := bytes.Replace(record, []byte(grant.PlanDigest), []byte("sha256:"+hex.EncodeToString(sum[:])), 1)
+		if bytes.Equal(changed, record) {
+			return grant, errors.New("the record does not contain the approved digest")
+		}
+		return grant, write(swapped, changed)
+	})
+	_, err := execute(session, context.Background(), MCPExecutionRequest{
+		PlanID: grant.PlanID, Caller: grant.Caller, Approval: "opaque-secret"})
+	if err == nil || !strings.Contains(err.Error(), "differs from the approved plan") {
+		t.Errorf("%s with a replaced plan: %v", grant.Operation, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, evidence)); !os.IsNotExist(err) {
+		t.Errorf("%s with a replaced plan consumed its approval: %v", grant.Operation, err)
+	}
+	if err := write(plan, record); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"reflect"
+	"sync"
 	"time"
 
 	"github.com/projectious-work/ainfra/internal/security"
@@ -74,6 +76,12 @@ func (runner Runner) Run(ctx context.Context, request Request) (Result, error) {
 	command.Stdin = request.Stdin
 	command.Stdout = retainedWriter{raw: request.IO.RawStdout, sanitized: redactedOut}
 	command.Stderr = retainedWriter{raw: request.IO.RawStderr, sanitized: redactedErr}
+	if sameWriter(stdout, stderr) {
+		// Every stream has its own goroutine, and most writers permit only one.
+		var turn sync.Mutex
+		command.Stdout = lockedWriter{turn: &turn, writer: command.Stdout}
+		command.Stderr = lockedWriter{turn: &turn, writer: command.Stderr}
+	}
 	configureProcess(command)
 	if err := command.Start(); err != nil {
 		return Result{}, fmt.Errorf("start child process: %w", err)
@@ -118,6 +126,23 @@ func (writer retainedWriter) Write(contents []byte) (int, error) {
 		}
 	}
 	return writer.sanitized.Write(contents)
+}
+
+// lockedWriter lets the streams of one child take turns.
+type lockedWriter struct {
+	turn   *sync.Mutex
+	writer io.Writer
+}
+
+func (writer lockedWriter) Write(contents []byte) (int, error) {
+	writer.turn.Lock()
+	defer writer.turn.Unlock()
+	return writer.writer.Write(contents)
+}
+
+// sameWriter is false for writers that cannot be compared.
+func sameWriter(left, right io.Writer) bool {
+	return reflect.ValueOf(left).Comparable() && left == right
 }
 
 func (runner Runner) wait(ctx context.Context, command *exec.Cmd, waited <-chan error, result *Result) error {
