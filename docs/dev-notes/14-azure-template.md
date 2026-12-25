@@ -67,6 +67,25 @@ The provider documentation warns that Azure can, in rare cases, refuse to
 delete a failed resource. Such a resource stays in the state and needs manual
 cleanup. The simulated API does not cover this case.
 
+## 2026-12-25 Independent review: other findings
+
+| Finding | Disposition |
+|---|---|
+| Several weakened security settings passed all tests | fixed: `plan.tftest.hcl` compares all rules of both security groups and checks workers and the bastion like servers. `policy.py` checks the security group associations and the order of creation. `firewall.sh` also tests UDP. Eight such changes now fail. |
+| The README asked for host keys before the servers exist | fixed |
+| The effect of changing `private_cidr` and `server_type` was wrong or missing | fixed. Plans against the simulated API showed updates in place for another range and another size of the same architecture, and a replacement for the other architecture. |
+| Copied Ansible files could drift from the Hetzner template | fixed: `validate.sh` compares them |
+| Host addresses as networks, empty hostname labels, and incomplete keys were accepted | fixed |
+| `private_cidr` may overlap the pod network | documented. OpenTofu does not know the pod network, which is an Ansible variable. |
+| `Standard_DS2_v2` and `Standard_NC24ads_A100_v4` were refused | fixed |
+| `NetworkWatcherRG`, the state after a stopped destroy, and the untagged bastion disk were not documented | fixed |
+| With direct `tofu`, variables for a client certificate or AKS identity could win over the secret | fixed in the provider settings. ainfra itself never passed them on. |
+| The README did not say that the container run used the infrastructure of the Hetzner template | fixed |
+| `ssh-ed25519` only was missing in the list of differences | fixed |
+| The bastion size was missing in the list of differences | false positive: the Hetzner template also uses the node size |
+| The disk size cannot be chosen, unlike on AWS and Google Cloud | for the next version of the specification |
+| The tag `template` ends in `-v0`, elsewhere in `-v1` | for the next version of the specification, which fixes this value |
+
 ## 2026-12-25 Security review
 
 The steps of `SEC-020` were performed on the template, the simulated API, and

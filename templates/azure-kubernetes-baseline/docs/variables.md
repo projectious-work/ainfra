@@ -14,12 +14,12 @@
 | `worker_count` | `number` | no | `0` | Integer from `0` through `20` | no | Optional K3s agent nodes; each adds a server and disk charge. |
 | `image` | `string` | no | `debian-13` | Exactly `debian-13` | no | Marketplace offer of the publisher `Debian`. |
 | `image_version` | `string` | no | `latest` | `latest` or an exact version | no | `latest` is resolved when a server is created and never replaces one. Set an exact version for repeatable servers; changes replace servers. |
-| `server_type` | `string` | no | `Standard_B2s_v2` | Azure size with premium storage | no | Cluster-node size and recurring compute cost. An Arm size selects the Arm image. |
-| `bastion_server_type` | `string` | no | `Standard_B2s_v2` | Azure size with premium storage | no | Temporary bastion size and transient cost. |
-| `private_cidr` | `string` | no | `10.42.0.0/16` | RFC1918 IPv4, `/16` through `/24` | no | Private management network; changes replace every server. |
-| `admin_ssh_public_keys` | `list(string)` | yes | — | One or more `ssh-ed25519` public keys | no | Public keys only; private keys stay external. Azure does not accept security-key types. Changes replace servers. |
+| `server_type` | `string` | no | `Standard_B2s_v2` | Azure size with premium storage | no | Cluster-node size and recurring compute cost. A change within one architecture resizes the servers in place. Azure restarts them for this, possibly all at the same time, so the cluster is interrupted. A change between AMD64 and Arm replaces every server. |
+| `bastion_server_type` | `string` | no | `Standard_B2s_v2` | Azure size with premium storage | no | Temporary bastion size and transient cost. The default has the size of a cluster node. |
+| `private_cidr` | `string` | no | `10.42.0.0/16` | RFC1918 IPv4 network address, `/16` through `/24` | no | Private network of the servers. It must not overlap `k3s_cluster_cidr` and `k3s_service_cidr`; OpenTofu cannot check this. Never change it while the deployment exists: the plan shows an update in place, but Azure does not change the range of a subnet that is in use. Destroy the deployment first. |
+| `admin_ssh_public_keys` | `list(string)` | yes | — | One or more `ssh-ed25519` public keys, each on one line | no | Public keys only; private keys stay external. Azure does not accept security-key types. Changes replace servers. |
 | `enable_temporary_bastion` | `bool` | no | `false` | Boolean | no | Billable temporary SSH access; disable after tunnel verification. |
-| `bastion_admin_cidrs` | `list(string)` | no | `[]` | IPv4 `/24` and narrower | no | Bastion source allowlist; required when enabled. |
+| `bastion_admin_cidrs` | `list(string)` | no | `[]` | IPv4 network addresses, `/24` and narrower | no | Bastion source allowlist; required when enabled. |
 | `tunnel_hostname` | `string` | yes | — | Valid DNS hostname | no | External Cloudflare Access/Tunnel endpoint retained after bastion removal. |
 
 ## Ansible variables
@@ -27,7 +27,7 @@
 | Name | Type or shape | Required | Default | Valid values and constraints | Sensitive | Description |
 |---|---|---|---|---|---|---|
 | `ainfra_admin_user` | `string` | no | `ainfra` | Existing non-root account | no | SSH administration account. |
-| `ainfra_ssh_port` | `integer` | no | `22` | `1`-`65535` | no | Private SSH port allowed by nftables. |
+| `ainfra_ssh_port` | `integer` | no | `22` | `1`-`65535` | no | Private SSH port allowed by nftables. Keep `22`: the template changes neither the port of the SSH service nor the network security group, so another value blocks SSH. |
 | `ainfra_private_cidr` | `string` | no | `10.42.0.0/16` | Must equal OpenTofu `private_cidr` | no | Private SSH source network. |
 | `ainfra_unattended_reboot` | `bool` | no | `false` | Boolean | no | Allows unattended-upgrades to reboot. |
 | `ainfra_unattended_reboot_time` | `string` | no | `03:30` | 24-hour `HH:MM` | no | Automatic reboot time when enabled. |
