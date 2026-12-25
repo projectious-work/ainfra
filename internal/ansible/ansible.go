@@ -18,6 +18,7 @@ import (
 	"github.com/projectious-work/ainfra/internal/security"
 )
 
+// Run executes one child process. Tests replace it.
 type Run func(context.Context, childexec.Request) (childexec.Result, error)
 
 // Adapter binds Runner to an immutable executable and explicit environment.
@@ -27,6 +28,7 @@ type Adapter struct {
 	Run         Run
 }
 
+// Outcome is the process result and the final playbook statistics of one run.
 type Outcome struct {
 	Result childexec.Result
 	Stats  Stats
@@ -136,6 +138,7 @@ func ReadEvents(root, artifactDir, version string) ([]EventRecord, error) {
 	return records, nil
 }
 
+// Version returns the version that the bound Ansible Runner reports.
 func (adapter Adapter) Version(ctx context.Context, root string) (string, error) {
 	var output bytes.Buffer
 	_, err := adapter.execute(ctx, root, ".", []string{"--version"},

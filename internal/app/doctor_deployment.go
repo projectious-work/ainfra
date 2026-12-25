@@ -42,6 +42,7 @@ type DoctorDeploymentRequest struct {
 // DoctorDeployment diagnoses a local deployment without resolving its template
 // source or invoking an infrastructure engine.
 func DoctorDeployment(
+	ctx context.Context,
 	request DoctorDeploymentRequest,
 	options DoctorEnvironmentOptions,
 ) (DoctorEnvironmentResponse, error) {
@@ -86,7 +87,7 @@ func DoctorDeployment(
 	}
 	inspection := credentialInspection{settings: configuration.Settings, parent: options.ParentEnvironment,
 		projectProfiles: slices.Contains(configuration.Rejected, "credentialProfiles")}
-	result, plan, err := diagnoseDeployment(deployment,
+	result, plan, err := diagnoseDeployment(ctx, deployment,
 		configuration.Settings.Paths.Cache, &inspection, planner,
 		request.ApplyReconciliation, request.Reconcile)
 	if err != nil {
@@ -97,7 +98,7 @@ func DoctorDeployment(
 		Color: configuration.Settings.UI.Color, ReconciliationPlan: plan}, nil
 }
 
-func diagnoseDeployment(deployment project.Deployment, cacheRoot string,
+func diagnoseDeployment(ctx context.Context, deployment project.Deployment, cacheRoot string,
 	inspection *credentialInspection,
 	planner reconcile.Planner, applyReconciliation, includePlan bool,
 ) (output.Doctor, []reconcile.Action, error) {
@@ -138,14 +139,14 @@ func diagnoseDeployment(deployment project.Deployment, cacheRoot string,
 	}
 	facts := deploymentTemplateFacts(deployment, cacheRoot)
 	if inspection != nil {
-		facts = append(facts, inspection.facts(context.Background(), deployment, lockedCredentialTemplate(facts))...)
+		facts = append(facts, inspection.facts(ctx, deployment, lockedCredentialTemplate(facts))...)
 	}
 	report := doctor.DeploymentRegistry(doctor.DeploymentInput{
 		Name: deployment.Metadata.Name, Root: deployment.Target.Root,
 		ManifestPath: deployment.Target.ManifestPath, NativeFiles: nativeFiles,
 		RuntimeSafe:   len(runtimePlan.Actions) == 0,
 		TemplateFacts: facts,
-	}).Run(context.Background(), doctor.ScopeDeployment, doctor.Input{}, doctor.Capabilities{})
+	}).Run(ctx, doctor.ScopeDeployment, doctor.Input{}, doctor.Capabilities{})
 	if reconciliationStatus != "" {
 		for index := range report.Findings {
 			if report.Findings[index].Check == "deployment.runtime-permissions" {

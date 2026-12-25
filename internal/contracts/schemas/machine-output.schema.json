@@ -950,6 +950,18 @@
                 "changed": {
                   "type": "boolean"
                 },
+                "preview": {
+                  "const": true
+                },
+                "upgrade": {
+                  "$ref": "#/$defs/templateUpgrade"
+                },
+                "findings": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/templateFinding"
+                  }
+                },
                 "targetContractVersion": {
                   "type": "string",
                   "minLength": 1
@@ -1922,6 +1934,122 @@
               }
             }
           ]
+        }
+      }
+    },
+    "templateIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "resolvedRevision",
+        "contentDigest"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resolvedRevision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "contentDigest": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "templateFinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "subject",
+        "action",
+        "message"
+      ],
+      "properties": {
+        "id": {
+          "enum": [
+            "template.name",
+            "template.version",
+            "engine.changed",
+            "credential.unbound",
+            "credential.undeclared",
+            "credential.unknown-profile",
+            "credential.changed",
+            "result.inventory",
+            "result.version",
+            "variable.unreadable",
+            "variable.required",
+            "variable.removed",
+            "variable.changed",
+            "variable.added",
+            "variable.deprecated",
+            "feature.credential-slots",
+            "feature.result-version-2"
+          ]
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "enum": [
+            "required",
+            "review",
+            "none"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "nextAction": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "templateUpgrade": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comparison",
+        "from",
+        "to",
+        "ready",
+        "findings"
+      ],
+      "properties": {
+        "comparison": {
+          "enum": [
+            "complete",
+            "candidate-only"
+          ]
+        },
+        "from": {
+          "$ref": "#/$defs/templateIdentity"
+        },
+        "to": {
+          "$ref": "#/$defs/templateIdentity"
+        },
+        "ready": {
+          "type": "boolean"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/templateFinding"
+          }
+        },
+        "manifestPatch": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },

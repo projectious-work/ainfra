@@ -30,6 +30,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   environment variable, a SOPS file, or OpenBao. ainfra gives a value only to
   the declared tool and phases, compares its authority with the reviewed plan,
   renews and revokes what it obtained, and redacts it from its output.
+- Added the credential sources HashiCorp Vault and Google Secret Manager.
 - Added doctor checks for credentials, the MCP resource
   `ainfra://credentials/v1`, and `AINFRA_SOPS_PATH`.
 - Added result version 2, in which a template names the targets for a workload
@@ -100,6 +101,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   looked below the deployment, where ainfra stores no runs, and always
   reported that nothing was retained. It also warns when the latest run has no
   conclusive outcome.
+- Ctrl-C now stops `ainfra template lock`, `ainfra template update`, and
+  `ainfra doctor` at once. Previously, a hanging Git process ran until its own
+  time limit.
+- The logging options now accept `--log-level=debug` as well as
+  `--log-level debug`. An unknown level or format is an invalid invocation with
+  exit code 2.
+- `--help` works with a broken configuration file and writes no log.
 - `ainfra template lock` and `ainfra template update` no longer crash for Git
   sources when `git init` prints a message.
 - The release checks scan all commits since the previous release for secrets.

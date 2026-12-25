@@ -205,7 +205,10 @@
                 "$ref": "#/$defs/symbol"
               },
               "provider": {
-                "const": "openbao"
+                "enum": [
+                  "openbao",
+                  "vault"
+                ]
               },
               "engine": {
                 "enum": [
@@ -362,7 +365,10 @@
                 "$ref": "#/$defs/symbol"
               },
               "provider": {
-                "const": "openbao"
+                "enum": [
+                  "openbao",
+                  "vault"
+                ]
               },
               "engine": {
                 "enum": [
@@ -492,6 +498,106 @@
                     }
                   }
                 ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "slot",
+              "profile",
+              "provider",
+              "engine",
+              "delivery",
+              "authority",
+              "version"
+            ],
+            "properties": {
+              "slot": {
+                "$ref": "#/$defs/symbol"
+              },
+              "profile": {
+                "$ref": "#/$defs/symbol"
+              },
+              "provider": {
+                "const": "google-secret-manager"
+              },
+              "engine": {
+                "enum": [
+                  "tofu",
+                  "ansible"
+                ]
+              },
+              "delivery": {
+                "$ref": "#/$defs/delivery"
+              },
+              "authority": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "endpoints",
+                  "identityProvider",
+                  "issuer",
+                  "subject",
+                  "serviceAccount",
+                  "secret",
+                  "requestedVersion"
+                ],
+                "properties": {
+                  "endpoints": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "sts",
+                      "iamCredentials",
+                      "secretManager"
+                    ],
+                    "properties": {
+                      "sts": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "iamCredentials": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "secretManager": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "identityProvider": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "issuer": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "subject": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "serviceAccount": {
+                    "type": "string",
+                    "description": "Empty when the identity reads the secret directly."
+                  },
+                  "secret": {
+                    "type": "string",
+                    "pattern": "^projects/[^/]+/secrets/[^/]+$"
+                  },
+                  "requestedVersion": {
+                    "type": "string",
+                    "pattern": "^(latest|[1-9][0-9]*)$"
+                  }
+                }
+              },
+              "version": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$",
+                "description": "Number of the secret version."
               }
             }
           }

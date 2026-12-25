@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -33,9 +34,19 @@ const (
 
 var injectedVersion string
 
-func main() {
+func main() { //nolint:funlen // Predates the limit; split it with its next change.
 	build := readBuild()
+	streams := command.IO{
+		Stdin:      os.Stdin,
+		Stdout:     os.Stdout,
+		Stderr:     os.Stderr,
+		IsTerminal: isTerminal(os.Stdout),
+	}
 	logger, closeLogger, err := hostOperationalLogger(os.Args[1:], os.Stderr)
+	var invocation *invocationError
+	if errors.As(err, &invocation) {
+		os.Exit(int(command.RefuseInvocation(os.Args[1:], invocation.Error(), streams)))
+	}
 	if err != nil {
 		_, _ = os.Stderr.WriteString("AINFRA-E0003: initialize operational logging: " + err.Error() + "\n")
 		os.Exit(int(command.ExitOperationFailed))
@@ -49,21 +60,21 @@ func main() {
 		Context:     ctx,
 		Redactor:    redactor,
 		Build:       build,
-		Operational: &logger,
+		Operational: logger,
 		Initialize:  initialize.Create,
 		TemplateLock: func(request app.TemplateLockRequest) (output.Template, error) {
 			options, err := app.HostTemplateLockOptions()
 			if err != nil {
 				return output.Template{}, err
 			}
-			return app.TemplateLock(request, options)
+			return app.TemplateLock(ctx, request, options)
 		},
 		TemplateUpdate: func(request app.TemplateLockRequest) (output.Template, error) {
 			options, err := app.HostTemplateLockOptions()
 			if err != nil {
 				return output.Template{}, err
 			}
-			return app.TemplateUpdate(request, options)
+			return app.TemplateUpdate(ctx, request, options)
 		},
 		Plan: func(request app.PlanRequest) (output.Plan, error) {
 			options, err := hostPlanOptions(redactor)
@@ -172,7 +183,7 @@ func main() {
 		},
 		MCPServe: func(ctx context.Context, request app.MCPServeRequest) error {
 			return mcpserver.Serve(ctx, request, mcpserver.Options{Build: build,
-				Operational: &logger,
+				Operational: logger,
 				Prepare: func(ctx context.Context, request app.MCPServeRequest) (app.MCPServeSession, error) {
 					var authorization app.MCPAuthorizationProvider
 					if request.AuthorizationTrust != "" {
@@ -211,7 +222,7 @@ func main() {
 			if err != nil {
 				return app.DoctorEnvironmentResponse{}, err
 			}
-			return app.DoctorEnvironment(request, options)
+			return app.DoctorEnvironment(ctx, request, options)
 		},
 		DoctorDeployment: func(
 			request app.DoctorDeploymentRequest,
@@ -220,7 +231,7 @@ func main() {
 			if err != nil {
 				return app.DoctorEnvironmentResponse{}, err
 			}
-			return app.DoctorDeployment(request, options)
+			return app.DoctorDeployment(ctx, request, options)
 		},
 		DoctorTemplate: func(
 			request app.DoctorTemplateRequest,
@@ -229,7 +240,7 @@ func main() {
 			if err != nil {
 				return app.DoctorEnvironmentResponse{}, err
 			}
-			return app.DoctorTemplate(request, options)
+			return app.DoctorTemplate(ctx, request, options)
 		},
 		DoctorRun: func(
 			request app.DoctorRunRequest,
@@ -247,14 +258,9 @@ func main() {
 			if err != nil {
 				return app.DoctorEnvironmentResponse{}, err
 			}
-			return app.DoctorAll(request, options)
+			return app.DoctorAll(ctx, request, options)
 		},
-		IO: command.IO{
-			Stdin:      os.Stdin,
-			Stdout:     os.Stdout,
-			Stderr:     os.Stderr,
-			IsTerminal: isTerminal(os.Stdout),
-		},
+		IO: streams,
 	})
 	if err := closeLogger(); err != nil && code == command.ExitSuccess {
 		_, _ = os.Stderr.WriteString("AINFRA-E0003: close operational logging: " + err.Error() + "\n")
@@ -270,33 +276,14 @@ func hostPlanOptions(redactor *security.Redactor) (app.PlanHostOptions, error) {
 	return options, err
 }
 
-func hostOperationalLogger(arguments []string, stderr io.Writer) (operational.Logger, func() error, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return operational.Logger{}, nil, err
-	}
-	cache, err := os.UserCacheDir()
-	if err != nil {
-		return operational.Logger{}, nil, err
-	}
-	explicit := os.Getenv("AINFRA_CONFIG")
-	for index, argument := range arguments {
-		if argument == "--config" && index+1 < len(arguments) {
-			explicit = arguments[index+1]
-		}
-	}
-	if explicit != "" && !filepath.IsAbs(explicit) {
-		working, workingErr := os.Getwd()
-		if workingErr != nil {
-			return operational.Logger{}, nil, workingErr
-		}
-		explicit = filepath.Join(working, explicit)
-	}
-	files, err := config.Files(config.LocationOptions{GOOS: runtime.GOOS,
-		HomeDirectory: home, XDGConfigHome: os.Getenv("XDG_CONFIG_HOME"), ExplicitPath: explicit})
-	if err != nil {
-		return operational.Logger{}, nil, err
-	}
+// invocationError reports a malformed global logging option.
+type invocationError struct{ reason string }
+
+func (invalid *invocationError) Error() string { return invalid.reason }
+
+// hostOperationalLogger returns no logger for help, which must work without
+// configuration and without side effects.
+func hostOperationalLogger(arguments []string, stderr io.Writer) (*operational.Logger, func() error, error) {
 	environment := make(map[string]string)
 	for _, entry := range os.Environ() {
 		if name, value, found := strings.Cut(entry, "="); found {
@@ -304,13 +291,48 @@ func hostOperationalLogger(arguments []string, stderr io.Writer) (operational.Lo
 		}
 	}
 	if err := applyLoggingFlags(arguments, environment); err != nil {
-		return operational.Logger{}, nil, err
+		return nil, nil, err
+	}
+	if command.HelpRequested(arguments) {
+		return nil, func() error { return nil }, nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, nil, err
+	}
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return nil, nil, err
+	}
+	explicit := os.Getenv("AINFRA_CONFIG")
+	for index, argument := range arguments {
+		if argument == "--" {
+			break
+		}
+		if argument == "--config" && index+1 < len(arguments) {
+			explicit = arguments[index+1]
+		}
+		if value, found := strings.CutPrefix(argument, "--config="); found {
+			explicit = value
+		}
+	}
+	if explicit != "" && !filepath.IsAbs(explicit) {
+		working, workingErr := os.Getwd()
+		if workingErr != nil {
+			return nil, nil, workingErr
+		}
+		explicit = filepath.Join(working, explicit)
+	}
+	files, err := config.Files(config.LocationOptions{GOOS: runtime.GOOS,
+		HomeDirectory: home, XDGConfigHome: os.Getenv("XDG_CONFIG_HOME"), ExplicitPath: explicit})
+	if err != nil {
+		return nil, nil, err
 	}
 	effective, err := config.Resolve(config.ResolveOptions{Defaults: config.Defaults(
 		filepath.Join(cache, "ainfra"), filepath.Join(cache, "ainfra", "runs")),
 		Files: files, Environment: environment})
 	if err != nil {
-		return operational.Logger{}, nil, err
+		return nil, nil, err
 	}
 	// Structured command output owns both process streams. Keep the default
 	// operational stderr sink from contaminating its machine-readable contract;
@@ -318,7 +340,8 @@ func hostOperationalLogger(arguments []string, stderr io.Writer) (operational.Lo
 	if structuredOutput(arguments) {
 		stderr = io.Discard
 	}
-	return operational.Build(effective.Settings.Logging, stderr)
+	logger, closeLogger, err := operational.Build(effective.Settings.Logging, stderr)
+	return &logger, closeLogger, err
 }
 
 func structuredOutput(arguments []string) bool {
@@ -340,29 +363,35 @@ func structuredOutput(arguments []string) bool {
 
 func applyLoggingFlags(arguments []string, environment map[string]string) error {
 	verbosity, explicitLevel := 0, ""
-	for index := 0; index < len(arguments); index++ {
-		argument := arguments[index]
-		switch argument {
-		case "-v":
-			verbosity++
-		case "-vv":
-			verbosity += 2
-		case "-vvv":
-			verbosity += 3
-		case "-vvvv":
-			return errors.New("verbosity may not exceed -vvv")
-		case "--syslog":
-			environment["AINFRA_LOG_SYSLOG"] = "true"
-		case "--log-level", "--log-format", "--log-file":
-			if index+1 >= len(arguments) {
-				return fmt.Errorf("%s requires a value", argument)
+	for index := 0; index < len(arguments) && arguments[index] != "--"; index++ {
+		name, value, attached := strings.Cut(arguments[index], "=")
+		switch name {
+		case "-v", "-vv", "-vvv", "-vvvv":
+			if !attached {
+				verbosity += len(name) - 1
 			}
-			index++
-			value := arguments[index]
-			switch argument {
+		case "--syslog":
+			if !attached {
+				environment["AINFRA_LOG_SYSLOG"] = "true"
+			}
+		case "--log-level", "--log-format", "--log-file":
+			if !attached {
+				if index+1 >= len(arguments) {
+					return &invocationError{name + " requires a value"}
+				}
+				index++
+				value = arguments[index]
+			}
+			switch name {
 			case "--log-level":
+				if !slices.Contains([]string{"error", "warn", "info", "debug", "trace"}, value) {
+					return &invocationError{fmt.Sprintf("invalid --log-level %q", value)}
+				}
 				explicitLevel = value
 			case "--log-format":
+				if value != "text" && value != "json" {
+					return &invocationError{fmt.Sprintf("invalid --log-format %q", value)}
+				}
 				environment["AINFRA_LOG_FORMAT"] = value
 			case "--log-file":
 				environment["AINFRA_LOG_FILE"] = value
@@ -370,10 +399,10 @@ func applyLoggingFlags(arguments []string, environment map[string]string) error 
 		}
 	}
 	if verbosity > 3 {
-		return errors.New("verbosity may not exceed -vvv")
+		return &invocationError{"verbosity may not exceed -vvv"}
 	}
 	if verbosity > 0 && explicitLevel != "" {
-		return errors.New("-v and --log-level are mutually exclusive")
+		return &invocationError{"-v and --log-level are mutually exclusive"}
 	}
 	if explicitLevel != "" {
 		environment["AINFRA_LOG_LEVEL"] = explicitLevel

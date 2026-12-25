@@ -58,7 +58,7 @@ func EngineWorkspaceDigest(root, templateRoot string) (string, error) {
 	return treeDigest(root, templateRoot)
 }
 
-func treeDigest(root, engineTemplateRoot string) (string, error) {
+func treeDigest(root, engineTemplateRoot string) (string, error) { //nolint:funlen // Predates the limit; split it with its next change.
 	isEngineWorkspace := engineTemplateRoot != ""
 	rootInfo, err := os.Lstat(root)
 	if err != nil {
