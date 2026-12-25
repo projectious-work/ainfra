@@ -29,24 +29,6 @@ credentialProfiles:
     mount: infrastructure
     path: hetzner/production
     field: token
-  aws-key-id:
-    provider: aws-sts
-    region: eu-central-1
-    roleArn: arn:aws:iam::123456789012:role/ainfra-deployer
-    jwtFile: /run/secrets/identity.jwt
-    field: accessKeyId
-  aws-secret-key:
-    provider: aws-sts
-    region: eu-central-1
-    roleArn: arn:aws:iam::123456789012:role/ainfra-deployer
-    jwtFile: /run/secrets/identity.jwt
-    field: secretAccessKey
-  aws-session-token:
-    provider: aws-sts
-    region: eu-central-1
-    roleArn: arn:aws:iam::123456789012:role/ainfra-deployer
-    jwtFile: /run/secrets/identity.jwt
-    field: sessionToken
   google-hcloud:
     provider: google-secret-manager
     project: example-infrastructure

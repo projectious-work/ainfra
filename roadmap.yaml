@@ -323,7 +323,9 @@ groups:
           while preserving the bounded provider capability contract,
           engine-native delivery, and provider-neutral template and lifecycle
           core; attestation-gated KBS integration remains in Phase 26.
-        status: idea
+        status: in_progress
+        specs: [deployment-credentials@v2]
+        devNote: docs/dev-notes/25-additional-credential-providers.md
 
   - id: confidential-infrastructure
     title: Confidential infrastructure

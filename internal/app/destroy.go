@@ -99,7 +99,7 @@ func destroyForDeploymentWithHook(ctx context.Context, deployment project.Deploy
 	reviewed, err := runstate.LoadReviewedIntent(runstate.ReviewOptions{ID: planID,
 		RunsRoot: settings.Paths.Runs, CacheRoot: settings.Paths.Cache,
 		Deployment: deployment, Lock: lock, Executable: executable, EngineVersion: version,
-		Ainfra: ainfra}, "destroy")
+		Ainfra: ainfra, PlanDigest: options.approvedPlan}, "destroy")
 	if err != nil {
 		return output.Execution{}, fmt.Errorf("reverify reviewed destroy plan: %w", err)
 	}

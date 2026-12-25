@@ -114,7 +114,7 @@ func applyForDeploymentWithHook(ctx context.Context, deployment project.Deployme
 	reviewed, err := runstate.LoadReviewed(runstate.ReviewOptions{ID: planID,
 		RunsRoot: settings.Paths.Runs, CacheRoot: settings.Paths.Cache,
 		Deployment: deployment, Lock: lock, Executable: executable, EngineVersion: version,
-		Ainfra: ainfra})
+		Ainfra: ainfra, PlanDigest: options.approvedPlan})
 	if err != nil {
 		return output.Execution{}, fmt.Errorf("reverify reviewed plan: %w", err)
 	}

@@ -1,7 +1,7 @@
 slug = "deployment-credentials"
 kind = "feature"
 version = 2
-status = "draft"
+status = "frozen"
 supersedes = "deployment-credentials@v1"
 basis = ["ainfra@v1"]
 roadmap = ["12", "25"]

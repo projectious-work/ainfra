@@ -1,6 +1,6 @@
 // Package credential acquires deployment credentials just in time, delivers
 // them to exactly one lifecycle phase, and removes them afterwards. It
-// implements deployment-credentials@v1 and the draft of its version 2.
+// implements deployment-credentials@v2.
 package credential
 
 import (
@@ -35,7 +35,6 @@ const (
 	ProviderSOPS                = "sops"
 	ProviderOpenBao             = "openbao"
 	ProviderVault               = "vault"
-	ProviderAWSSTS              = "aws-sts"
 	ProviderGoogleSecretManager = "google-secret-manager"
 )
 
@@ -111,14 +110,13 @@ type Profile struct {
 	Field           string
 	MinimumLifetime time.Duration
 	AllowRotation   bool
-	AWS             AWSRole
 	Google          GoogleSecret
 }
 
-// leased reports whether the source issues a new credential with an end of
-// its own at every acquisition.
+// leased reports whether the source issues a new credential with a lease at
+// every acquisition.
 func (profile Profile) leased() bool {
-	return profile.Provider == ProviderAWSSTS || profile.Engine == engineDynamic
+	return profile.Engine == engineDynamic
 }
 
 // ParseSlots strictly decodes and validates spec.credentials of a template.
@@ -289,12 +287,10 @@ func parseProfile(node *yaml.Node) (Profile, error) {
 		return parseSOPSProfile(node)
 	case ProviderOpenBao, ProviderVault:
 		return parseOpenBaoProfile(node)
-	case ProviderAWSSTS:
-		return parseAWSProfile(node)
 	case ProviderGoogleSecretManager:
 		return parseGoogleProfile(node)
 	default:
-		return Profile{}, errors.New("provider must be environment, sops, openbao, vault, aws-sts, or google-secret-manager")
+		return Profile{}, errors.New("provider must be environment, sops, openbao, vault, or google-secret-manager")
 	}
 }
 
@@ -430,19 +426,14 @@ func checkAddress(field, value string) error {
 }
 
 func parseMinimumLifetime(value string) (time.Duration, error) {
-	lifetime, err := parseDuration("minimumLifetime", value)
-	if err == nil && lifetime < leastMinimumLifetime {
-		err = errors.New("minimumLifetime must be at least 2m")
+	if !durationPattern.MatchString(value) {
+		return 0, errors.New("minimumLifetime must be a number with the unit s, m, or h")
 	}
-	return lifetime, err
-}
-
-func parseDuration(field, value string) (time.Duration, error) {
-	duration, err := time.ParseDuration(value)
-	if err != nil || !durationPattern.MatchString(value) {
-		return 0, fmt.Errorf("%s must be a number with the unit s, m, or h", field)
+	lifetime, err := time.ParseDuration(value)
+	if err != nil || lifetime < leastMinimumLifetime {
+		return 0, errors.New("minimumLifetime must be at least 2m")
 	}
-	return duration, nil
+	return lifetime, nil
 }
 
 func parseAuth(node *yaml.Node) (Auth, error) {
@@ -542,6 +533,9 @@ func PlanPhases(destroy, hasInventory bool) []string {
 	return phases
 }
 
+// minimumValue is the least length of a credential in bytes.
+const minimumValue = 8
+
 // checkValue applies the value rules and returns the text to deliver.
 func checkValue(value string, delivery Delivery) (string, error) {
 	if strings.ContainsRune(value, 0) {
@@ -555,7 +549,7 @@ func checkValue(value string, delivery Delivery) (string, error) {
 			return "", errors.New("the value contains a line break and cannot be delivered in a variable")
 		}
 	}
-	if len(value) < 8 || len(value) > 64<<10 {
+	if len(value) < minimumValue || len(value) > 64<<10 {
 		return "", errors.New("the value must have between 8 bytes and 64 KiB")
 	}
 	return value, nil

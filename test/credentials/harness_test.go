@@ -1,5 +1,5 @@
 // Package credentials_test runs the acceptance journeys of
-// deployment-credentials@v1 with the compiled binary. OpenTofu and Ansible
+// deployment-credentials@v2 with the compiled binary. OpenTofu and Ansible
 // Runner are recording stand-ins, OpenBao is simulated, and sops is real.
 package credentials_test
 
@@ -82,8 +82,11 @@ while [ "$#" -gt 0 ]; do
   if [ "$1" = "--artifact-dir" ]; then artifact="$2"; shift; fi
   shift
 done
-mkdir -p "$artifact/job_events"
-echo '{"event":"playbook_on_stats","event_data":{"changed":{},"dark":{},"failures":{},"ok":{"localhost":2},"processed":{"localhost":1},"skipped":{}}}' > "$artifact/job_events/stats.json"
+mkdir -p "$artifact/job/job_events"
+# The real Runner keeps its complete environment in this file.
+{ echo '{"command": ["ansible-playbook"], "env": "'; env; echo '"}'; } > "$artifact/job/command"
+[ ! -f "$control/fail-$child" ] || exit 2
+echo '{"event":"playbook_on_stats","event_data":{"changed":{},"dark":{},"failures":{},"ok":{"localhost":2},"processed":{"localhost":1},"skipped":{}}}' > "$artifact/job/job_events/stats.json"
 `
 )
 

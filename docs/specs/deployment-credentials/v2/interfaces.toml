@@ -56,27 +56,6 @@ renew_lease = { method = "POST", path = "sys/leases/renew", request = ["lease_id
 revoke_token = { method = "POST", path = "auth/token/revoke-self" }
 revoke_lease = { method = "POST", path = "sys/leases/revoke", request = ["lease_id", "sync"] }
 
-# ENDPOINT is the profile field endpoint. Its default is
-# https://sts.REGION.amazonaws.com, and for a role in the partition aws-cn
-# https://sts.REGION.amazonaws.com.cn. The request is a form, the answer XML.
-[aws_sts]
-request_type = "application/x-www-form-urlencoded"
-response_type = "text/xml"
-assume = { method = "POST", url = "ENDPOINT/", request = ["Action=AssumeRoleWithWebIdentity", "Version=2011-06-15", "RoleArn", "RoleSessionName", "WebIdentityToken", "DurationSeconds"], response = ["Credentials.AccessKeyId", "Credentials.SecretAccessKey", "Credentials.SessionToken", "Credentials.Expiration", "AssumedRoleUser.Arn", "AssumedRoleUser.AssumedRoleId", "Provider", "Audience", "SubjectFromWebIdentityToken"] }
-
-# The profile fields select these parts of the answer.
-[aws_sts.fields]
-accessKeyId = "Credentials.AccessKeyId"
-secretAccessKey = "Credentials.SecretAccessKey"
-sessionToken = "Credentials.SessionToken"
-
-# roleId is AssumedRoleUser.AssumedRoleId without ":" and the session name.
-[aws_sts.authority]
-issuer = "Provider"
-audience = "Audience"
-subject = "SubjectFromWebIdentityToken"
-roleId = "AssumedRoleUser.AssumedRoleId"
-
 # STS, IAM, and SECRETS are the profile fields endpoints.sts,
 # endpoints.iamCredentials, and endpoints.secretManager. The access token is
 # sent as "Authorization: Bearer TOKEN". Request and answer are JSON.

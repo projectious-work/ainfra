@@ -31,7 +31,7 @@ func Value(ctx context.Context, name string, profiles map[string]Profile, host H
 	if err := errors.Join(err, set.revoke(ctx)); err != nil {
 		return "", err
 	}
-	host.Redactor.Add(found.value)
+	host.redact(found.value)
 	value, err := checkValue(found.value, Delivery{})
 	if err != nil {
 		return "", acquisition(name, err)

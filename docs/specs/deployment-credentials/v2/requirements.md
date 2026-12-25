@@ -118,29 +118,20 @@ codes, checks, and the OpenBao protocol are defined by
   have at most 64 KiB, a CA file at most 1 MiB, and a SOPS file at most 8 MiB.
   ainfra MUST check this at every acquisition.
 
-- **DCRED-065 (`aws-sts`, `google-secret-manager`):** `DCRED-024` and the time
-  limit and repetitions of `DCRED-025` also apply to these providers. ainfra
-  MUST use the operations in `[aws_sts]` and `[google_secret_manager]`. It MUST
-  read the JWT from `jwtFile` at every acquisition, under the rules of
-  `DCRED-029`. An empty JWT, or one with white space inside, is an acquisition
+- **DCRED-065 (`google-secret-manager`):** `DCRED-024` and the time limit and
+  repetitions of `DCRED-025` also apply to this provider. ainfra MUST use the
+  operations in `[google_secret_manager]`. It MUST read the JWT from `jwtFile`
+  at every acquisition, under the rules of `DCRED-029`. An empty JWT, or one with white space inside, is an acquisition
   failure.
-- **DCRED-066 (`aws-sts`):** ainfra MUST request temporary credentials for
-  `roleArn` with the session name `sessionName` and the lifetime `duration`. An
-  answer without a complete credential, issuer, or subject, or whose principal
-  is not `roleArn` with `sessionName`, is an acquisition failure. `duration`
-  MUST be between 15 minutes and 12 hours and longer than `minimumLifetime`.
-- **DCRED-067 (`aws-sts`):** `field` selects one of the three parts of the
-  credential. The sharing rule of `DCRED-027` applies, so that the parts belong
-  to one session.
-- **DCRED-068 (`google-secret-manager`):** ainfra MUST exchange the JWT for an
+- **DCRED-066 (`google-secret-manager`):** ainfra MUST exchange the JWT for an
   access token. If `serviceAccount` is set, it MUST use this token only to
   request an access token of that service account with a lifetime of 300
   seconds. It MUST then read the secret version once. The complete payload is
   the value; a payload that is not valid UTF-8 is an acquisition failure.
-- **DCRED-069 (`google-secret-manager`):** ainfra MUST compare the payload with
+- **DCRED-067 (`google-secret-manager`):** ainfra MUST compare the payload with
   its CRC32C checksum, and the secret name and a numbered version in the answer
   with the profile. A difference is an acquisition failure.
-- **DCRED-070 (`google-secret-manager`):** ainfra MUST take issuer and subject
+- **DCRED-068 (`google-secret-manager`):** ainfra MUST take issuer and subject
   from the claims `iss` and `sub` of the JWT, only after the exchange accepted
   this JWT. A JWT without them is an acquisition failure. ainfra MUST NOT treat
   the claims as a verification of its own.
@@ -155,9 +146,7 @@ codes, checks, and the OpenBao protocol are defined by
 - **DCRED-031:** While planning, ainfra MUST also resolve authority and version
   of the needed slots that planning itself does not deliver. Such a check, and
   the first check of `DCRED-033`, MUST NOT deliver a value. For `dynamic` it
-  consists of login and lookup and MUST NOT read the path. For `aws-sts` it
-  consists of one request with a lifetime of 15 minutes, whose credentials MUST
-  be discarded. The value, and a
+  consists of login and lookup and MUST NOT read the path. The value, and a
   token that ainfra obtained, MUST be discarded and revoked before the next
   engine starts.
 - **DCRED-032:** Through MCP, ainfra MUST acquire and compare credentials before
@@ -203,9 +192,7 @@ codes, checks, and the OpenBao protocol are defined by
   way. The only exceptions are, with `allowRotation: true`, an `openbao` profile
   whose recorded and current `entityId` are equal and not empty, and a
   `google-secret-manager` profile with `version: latest`.
-- **DCRED-071:** The entry of an `aws-sts` source MUST contain the role ID that
-  AWS returned, so that a role that was deleted and created again is a changed
-  authority. The entry of a `google-secret-manager` source MUST contain the
+- **DCRED-069:** The entry of a `google-secret-manager` source MUST contain the
   secret name from the answer, with the project as Google returned it.
 - **DCRED-043:** The authority of a native source MUST be reported as
   `operator-managed`. ainfra MUST NOT claim that it verified it.
@@ -218,14 +205,10 @@ codes, checks, and the OpenBao protocol are defined by
 
 ## Lifetime
 
-- **DCRED-072:** A credential of `aws-sts` ends at the earlier one of the
-  returned expiration and the request time plus the requested lifetime.
-  `DCRED-051` and `DCRED-053` apply to it. ainfra MUST NOT renew it, because a
-  running engine cannot receive a new value.
-- **DCRED-073:** AWS and Google offer no operation to revoke the credentials and
-  access tokens that ainfra obtains. ainfra MUST discard them from its memory
-  when the acquisition or the phase ends. This is not a failed revocation in
-  the sense of `DCRED-055`.
+- **DCRED-070:** Google offers no operation to revoke the access tokens that ainfra
+  obtains. ainfra MUST NOT deliver them, and MUST discard them when the
+  acquisition ends. This is not a failed revocation in the sense of
+  `DCRED-055`.
 - **DCRED-050:** For `kv-v2`, a token that ainfra obtained MUST be revoked
   directly after the read. `DCRED-051` to `053` do not apply.
 - **DCRED-051:** For `dynamic`, the lifetime is the shorter one of the lease
@@ -270,7 +253,7 @@ codes, checks, and the OpenBao protocol are defined by
   | Refusal | Diagnostic |
   |---|---|
   | Schema violation in `spec.credentials` or `spec.credentialBindings`, reserved or duplicate destination, duplicate slot, unknown slot in a binding, needed slot without binding | `AINFRA-E6001` |
-  | Unknown bound profile. Also in an unbound profile: schema violation, `minimumLifetime` below 2 minutes, `duration` against `DCRED-066`, HTTP to a remote address | `AINFRA-E6002` |
+  | Unknown bound profile. Also in an unbound profile: schema violation, `minimumLifetime` below 2 minutes, HTTP to a remote address | `AINFRA-E6002` |
   | Untrusted place of profiles (`DCRED-012`), unsafe owner, type, permissions, or size of a file (`DCRED-029`) | `AINFRA-E6003` |
   | `sops` missing or too old | `AINFRA-E6004` |
   | Missing file, unset variable, unacceptable value, timeout, changed file during decryption, or any other failure of the source | `AINFRA-E6005` |
@@ -292,20 +275,18 @@ codes, checks, and the OpenBao protocol are defined by
   ainfra needs, including `sys/leases/revoke` for a dynamic secret with a token
   file, and state that values shorter than 8 bytes, such as short user names,
   cannot be delivered.
-- **DCRED-074:** The operator documentation MUST also state for `aws-sts` and
+- **DCRED-071:** The operator documentation MUST also state for
   `google-secret-manager` the permissions that the identity needs, that the
-  obtained credentials cannot be revoked and when they end, and that `duration`
-  must cover the longest phase. It MUST show how to deliver the three parts of
-  an AWS credential.
+  access tokens cannot be revoked, and when they end.
 
 ## Not supported in this version
 
 Delivery through a pipe, standard input, a socket that ainfra opens, or a
 provider API; OpenBao and Vault login methods other than token file and JWT;
-AWS and Google identities other than a JWT; regional secrets of Google Secret
-Manager; AWS Secrets Manager and Azure Key Vault. Of the SOPS key types, age,
-AWS KMS, and the transit engine of Vault are tested, the last two against
-simulations. Others may work through `passEnvironment`.
+Google identities other than a JWT; regional secrets of Google Secret Manager;
+temporary credentials of AWS STS, AWS Secrets Manager, and Azure Key Vault. Of
+the SOPS key types, age, AWS KMS, and the transit engine of Vault are tested,
+the last two against simulations. Others may work through `passEnvironment`.
 Documentation MUST NOT claim support for anything in this section.
 
 ## Security and data
@@ -320,7 +301,7 @@ Documentation MUST NOT claim support for anything in this section.
 
 A credential needs only the provider rights that the template documents
 (`DCRED-062`). Its expiry is the provider's; for dynamic secrets see
-`DCRED-051`, for `aws-sts` `DCRED-072`. Google access tokens end after 300
+`DCRED-051`. Google access tokens end after 300
 seconds for a service account and otherwise after at most one hour. Google
 Secret Manager accepts only tokens with the scope `cloud-platform`; the
 permissions of the identity limit what such a token can do.
@@ -332,7 +313,7 @@ permissions of the identity limit what such a token can do.
 | Template and deployment to ainfra | None. Both are untrusted and can only name slots and profiles. |
 | Operator configuration to ainfra | File owner and permissions (`DCRED-012`, `DCRED-029`). |
 | ainfra to OpenBao | TLS server certificate; token or JWT. OpenBao policies decide what the identity may read. |
-| ainfra to AWS and Google | TLS server certificate; JWT of an identity provider that the cloud account trusts. The trust policy and the permissions there decide what the identity may use. |
+| ainfra to Google | TLS server certificate; JWT of an identity provider that the cloud account trusts. The trust policy and the permissions there decide what the identity may use. |
 | ainfra to `sops` and engines | Executable digest; explicit environment. |
 | MCP client to ainfra | The approval of `ainfra@v1`. No request can influence a source. |
 
@@ -355,7 +336,7 @@ documentation MUST say so.
 | STRIDE | Threat | Control |
 |---|---|---|
 | Spoofing | A false server collects tokens or identities | `DCRED-024`, `DCRED-065` |
-| Spoofing | Another role or secret answers than the one requested | `DCRED-066`, `DCRED-069` |
+| Spoofing | Another secret answers than the one requested | `DCRED-067` |
 | Tampering | A template or deployment redirects a slot to another secret | `DCRED-012`, `DCRED-015` |
 | Tampering | A template injects code through a destination variable | `DCRED-008` |
 | Tampering | Another credential is used after review | `DCRED-041`, `DCRED-042`; not detectable for native sources (`DCRED-043`) |
@@ -364,5 +345,4 @@ documentation MUST say so.
 | Information disclosure | A value stays on disk after a crash | `DCRED-036`, `DCRED-038` |
 | Information disclosure | A provider or template reads the value it was given | Not preventable: OpenTofu providers and Ansible run the template's code. Approve only templates you would run and use narrowly scoped credentials. |
 | Denial of service | A source hangs or a lease ends during apply | `DCRED-021`, `DCRED-025`, `DCRED-051` to `053` |
-| Information disclosure | An AWS session stays valid after the phase | Not preventable; `duration` limits it (`DCRED-073`) |
 | Elevation of privilege | Rotation widens the authority | `DCRED-041`, `DCRED-042` |

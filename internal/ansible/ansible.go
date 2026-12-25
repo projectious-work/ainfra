@@ -187,7 +187,7 @@ func (adapter Adapter) Configure(ctx context.Context, root, privateDataDir, proj
 	}
 	result, err := adapter.execute(ctx, root, ".", arguments, childexec.IOPolicy{})
 	outcome := Outcome{Result: result}
-	if err != nil {
+	if err := errors.Join(err, removeEnvironmentCopies(root, artifactDir)); err != nil {
 		return outcome, err
 	}
 	stats, err := ReadStats(root, artifactDir)
@@ -196,6 +196,35 @@ func (adapter Adapter) Configure(ctx context.Context, root, privateDataDir, proj
 	}
 	outcome.Stats = stats
 	return outcome, nil
+}
+
+// removeEnvironmentCopies deletes the file "command" of every job. Ansible
+// Runner writes its complete environment there, including delivered
+// credentials, and has no option to prevent it.
+func removeEnvironmentCopies(root, artifactDir string) error {
+	directory, err := security.ResolveContained(root, artifactDir)
+	if err != nil {
+		return err
+	}
+	artifactRoot, err := os.OpenRoot(directory)
+	if err != nil {
+		return fmt.Errorf("open Ansible artifacts: %w", err)
+	}
+	defer func() { _ = artifactRoot.Close() }()
+	jobs, err := os.ReadDir(directory)
+	if err != nil {
+		return fmt.Errorf("list Ansible artifacts: %w", err)
+	}
+	var failures []error
+	for _, job := range jobs {
+		if !job.IsDir() {
+			continue
+		}
+		if err := artifactRoot.Remove(filepath.Join(job.Name(), "command")); err != nil && !errors.Is(err, os.ErrNotExist) {
+			failures = append(failures, fmt.Errorf("remove the environment copy of Ansible Runner: %w", err))
+		}
+	}
+	return errors.Join(failures...)
 }
 
 // VerifyConverged requires complete expected-host coverage and zero changes,

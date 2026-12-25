@@ -25,22 +25,6 @@ import (
 
 // These tests cover the sources that version 2 of deployment-credentials adds.
 
-const awsSlots = `
-    - name: key
-      engine: tofu
-      phases: [plan, apply, destroy]
-      delivery: {environment: AWS_ACCESS_KEY_ID}
-    - name: secret
-      engine: tofu
-      phases: [plan, apply, destroy]
-      delivery: {environment: AWS_SECRET_ACCESS_KEY}
-    - name: session
-      engine: tofu
-      phases: [plan, apply, destroy]
-      delivery: {environment: AWS_SESSION_TOKEN}`
-
-const awsBindings = "\n    key: key\n    secret: secret\n    session: session"
-
 // cloud starts a simulated cloud with a trusted certificate and an identity
 // token.
 func (f *fixture) cloud() (*cloudmock.Server, string) {
@@ -59,126 +43,11 @@ func (f *fixture) identify(subject string) {
 	f.write(f.path("identity.jwt"), cloudmock.Token(subject)+"\n", 0o600)
 }
 
-func (f *fixture) awsProfile(address string) string {
-	profiles := ""
-	for name, field := range map[string]string{"key": "accessKeyId", "secret": "secretAccessKey", "session": "sessionToken"} {
-		profiles += "\n  " + name + ":\n    provider: aws-sts\n    region: eu-central-1\n    endpoint: " + address +
-			"\n    caFile: " + f.path("ca.pem") + "\n    roleArn: " + cloudmock.RoleARN +
-			"\n    jwtFile: " + f.path("identity.jwt") + "\n    field: " + field
-	}
-	return profiles
-}
-
 func (f *fixture) googleProfile(address string) string {
 	return "\n  main:\n    provider: google-secret-manager\n    project: example-project\n    secret: api-token" +
 		"\n    identityProvider: " + cloudmock.IdentityProvider + "\n    jwtFile: " + f.path("identity.jwt") +
 		"\n    caFile: " + f.path("ca.pem") + "\n    endpoints: {sts: '" + address + "', iamCredentials: '" + address +
 		"', secretManager: '" + address + "'}"
-}
-
-func TestAWSSessionLifecycle(t *testing.T) {
-	t.Parallel()
-	f := start(t, awsSlots, "", "")
-	server, address := f.cloud()
-	f.setBindings(awsBindings)
-	f.setProfiles(f.awsProfile(address))
-	run := f.plan()
-	if got := server.Count("assume"); got != 1 {
-		t.Errorf("planning assumed the role %d times", got)
-	}
-	for _, text := range []string{"AWS_ACCESS_KEY_ID=ASIATESTKEY1", "AWS_SECRET_ACCESS_KEY=secret-access-key-1", "AWS_SESSION_TOKEN=session-token-1"} {
-		if got := f.children(text); got != "plan show" {
-			t.Errorf("children with %s: %s", text, got)
-		}
-	}
-	bindings := f.credentials(run)
-	want := map[string]any{"endpoint": address, "region": "eu-central-1", "roleArn": cloudmock.RoleARN,
-		"roleId": "AROATESTROLE12345678", "sessionName": "ainfra", "issuer": "https://ci.example.com",
-		"audience": "test-audience", "subject": "job:infrastructure", "field": "accessKeyId"}
-	if len(bindings) != 3 || fmt.Sprint(bindings[0]["authority"]) != fmt.Sprint(want) || bindings[0]["version"] != nil {
-		t.Errorf("credentials in the plan record: %v", bindings)
-	}
-	f.ok("apply", "--plan", run)
-	f.ok("destroy", "--plan", f.plan("--destroy"))
-	for _, request := range server.Requests() {
-		if request.Seconds != 3600 {
-			t.Errorf("requested lifetime: %d", request.Seconds)
-		}
-	}
-	f.requireNowhere("ASIATESTKEY1", "secret-access-key-1", "session-token-1", "secret-access-key-2",
-		"session-token-2", cloudmock.Token("job:infrastructure"))
-}
-
-func TestAWSCheckTakesTheShortestSession(t *testing.T) {
-	t.Parallel()
-	f := start(t, strings.ReplaceAll(awsSlots, "[plan, apply, destroy]", "[apply]"), "", "")
-	server, address := f.cloud()
-	f.setBindings(awsBindings)
-	f.setProfiles(f.awsProfile(address))
-	f.plan()
-	requests := server.Requests()
-	if len(requests) != 1 || requests[0].Seconds != 900 {
-		t.Errorf("requests: %+v", requests)
-	}
-	if f.children("ASIATESTKEY") != "" {
-		t.Error("a check delivered the credential")
-	}
-}
-
-func TestAWSFailuresAndChangesStopApply(t *testing.T) {
-	t.Parallel()
-	f := start(t, awsSlots, "", "")
-	server, address := f.cloud()
-	f.setBindings(awsBindings)
-	profile := f.awsProfile(address)
-	f.setProfiles(profile)
-	run := f.plan()
-	f.forget()
-	fail := func(status int) func() {
-		return func() {
-			server.Change(func(s *cloudmock.Server) { s.Fail = func(string) int { return status } })
-		}
-	}
-	for name, test := range map[string]struct {
-		change func()
-		code   string
-		exit   int
-	}{
-		"other subject": {func() { f.identify("job:other") }, "E6006", 5},
-		"new role with the same name": {func() {
-			server.Change(func(s *cloudmock.Server) { s.RoleID = "AROAOTHERROLE1234567" })
-		}, "E6006", 5},
-		"other session name": {func() {
-			f.setProfiles(strings.ReplaceAll(profile, "region:", "sessionName: other\n    region:"))
-		}, "E6006", 5},
-		"unknown role":  {func() { f.setProfiles(strings.ReplaceAll(profile, "ci/deployer", "admin")) }, "E6005", 1},
-		"denied":        {fail(http.StatusForbidden), "E6005", 1},
-		"server error":  {fail(http.StatusServiceUnavailable), "E6005", 1},
-		"redirect":      {fail(http.StatusTemporaryRedirect), "E6005", 1},
-		"empty answer":  {fail(http.StatusOK), "E6005", 1},
-		"short session": {func() { server.Change(func(s *cloudmock.Server) { s.Lifetime = 14 * time.Minute }) }, "E6005", 1},
-		"missing token": {func() { _ = os.Remove(f.path("identity.jwt")) }, "E6005", 1},
-		"unsafe token": {func() {
-			if err := os.Chmod(f.path("identity.jwt"), 0o666); err != nil {
-				t.Fatal(err)
-			}
-		}, "E6003", 4},
-		"untrusted certificate": {func() {
-			f.setProfiles(strings.ReplaceAll(profile, f.path("ca.pem"), "/etc/ssl/certs/ca-certificates.crt"))
-		}, "E6005", 1},
-	} {
-		test.change()
-		if done := f.run("apply", "--plan", run); done.exit != test.exit || done.codes() != test.code {
-			t.Errorf("%s: exit=%d %s", name, done.exit, done.text)
-		}
-		f.setProfiles(profile)
-		f.identify("job:infrastructure")
-		server.Change(func(s *cloudmock.Server) { s.Fail, s.Lifetime, s.RoleID = nil, 0, "AROATESTROLE12345678" })
-	}
-	if f.engines() != "" {
-		t.Errorf("started engines: %s", f.engines())
-	}
-	f.ok("apply", "--plan", run)
 }
 
 func TestGoogleSecretLifecycle(t *testing.T) {
@@ -252,7 +121,16 @@ func TestGoogleFailuresAndChangesStopApply(t *testing.T) {
 		"secret denied":   {fail("access", http.StatusForbidden), "E6005", 1},
 		"server error":    {fail("access", http.StatusBadGateway), "E6005", 1},
 		"redirect":        {fail("access", http.StatusFound), "E6005", 1},
-		"no JWT":          {func() { f.write(f.path("identity.jwt"), "opaque-token", 0o600) }, "E6005", 1},
+		"untrusted certificate": {func() {
+			f.setProfiles(strings.Replace(profile, f.path("ca.pem"), "/etc/ssl/certs/ca-certificates.crt", 1))
+		}, "E6005", 1},
+		"missing JWT": {func() { _ = os.Remove(f.path("identity.jwt")) }, "E6005", 1},
+		"unsafe JWT": {func() {
+			if err := os.Chmod(f.path("identity.jwt"), 0o666); err != nil {
+				t.Fatal(err)
+			}
+		}, "E6003", 4},
+		"no JWT": {func() { f.write(f.path("identity.jwt"), "opaque-token", 0o600) }, "E6005", 1},
 	} {
 		test.change()
 		if done := f.run("apply", "--plan", run); done.exit != test.exit || done.codes() != test.code {

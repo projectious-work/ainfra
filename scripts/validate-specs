@@ -32,7 +32,7 @@ FEATURE_INVALID = [
     ("ainfra", f"{FEATURE}/fixtures/invalid/deployment-*.yaml"),
     ("template-manifest", f"{FEATURE}/fixtures/invalid/template-*.yaml"),
 ]
-# The draft of the next version replaces the schemas of every feature before it.
+# The latest version replaces the schemas of every feature before it.
 EXTENDED = "docs/specs/deployment-credentials/v2"
 EXTENDED_VALID = [
     (name, [pattern.replace(FEATURE, EXTENDED) for pattern in patterns])

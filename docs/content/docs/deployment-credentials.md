@@ -135,54 +135,6 @@ gone. ainfra cannot check this. The same applies to every other secret store.
 two names are different authorities: a plan made with one is refused with the
 other.
 
-### AWS STS
-
-`aws-sts` gives a deployment temporary AWS credentials without a stored access
-key. It trades the OIDC token of a CI job or a Kubernetes service account for a
-session of an IAM role.
-
-A credential has three parts, so it needs three slots and three profiles that
-differ only in `field`. ainfra takes them from one session:
-
-```yaml
-credentialProfiles:
-  aws-key-id:
-    provider: aws-sts
-    region: eu-central-1
-    roleArn: arn:aws:iam::123456789012:role/ainfra-deployer
-    jwtFile: /run/secrets/identity.jwt
-    field: accessKeyId
-    duration: 1h
-  aws-secret-key:
-    provider: aws-sts
-    region: eu-central-1
-    roleArn: arn:aws:iam::123456789012:role/ainfra-deployer
-    jwtFile: /run/secrets/identity.jwt
-    field: secretAccessKey
-    duration: 1h
-  aws-session-token:
-    provider: aws-sts
-    region: eu-central-1
-    roleArn: arn:aws:iam::123456789012:role/ainfra-deployer
-    jwtFile: /run/secrets/identity.jwt
-    field: sessionToken
-    duration: 1h
-```
-
-The template delivers them as `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and
-`AWS_SESSION_TOKEN`.
-
-- The trust policy of the role must allow `sts:AssumeRoleWithWebIdentity` for
-  your identity provider. Limit it to the audience and subject of the job. The
-  role itself needs only the permissions of the deployment.
-- `duration` is between 15 minutes and 12 hours and at most the maximum session
-  duration of the role. It must cover the longest phase, because ainfra cannot
-  renew a session. If less than one minute remains, ainfra interrupts the tool.
-- **AWS cannot revoke a session.** It stays valid until `duration` has passed,
-  also after ainfra has finished.
-- `sessionName` appears in CloudTrail. The default is `ainfra`. `endpoint`
-  selects another address, for example of a VPC endpoint.
-
 ### Google Secret Manager
 
 ```yaml
@@ -221,7 +173,7 @@ An OpenBao profile with `allowRotation: true` accepts a new version of the same
 secret, provided that the identity has an entity ID that stays the same. A
 Google profile accepts it with `allowRotation: true` and `version: latest`.
 
-For AWS and Google, the authority includes issuer and subject of the OIDC token.
+For Google, the authority includes issuer and subject of the OIDC token.
 If your CI system gives the plan job and the apply job different subjects, use
 one common identity for both.
 

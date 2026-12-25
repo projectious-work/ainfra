@@ -1,6 +1,7 @@
-// Package cloudmock simulates the operations of AWS and Google Cloud that
-// credential sources use. It holds everything in memory and is only for tests.
-// Paths and fields follow the published API descriptions of both providers.
+// Package cloudmock simulates the operations of Google Cloud and of the key
+// services of AWS and Vault that credential sources use. It holds everything in
+// memory and is only for tests. Paths and fields follow the published API
+// descriptions.
 package cloudmock
 
 import (
@@ -10,7 +11,6 @@ import (
 	"hash/crc32"
 	"io"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,8 +19,6 @@ import (
 )
 
 const (
-	// RoleARN is the only role that the simulated AWS STS knows.
-	RoleARN = "arn:aws:iam::123456789012:role/ci/deployer"
 	// IdentityProvider is the only workload identity provider.
 	IdentityProvider = "//iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/test-pool/providers/test-provider"
 	// ServiceAccount is the only service account.
@@ -37,8 +35,6 @@ const (
 type Request struct {
 	Operation string
 	Status    int
-	// Seconds is the lifetime that the request asked for.
-	Seconds int
 }
 
 // Server is one simulated cloud with all its services on one address.
@@ -49,10 +45,6 @@ type Server struct {
 	tokens   map[string]string // access token to principal
 	versions []string
 
-	// RoleID changes when somebody deletes and creates the role again.
-	RoleID string
-	// Lifetime overrides the lifetime of an AWS session.
-	Lifetime time.Duration
 	// Damaged lets Secret Manager return a wrong checksum.
 	Damaged bool
 	// Fail returns the status to answer with, or zero to work normally.
@@ -61,7 +53,7 @@ type Server struct {
 
 // New returns a server whose secret has one version.
 func New(secret string) *Server {
-	return &Server{RoleID: "AROATESTROLE12345678", tokens: map[string]string{}, versions: []string{secret}}
+	return &Server{tokens: map[string]string{}, versions: []string{secret}}
 }
 
 // Change runs an update while no request is served.
@@ -155,16 +147,13 @@ func operation(received *http.Request) string {
 	case strings.HasSuffix(path, ":access"):
 		return "access"
 	default:
-		return "assume"
+		return "unknown"
 	}
 }
 
 func (server *Server) answer(received *http.Request, body []byte, request *Request) (int, string, string) {
 	const jsonType = "application/json"
 	var fields map[string]any
-	if request.Operation == "assume" {
-		return server.assume(received, body, request)
-	}
 	_ = json.Unmarshal(body, &fields)
 	text := func(name string) string { value, _ := fields[name].(string); return value }
 	status, answer := http.StatusNotFound, any(nil)
@@ -197,35 +186,6 @@ func (server *Server) answer(received *http.Request, body []byte, request *Reque
 	}
 	contents, _ := json.Marshal(answer)
 	return status, jsonType, string(contents)
-}
-
-func (server *Server) assume(received *http.Request, body []byte, request *Request) (int, string, string) {
-	const kind = "text/xml"
-	form, err := url.ParseQuery(string(body))
-	identity, valid := parse(form.Get("WebIdentityToken"))
-	seconds, secondsErr := strconv.Atoi(form.Get("DurationSeconds"))
-	session := form.Get("RoleSessionName")
-	request.Seconds = seconds
-	if err != nil || secondsErr != nil || !valid || received.Method != http.MethodPost || received.URL.Path != "/" ||
-		form.Get("Action") != "AssumeRoleWithWebIdentity" || form.Get("Version") != "2011-06-15" ||
-		form.Get("RoleArn") != RoleARN || session == "" || seconds < 900 || seconds > 43200 {
-		return http.StatusBadRequest, kind, "<ErrorResponse/>"
-	}
-	server.issued++
-	lifetime := time.Duration(seconds) * time.Second
-	if server.Lifetime != 0 {
-		lifetime = server.Lifetime
-	}
-	return http.StatusOK, kind, fmt.Sprintf(`<AssumeRoleWithWebIdentityResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/">
-<AssumeRoleWithWebIdentityResult>
-<SubjectFromWebIdentityToken>%s</SubjectFromWebIdentityToken><Audience>%s</Audience>
-<AssumedRoleUser><Arn>arn:aws:sts::123456789012:assumed-role/deployer/%s</Arn><AssumedRoleId>%s:%s</AssumedRoleId></AssumedRoleUser>
-<Credentials><SessionToken>session-token-%d</SessionToken><SecretAccessKey>secret-access-key-%d</SecretAccessKey>
-<Expiration>%s</Expiration><AccessKeyId>ASIATESTKEY%d</AccessKeyId></Credentials>
-<Provider>%s</Provider></AssumeRoleWithWebIdentityResult>
-<ResponseMetadata><RequestId>test</RequestId></ResponseMetadata></AssumeRoleWithWebIdentityResponse>`,
-		identity.Subject, identity.Audience, session, server.RoleID, session, server.issued, server.issued,
-		time.Now().Add(lifetime).UTC().Format(time.RFC3339Nano), server.issued, identity.Issuer)
 }
 
 func (server *Server) token(principal string) string {

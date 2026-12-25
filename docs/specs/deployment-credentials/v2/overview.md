@@ -32,23 +32,20 @@ configuration like the operator can.
 | `sops` | Encrypted file; the key can come from a KMS | KMS tested | File and executable |
 | `openbao` | Vault service | no | Entity and policies |
 | `vault` | Vault service | yes | Entity and policies |
-| `aws-sts` | OIDC credential broker | yes | Role ID, issuer, audience, subject |
 | `google-secret-manager` | Cloud secret manager | yes | Issuer, subject, service account, secret |
 
 ## Decisions for the owner
 
-1. **The first selection has one source of each kind** that the roadmap names:
-   `vault`, `aws-sts`, `google-secret-manager`, and SOPS with a KMS. AWS Secrets
-   Manager needs signed requests. The company standards forbid an own
-   implementation of a signature protocol, so it would add the AWS library as a
-   dependency. Azure Key Vault needs none and can follow in a later version.
-2. **AWS sessions outlive the phase.** AWS cannot revoke them one by one. They
-   end after `duration`, by default one hour. The alternative is to refuse this
-   source.
-3. **Cloud sources accept only an OIDC identity**, such as the token of a CI job
-   or a Kubernetes service account. Long-lived access keys and service account
-   key files are not offered. They still work through `environment` or `sops`.
-4. **Another job identity needs a new plan.** The plan binds the subject of the
+1. **The first selection** is `vault`, `google-secret-manager`, and SOPS with a
+   KMS. AWS STS is left out, because AWS cannot revoke its sessions one by one
+   and they outlive the phase. AWS Secrets Manager needs signed requests. The
+   company standards forbid an own implementation of a signature protocol, so
+   it would add the AWS library as a dependency. Azure Key Vault needs none and
+   can follow in a later version.
+2. **Google Secret Manager accepts only an OIDC identity**, such as the token of
+   a CI job or a Kubernetes service account. Service account key files are not
+   offered. They still work through `environment` or `sops`.
+3. **Another job identity needs a new plan.** The plan binds the subject of the
    JWT. A CI system that gives the plan job and the apply job different subjects
    needs one common identity for both.
 
@@ -68,6 +65,6 @@ supports a token file and JWT.
 
 SOPS is tested with a real `sops` binary, a throwaway age key, and simulated key
 services. OpenBao is tested against a simulated API and in local containers,
-Vault against the same simulation and a real Vault in development mode. AWS and
-Google are tested only against a simulation that follows their published API
+Vault against the same simulation and a real Vault in development mode. Google
+is tested only against a simulation that follows its published API
 descriptions. A test with a real account needs the approval of the owner.
