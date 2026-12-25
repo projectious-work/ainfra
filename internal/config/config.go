@@ -43,24 +43,13 @@ type Settings struct {
 	// SigningProfile names the credential profile with the key that signs
 	// target handovers. Without it, handovers are unsigned.
 	SigningProfile string
-	Catalog        Catalog
 	// Policy holds the checks that decide before a plan or a change.
 	Policy policy.Checks
 }
 
-// Catalog holds the settings of template-catalog@v1. Without a directory,
-// every template is allowed.
-type Catalog struct {
-	// SigningProfile names the credential profile with the key that signs a
-	// new catalog. Without it, catalogs are unsigned.
-	SigningProfile string
-	// Directory and Policy select the verified local copy of a catalog.
-	Directory, Policy string
-}
-
 // Credentials holds the operator's credential profiles. A problem in them is
 // kept in Failure, because only commands that can use credentials refuse it.
-// Files lists every file with profiles, a signing profile, or a catalog.
+// Files lists every file with profiles or a signing profile.
 type Credentials struct {
 	Profiles map[string]credential.Profile
 	Files    []string

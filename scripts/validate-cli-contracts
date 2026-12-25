@@ -94,20 +94,6 @@ if [ "$status" -ne 4 ]; then
   exit 1
 fi
 
-catalog=docs/specs/template-catalog/v1
-for topic in catalog catalog.build catalog.verify; do
-  "$binary" --format json help "$topic" >"$temporary/help-$topic.json"
-done
-set +e
-"$binary" --format json catalog verify "$catalog/fixtures/catalogs/unsigned" \
-  --policy "$catalog/fixtures/policies/signed.yaml" >"$temporary/catalog-refused.json"
-status=$?
-set -e
-if [ "$status" -ne 4 ]; then
-  echo "an unsigned catalog returned $status, expected 4" >&2
-  exit 1
-fi
-
 uv run --frozen --offline check-jsonschema \
   --schemafile internal/contracts/schemas/machine-output.schema.json \
   "$temporary"/*.json

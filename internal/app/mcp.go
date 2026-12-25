@@ -503,7 +503,7 @@ func (session MCPServeSession) templateLockPlan(ctx context.Context,
 			errors.New("template operation must be lock or update")
 	}
 	options := session.templateOptions
-	options.CacheDirectory, options.settings = session.cacheRoot, session.settings
+	options.CacheDirectory = session.cacheRoot
 	candidate, document, err := planTemplateLockMutation(ctx, session.project, options, allowUpdate)
 	if err != nil {
 		return MCPTemplatePlan{}, lockfile.Document{}, err
@@ -614,9 +614,6 @@ func (session MCPServeSession) ConfigureAuthorized(ctx context.Context,
 	now := session.now
 	if now == nil {
 		now = time.Now
-	}
-	if _, err := requireListedLock(session.project, session.settings, session.planOptions.Now); err != nil {
-		return MCPExecutionResult{}, err
 	}
 	recorded := false
 	execution, err := configureForDeployment(ctx, session.project, session.settings,

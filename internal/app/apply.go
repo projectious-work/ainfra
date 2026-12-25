@@ -79,11 +79,8 @@ func applyForDeploymentWithHook(ctx context.Context, deployment project.Deployme
 	settings config.Settings, planID string, options PlanHostOptions,
 	beforeExecute func() error,
 ) (output.Execution, error) {
-	listed, err := requireListedLock(deployment, settings, options.Now)
-	if err != nil {
-		return output.Execution{}, err
-	}
 	tofuPath := settings.Executables.Tofu
+	var err error
 	if tofuPath == "" {
 		tofuPath, err = exec.LookPath("tofu")
 		if err != nil {
@@ -110,9 +107,6 @@ func applyForDeploymentWithHook(ctx context.Context, deployment project.Deployme
 	lock, err := lockfile.Read(filepath.Join(deployment.Target.Root, lockfile.Filename))
 	if err != nil {
 		return output.Execution{}, fmt.Errorf("read template lock: %w", err)
-	}
-	if listed != "" && lock.Template.Digest != listed {
-		return output.Execution{}, errors.New("the template lock changed during the operation")
 	}
 	ainfra, err := runningProgram(options.AinfraVersion)
 	if err != nil {

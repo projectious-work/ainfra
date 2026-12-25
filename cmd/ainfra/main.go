@@ -114,20 +114,6 @@ func main() {
 			}
 			return app.ExportTarget(ctx, request, options)
 		},
-		CatalogBuild: func(request app.CatalogBuildRequest) (output.CatalogBuild, error) {
-			options, err := hostPlanOptions(redactor)
-			if err != nil {
-				return output.CatalogBuild{}, err
-			}
-			return app.BuildCatalog(ctx, request, options)
-		},
-		CatalogVerify: func(request app.CatalogVerifyRequest) (output.CatalogVerification, error) {
-			options, err := hostPlanOptions(redactor)
-			if err != nil {
-				return output.CatalogVerification{}, err
-			}
-			return app.VerifyCatalog(request, options)
-		},
 		TargetVerify: func(request app.TargetVerifyRequest) (output.TargetVerification, error) {
 			options, err := hostPlanOptions(redactor)
 			if err != nil {

@@ -31,8 +31,6 @@ type Contract struct {
 	ManifestPath string
 	Name         string
 	Version      string
-	Description  string
-	APIVersion   string
 	Tofu         Engine
 	Ansible      *AnsibleEngine
 	Inventory    string
@@ -154,8 +152,7 @@ func load(path string, requireMatchingBasename bool) (Contract, error) {
 	contract := Contract{
 		Credentials: credentials,
 		Root:        root, ManifestPath: manifestPath, Name: document.Metadata.Name,
-		Version: document.Metadata.Version, Description: document.Metadata.Description,
-		APIVersion: document.APIVersion,
+		Version: document.Metadata.Version,
 		Tofu: Engine{
 			Directory: document.Spec.Engines.Tofu.Directory,
 			Version:   document.Spec.Engines.Tofu.Version,

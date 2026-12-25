@@ -42,15 +42,12 @@ func (failure *ConfigureFailure) Unwrap() error { return failure.Cause }
 
 // Configure runs the declared native playbook against generated inventory.
 func Configure(ctx context.Context, request ConfigureRequest, options PlanHostOptions) (output.Execution, error) {
-	deployment, contract, err := resolveArtifactApplicability(request.ArtifactRequest, options)
+	_, contract, err := resolveArtifactApplicability(request.ArtifactRequest, options)
 	if err != nil {
 		return output.Execution{}, err
 	}
 	if contract.Ansible == nil || contract.Inventory == "none" {
 		return output.Execution{}, errors.New("ansible configuration is not applicable to this infrastructure-only template")
-	}
-	if err := requireListedConfigure(deployment, request.ConfigPath, options); err != nil {
-		return output.Execution{}, err
 	}
 	resolved, unlock, err := resolveLockedArtifactContext(ctx, request.ArtifactRequest, options)
 	if err != nil {
