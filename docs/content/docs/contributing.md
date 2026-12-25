@@ -9,9 +9,9 @@ security guidance.
 The complete development workflow is maintained in the repository
 [`CONTRIBUTING.md`](https://github.com/projectious-work/ainfra/blob/main/CONTRIBUTING.md).
 
-The release command boundary is strict. All release lanes must first point to
-one exact commit; `release-freeze` records that commit and tree before any
-artifact production:
+The release command boundary is strict. The release pull request is merged
+into `main` first; `release-freeze` then records that exact commit and tree
+before any artifact is built:
 
 > Do not paste the complete sequence into one terminal. **HOST** commands run
 > in the normal host checkout; **DEVCONTAINER** commands run in that checkout's
@@ -19,7 +19,7 @@ artifact production:
 > second clone, checkout, worktree, or artifact copy is needed, and Go is never
 > installed or invoked on the host.
 
-1. **HOST:** run `release-freeze` after all merges and lane promotions.
+1. **HOST:** run `release-freeze` after the release pull request is merged.
 2. **DEVCONTAINER:** run `release-package`. This is the only step that uses Go.
    It cross-builds four archives and uses Syft to create their SBOMs. A missing
    `go` error means the command was run on the host; return to the devcontainer

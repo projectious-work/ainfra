@@ -1,0 +1,145 @@
+# Interface catalog of gitops-bootstrap v1.
+schema = 1
+
+[template]
+name = "hetzner-kubernetes-gitops"
+platforms = ["linux/amd64", "linux/arm64"]
+
+[credential_slot]
+name = "gitops-repository-key"
+phases = ["configure"]
+engine = "ansible"
+delivery = { file = "GITOPS_REPOSITORY_KEY_FILE" }
+content = "OpenSSH or PEM private key without passphrase"
+
+[controller]
+name = "flux"
+version = "2.10.2"
+components = ["source-controller", "kustomize-controller", "helm-controller", "notification-controller"]
+namespace = "flux-system"
+# The handover has happened when this field is not empty.
+handover = "kustomizations.kustomize.toolkit.fluxcd.io/flux-system: .status.lastAppliedRevision"
+suspended = ["kustomizations.kustomize.toolkit.fluxcd.io", "helmreleases.helm.toolkit.fluxcd.io"]
+source_interval = "1m"
+sync_interval = "10m"
+prune = true
+
+# Ansible variables of the deployment. A variable without default is required.
+[[variable]]
+name = "gitops_cluster_name"
+type = "string"
+pattern = '^[a-z][a-z0-9-]{0,61}[a-z0-9]$'
+
+[[variable]]
+name = "gitops_repository_url"
+type = "string"
+pattern = '^ssh://[A-Za-z0-9._-]+@[A-Za-z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9._~/-]+$'
+
+[[variable]]
+name = "gitops_repository_branch"
+type = "string"
+default = "main"
+pattern = '^[A-Za-z0-9][A-Za-z0-9._/-]*$'
+
+[[variable]]
+name = "gitops_repository_path"
+type = "string"
+pattern = '^[A-Za-z0-9][A-Za-z0-9._/-]*$'
+rule = "no path segment is .."
+
+[[variable]]
+name = "gitops_repository_known_hosts"
+type = "string"
+rule = "at least one known_hosts line with an ssh-ed25519, ecdsa-sha2-nistp256, or ssh-rsa key"
+
+[[variable]]
+name = "gitops_sync_timeout"
+type = "integer"
+unit = "seconds"
+default = 600
+minimum = 30
+
+[[variable]]
+name = "gitops_state"
+type = "string"
+default = "active"
+values = ["active", "teardown"]
+
+[[variable]]
+name = "gitops_retained_resources"
+type = "list of strings"
+default = []
+rule = "entries have the form of name in [[outside]]"
+
+# Objects in the namespace of the controller. owner: template means always,
+# handover means the template before and the repository after the handover.
+[[object]]
+kind = "Secret"
+name = "ainfra-repository"
+keys = ["identity", "known_hosts"]
+owner = "template"
+
+[[object]]
+kind = "ConfigMap"
+name = "ainfra-cluster"
+keys = "the names in [[fact]]"
+owner = "template"
+
+[[object]]
+kind = "GitRepository"
+name = "flux-system"
+owner = "handover"
+
+[[object]]
+kind = "Kustomization"
+name = "flux-system"
+owner = "handover"
+
+[[fact]]
+name = "cluster_name"
+source = "gitops_cluster_name"
+
+[[fact]]
+name = "cluster_api_server"
+source = "https:// address of the first K3s server in the inventory, port 6443"
+
+[[fact]]
+name = "cluster_node_cidr"
+source = "ainfra_private_cidr"
+
+[[fact]]
+name = "cluster_pod_cidr"
+source = "k3s_cluster_cidr"
+
+[[fact]]
+name = "cluster_service_cidr"
+source = "k3s_service_cidr"
+
+# What may exist outside the cluster.
+[[outside]]
+kind = "Service"
+name = "Service/NAMESPACE/NAME"
+match = "type LoadBalancer, and it has no address or one that belongs to no node"
+
+[[outside]]
+kind = "PersistentVolume"
+name = "PersistentVolume/NAME"
+match = "neither hostPath nor local"
+
+[[outside]]
+kind = "Node"
+name = "Node/NAME"
+match = "no address of the node is in the inventory"
+
+# Ansible failure messages. Each contains the fixed text.
+[[message]]
+id = "sync-failed"
+text = "Flux could not sync REPOSITORY"
+
+[[message]]
+id = "other-source"
+text = "The deployment names another source."
+
+[[message]]
+id = "resources-left"
+text = "These resources may exist outside the cluster and would survive it: NAMES"

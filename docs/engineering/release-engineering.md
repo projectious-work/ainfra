@@ -109,7 +109,9 @@ Dockerfile is source and is validated, not published as an image artifact.
     representative Linux/macOS systems and scan final artifacts.
 14. Verify changelog, migration notes, phase notes, supported versions, and
     security docs against the implemented behavior.
-15. Run disposable live acceptance when provider/template behavior changed.
+15. When provider or template behavior changed, run disposable live acceptance.
+    Before a beta, `scripts/test-infra` and `scripts/test-containers` replace it
+    (`AINFRA-MCP-024`).
 16. Create signed tag and release from the exact validated commit.
 17. Download published artifacts and independently verify checksums,
     signatures, `ainfra version`, and `ainfra help`.
@@ -124,8 +126,11 @@ showing progressive guide discovery, native template creation and revision,
 ainfra and OpenTofu/Ansible validation, template binding, reviewed planning,
 independently authorized deployment, status and evidence inspection, reviewed
 destruction, and teardown verification. The journey must include a
-provider-free fixture and a cost-approved disposable run of the certified
-template. Tool-list presence or CLI-only success is not sufficient evidence.
+provider-free fixture and the provider template against the simulated provider
+API. The provider template must also pass `scripts/test-containers` on the
+owner's computer. Tool-list presence or CLI-only success is not sufficient
+evidence. The cost-approved disposable run at the real provider is required
+before `v1.0.0`, not before a beta.
 
 Later roadmap phases are not beta prerequisites merely because they follow
 Phase 10. A concrete defect in the beta journey or an unmet mandatory v1

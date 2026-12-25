@@ -20,6 +20,7 @@ func TestAcquireGitThroughControlledExecutable(t *testing.T) {
 	commit := strings.Repeat("b", 40)
 	contents := `#!/bin/sh
 case " $* " in
+  *" init "*) echo 'Initialized empty Git repository' ;;
   *" rev-parse "*) printf '%s\n' "` + commit + `" ;;
   *" checkout "*)
     mkdir -p repository/provider
