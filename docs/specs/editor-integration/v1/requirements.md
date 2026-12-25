@@ -6,9 +6,10 @@ codes, files, and cases are defined by [interfaces.toml](interfaces.toml).
 
 Terms: A *contract file* is an `ainfra.yaml` or `ainfra-template.yaml`. The
 *position* of a finding is its file, line, and column. The fields
-`spec.credentials` and `spec.credentialBindings`, the credential codes, and the
-target handover come from `deployment-credentials@v1` and `target-handover@v1`.
-The schemas here contain them completely.
+`spec.credentials` and `spec.credentialBindings` and the credential codes come
+from `deployment-credentials@v2`. The schemas here contain them completely, and
+also the results of `target-handover@v1`, `policy-checks@v1`,
+`template-catalog@v1`, and `template-upgrade@v1`.
 
 ## Contract
 

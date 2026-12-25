@@ -1,8 +1,7 @@
 # Phase 19: Authoring and editor integration
 
-Status: proposal. Baseline: `ainfra@v2`, draft `editor-integration@v1`. The
-draft needs the approval of the owner before it is frozen. The roadmap item
-stays `idea` until then (`RMP-017`).
+Status: in progress. Baseline: `ainfra@v2` and `editor-integration@v1`, which
+the owner approved on 2026-12-25.
 
 | Requirement | Evidence |
 |---|---|

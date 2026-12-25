@@ -22,7 +22,7 @@ import (
 
 const (
 	editorSpecification = "../../docs/specs/editor-integration/v1"
-	ainfraExamples      = "../../docs/specs/ainfra/v1/examples"
+	ainfraExamples      = "../../docs/specs/ainfra/v2/examples"
 )
 
 type finding struct {
@@ -60,7 +60,7 @@ func runAinfra(t *testing.T, environment []string, arguments ...string) (stdout,
 	return out.String(), problems.String(), command.ProcessState.ExitCode()
 }
 
-// examples copies the deployment and the template of ainfra@v1.
+// examples copies the deployment and the template of ainfra@v2.
 func examples(t *testing.T) string {
 	t.Helper()
 	root, err := filepath.EvalSymlinks(t.TempDir())
