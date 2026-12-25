@@ -39,7 +39,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   origin. The command line can sign it with an Ed25519 key.
 - Added `ainfra target verify`, which checks a handover against the policy of
   its consumer, without a deployment or network.
-- Added `ainfra evidence export` and the MCP tool `ainfra.evidence.export`. They
+- Added `ainfra evidence export` and the MCP tool `ainfra_evidence_export`. They
   describe the recorded runs of a deployment for audits and support, without
   plans, engine output, addresses, or credentials. `ainfra evidence verify`
   checks an export against a policy.

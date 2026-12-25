@@ -343,7 +343,7 @@ func TestEvidenceNamesApprovals(t *testing.T) {
 	f := startHandover(t)
 	approver := mcptest.NewApprover(t)
 	client, _ := f.serve()
-	if client.Call("ainfra.evidence.export", map[string]any{"runId": "20261224T200000Z-0123456789abcdef"}, nil) {
+	if client.Call("ainfra_evidence_export", map[string]any{"runId": "20261224T200000Z-0123456789abcdef"}, nil) {
 		t.Error("an unknown run was exported")
 	}
 	operator, ctx := f.serveTrusted(approver.TrustPath, "planning", "deployment")
@@ -371,7 +371,7 @@ func TestEvidenceNamesApprovals(t *testing.T) {
 	// An agent without any capability reads the same facts and writes nothing.
 	before := f.snapshot(f.runs(), f.project)
 	var single struct{ Statement evidence }
-	client.Must("ainfra.evidence.export", map[string]any{"runId": identity.RunID}, &single)
+	client.Must("ainfra_evidence_export", map[string]any{"runId": identity.RunID}, &single)
 	if len(single.Statement.Predicate.Runs) != 1 ||
 		fmt.Sprint(single.Statement.Predicate.Runs[0].Approvals) != fmt.Sprint(approvals) {
 		t.Errorf("MCP: %+v", single)
@@ -380,7 +380,7 @@ func TestEvidenceNamesApprovals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err := client.Session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.evidence.export",
+	response, err := client.Session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_evidence_export",
 		Arguments: map[string]any{"runId": identity.RunID}})
 	if err != nil {
 		t.Fatal(err)
@@ -394,7 +394,7 @@ func TestEvidenceNamesApprovals(t *testing.T) {
 	if err := release(); err != nil {
 		t.Fatal(err)
 	}
-	response, err = client.Session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.evidence.export",
+	response, err = client.Session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_evidence_export",
 		Arguments: map[string]any{"runId": identity.RunID, "to": f.path("mcp")}})
 	if err == nil && !response.IsError {
 		t.Error("the tool accepted a destination")

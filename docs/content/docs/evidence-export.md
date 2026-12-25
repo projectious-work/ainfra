@@ -171,7 +171,7 @@ run, for example
 
 ## Agents
 
-An MCP client can call `ainfra.evidence.export` with one exact `runId`. The tool
+An MCP client can call `ainfra_evidence_export` with one exact `runId`. The tool
 only reads and needs no capability. It returns the statement, creates no
 directory, and never signs. The result also names who approved the run.
 

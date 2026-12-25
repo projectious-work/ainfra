@@ -424,7 +424,7 @@ func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requ
 				Tool: "ainfra.inventory.read", OK: true, Result: &result,
 				Diagnostics: []diagnostic.Diagnostic{}}, nil
 		})
-	addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra.evidence.export",
+	addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra_evidence_export",
 		Description: "Describe what ainfra recorded about one run, without plan, engine output, addresses, or a signature.",
 		Annotations: &mcp.ToolAnnotations{Title: "export ainfra evidence", ReadOnlyHint: true,
 			IdempotentHint: true, OpenWorldHint: boolPointer(false)}},
@@ -433,13 +433,13 @@ func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requ
 			result, err := session.ExportEvidence(ctx, input.RunID)
 			if err != nil {
 				return &mcp.CallToolResult{IsError: true}, EvidenceExportResult{
-					APIVersion: output.APIVersion, Tool: "ainfra.evidence.export", OK: false,
+					APIVersion: output.APIVersion, Tool: "ainfra_evidence_export", OK: false,
 					Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: evidenceexport.CodeStorage,
 						Severity: diagnostic.SeverityError, Message: err.Error(), Component: "evidence",
 						NextAction: "Check the run storage of this deployment."}),
 				}, nil
 			}
-			return nil, EvidenceExportResult{APIVersion: output.APIVersion, Tool: "ainfra.evidence.export",
+			return nil, EvidenceExportResult{APIVersion: output.APIVersion, Tool: "ainfra_evidence_export",
 				OK: true, Result: &result, Diagnostics: []diagnostic.Diagnostic{}}, nil
 		})
 	if session.CapabilityEnabled(app.MCPPlanningCapability) {

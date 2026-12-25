@@ -66,7 +66,7 @@ requires `deployment`, and accepts only an approval with destroy intent.
 Enabling a capability makes tools discoverable; it does not approve a
 mutation.
 
-Without any capability, `ainfra.evidence.export` returns what ainfra recorded
+Without any capability, `ainfra_evidence_export` returns what ainfra recorded
 about one exact run, without a signature; see
 [Evidence Export](/docs/evidence-export/#agents).
 
