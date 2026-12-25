@@ -25,7 +25,7 @@ spec:
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	var observed atomic.Bool
-	response, err := app.DoctorEnvironmentContext(ctx,
+	response, err := app.DoctorEnvironment(ctx,
 		app.DoctorEnvironmentRequest{ProjectPath: deployment},
 		app.DoctorEnvironmentOptions{GOOS: "linux", GOARCH: "arm64",
 			WorkingDirectory: t.TempDir(), HomeDirectory: t.TempDir(),
@@ -66,7 +66,7 @@ ui:
 paths:
   cache: prohibited
 `)
-	response, err := app.DoctorEnvironment(
+	response, err := app.DoctorEnvironment(t.Context(),
 		app.DoctorEnvironmentRequest{ProjectPath: deployment},
 		app.DoctorEnvironmentOptions{
 			GOOS: "linux", GOARCH: "arm64", WorkingDirectory: t.TempDir(),
@@ -101,7 +101,7 @@ paths:
 
 func TestDoctorEnvironmentRejectsConflictingProjectSelectors(t *testing.T) {
 	t.Parallel()
-	_, err := app.DoctorEnvironment(
+	_, err := app.DoctorEnvironment(t.Context(),
 		app.DoctorEnvironmentRequest{ProjectPath: "/flag"},
 		app.DoctorEnvironmentOptions{
 			GOOS: "linux", GOARCH: "amd64", WorkingDirectory: t.TempDir(),

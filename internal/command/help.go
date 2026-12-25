@@ -11,7 +11,7 @@ func helpFor(topic string) (output.Help, bool) {
 	return result, found
 }
 
-func helpTopics() map[string]output.Help {
+func helpTopics() map[string]output.Help { //nolint:funlen // One flat table of help topics.
 	options := func(extra ...output.HelpOption) []output.HelpOption {
 		return append(extra,
 			output.HelpOption{Names: []string{"-v", "-vv", "-vvv"}, Summary: "Increase operational log verbosity."},

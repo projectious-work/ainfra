@@ -24,7 +24,7 @@ spec:
     tofu:
       variableFiles: [terraform.tfvars]
 `)
-	response, err := app.DoctorDeployment(
+	response, err := app.DoctorDeployment(t.Context(),
 		app.DoctorDeploymentRequest{Target: root},
 		app.DoctorEnvironmentOptions{
 			GOOS: "linux", GOARCH: "arm64", WorkingDirectory: t.TempDir(),
@@ -45,7 +45,7 @@ spec:
 
 func TestDoctorDeploymentRejectsSelectorConflictBeforeLoading(t *testing.T) {
 	t.Parallel()
-	_, err := app.DoctorDeployment(
+	_, err := app.DoctorDeployment(t.Context(),
 		app.DoctorDeploymentRequest{Target: "/target", ProjectPath: "/project"},
 		app.DoctorEnvironmentOptions{Environment: map[string]string{}},
 	)
@@ -70,7 +70,7 @@ spec:
 `), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := app.DoctorDeployment(
+	_, err := app.DoctorDeployment(t.Context(),
 		app.DoctorDeploymentRequest{Target: root},
 		app.DoctorEnvironmentOptions{
 			GOOS: "linux", GOARCH: "arm64", WorkingDirectory: t.TempDir(),
@@ -99,14 +99,14 @@ spec:
 		HomeDirectory: t.TempDir(), CacheDirectory: "/cache", RunDirectory: "/runs",
 		Environment: map[string]string{},
 	}
-	planned, err := app.DoctorDeployment(
+	planned, err := app.DoctorDeployment(t.Context(),
 		app.DoctorDeploymentRequest{Target: root, Reconcile: true}, options,
 	)
 	if err != nil || len(planned.ReconciliationPlan) != 1 ||
 		planned.Result.Summary.Warning != 1 {
 		t.Fatalf("planned=%#v err=%v", planned, err)
 	}
-	applied, err := app.DoctorDeployment(
+	applied, err := app.DoctorDeployment(t.Context(),
 		app.DoctorDeploymentRequest{
 			Target: root, Reconcile: true, ApplyReconciliation: true,
 		}, options,
@@ -149,13 +149,13 @@ spec:
 `)
 	writeLocalTemplate(t, templateRoot)
 	cacheRoot := t.TempDir()
-	if _, err := app.TemplateLock(app.TemplateLockRequest{Target: deployment}, app.TemplateLockOptions{
+	if _, err := app.TemplateLock(t.Context(), app.TemplateLockRequest{Target: deployment}, app.TemplateLockOptions{
 		WorkingDirectory: repository, CacheDirectory: cacheRoot,
 		Environment: map[string]string{},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	response, err := app.DoctorDeployment(
+	response, err := app.DoctorDeployment(t.Context(),
 		app.DoctorDeploymentRequest{Target: deployment},
 		app.DoctorEnvironmentOptions{
 			WorkingDirectory: repository, HomeDirectory: t.TempDir(),
@@ -170,7 +170,7 @@ spec:
 		response.Result.Summary.Pass != 8 || response.Result.Summary.Warning != 1 {
 		t.Fatalf("unexpected verified report: %#v", response.Result)
 	}
-	all, err := app.DoctorAll(app.DoctorAllRequest{Target: deployment}, app.DoctorEnvironmentOptions{
+	all, err := app.DoctorAll(t.Context(), app.DoctorAllRequest{Target: deployment}, app.DoctorEnvironmentOptions{
 		GOOS: "linux", GOARCH: "arm64", WorkingDirectory: repository,
 		HomeDirectory: t.TempDir(), CacheDirectory: cacheRoot,
 		RunDirectory: filepath.Join(t.TempDir(), "runs"), Environment: map[string]string{},
@@ -188,7 +188,7 @@ spec:
 		t.Fatalf("doctor all did not validate locked template: %#v", all.Result.Findings)
 	}
 	writeTestFile(t, filepath.Join(templateRoot, "drift.txt"), "changed\n")
-	drifted, err := app.DoctorDeployment(
+	drifted, err := app.DoctorDeployment(t.Context(),
 		app.DoctorDeploymentRequest{Target: deployment},
 		app.DoctorEnvironmentOptions{
 			WorkingDirectory: repository, HomeDirectory: t.TempDir(),
@@ -224,7 +224,7 @@ spec:
 	planner := reconcile.Planner{ApplyAction: func(reconcile.Action) error {
 		return os.ErrPermission
 	}}
-	response, err := app.DoctorDeployment(
+	response, err := app.DoctorDeployment(t.Context(),
 		app.DoctorDeploymentRequest{
 			Target: root, Reconcile: true, ApplyReconciliation: true,
 		},

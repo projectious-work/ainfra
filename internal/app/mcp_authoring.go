@@ -101,7 +101,7 @@ func prepareMCPAuthoring(ctx context.Context, request MCPServeRequest,
 	doctorOptions := options.Doctor
 	doctorOptions.Environment = cloneEnvironment(doctorOptions.Environment)
 	doctorOptions.WorkingDirectory = string(filepath.Separator)
-	environment, err := DoctorEnvironmentContext(ctx, DoctorEnvironmentRequest{NonInteractive: true}, doctorOptions)
+	environment, err := DoctorEnvironment(ctx, DoctorEnvironmentRequest{NonInteractive: true}, doctorOptions)
 	if err != nil {
 		return MCPServeSession{}, fmt.Errorf("diagnose MCP environment: %w", err)
 	}
