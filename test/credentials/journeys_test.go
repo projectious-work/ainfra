@@ -143,7 +143,7 @@ func TestInvalidBindingsAndProfilesAreRefused(t *testing.T) {
 		"unknown slot":                {apiBinding + "\n    other: main", environmentProfile, "E6001", "slots", "fail"},
 		"inline value":                {"\n    api: {value: inline-credential}", environmentProfile, "E6001", "", ""},
 		"unknown profile":             {"\n    api: missing", environmentProfile, "E6002", "profiles", "fail"},
-		"invalid unbound profile":     {apiBinding, environmentProfile + "\n  other: {provider: unknown}", "E6002", "profiles", "fail"},
+		"invalid unbound profile":     {apiBinding, environmentProfile + "\n  other: {provider: vault}", "E6002", "profiles", "fail"},
 		"plain HTTP":                  {apiBinding, environmentProfile + remote, "E6002", "profiles", "fail"},
 		"short lifetime": {apiBinding, environmentProfile + strings.NewReplacer("http:", "https:", "kv-v2", "dynamic").Replace(remote) +
 			"\n    minimumLifetime: 119s", "E6002", "profiles", "fail"},
@@ -171,7 +171,7 @@ func TestInvalidBindingsAndProfilesAreRefused(t *testing.T) {
 
 func TestPublishedInvalidProfilesAreRefused(t *testing.T) {
 	t.Parallel()
-	fixtures, err := filepath.Glob("../../docs/specs/deployment-credentials/v2/fixtures/invalid/config-*.yaml")
+	fixtures, err := filepath.Glob("../../docs/specs/deployment-credentials/v1/fixtures/invalid/config-*.yaml")
 	if err != nil || len(fixtures) == 0 {
 		t.Fatal("no fixtures", err)
 	}

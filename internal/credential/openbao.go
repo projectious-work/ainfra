@@ -24,8 +24,7 @@ const (
 	maximumResponse   = 8 << 20
 )
 
-// baoSession is one authenticated use of OpenBao or HashiCorp Vault, whose
-// operations are equal here: one login, one read, and at
+// baoSession is one authenticated use of OpenBao: one login, one read, and at
 // most one lease.
 type baoSession struct {
 	name    string
@@ -301,16 +300,6 @@ func (session *baoSession) close(ctx context.Context) error {
 		return fail(CodeCleanup, "credential profile %q: the token or lease could not be revoked", session.name)
 	}
 	return nil
-}
-
-func (session *baoSession) found(profile Profile) (source, error) {
-	result := source{version: session.version, authority: session.authority(profile)}
-	if session.data == nil {
-		return result, nil
-	}
-	value, err := session.field(profile.Field)
-	result.value = value
-	return result, err
 }
 
 func (session *baoSession) field(name string) (string, error) {

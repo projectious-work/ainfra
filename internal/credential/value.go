@@ -15,7 +15,7 @@ func Value(ctx context.Context, name string, profiles map[string]Profile, host H
 	if !known {
 		return "", fail(CodeProfile, "the credential profile %q does not exist", name)
 	}
-	if profile.leased() {
+	if profile.Provider == ProviderOpenBao && profile.Engine == engineDynamic {
 		return "", ErrDynamic
 	}
 	broker := &Broker{host: host}

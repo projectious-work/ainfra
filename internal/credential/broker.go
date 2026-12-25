@@ -58,39 +58,6 @@ type source struct {
 	authority map[string]any
 }
 
-// session is one authenticated use of a service: at most one login, one read,
-// and one issued credential.
-type session interface {
-	// found returns the identity and, if the session read it, the value.
-	found(profile Profile) (source, error)
-	// remaining is the lifetime of an issued credential.
-	remaining() time.Duration
-	// refresh extends the lifetime where the service allows it.
-	refresh(ctx context.Context) error
-	// close revokes what ainfra obtained, where the service allows it.
-	close(ctx context.Context) error
-}
-
-// openSession authenticates and, when read is set, obtains the credential. The
-// session is never nil, and the caller closes it also after a failure.
-func openSession(ctx context.Context, name string, profile Profile, read bool,
-	redactor *security.Redactor,
-) (session, error) {
-	switch profile.Provider {
-	case ProviderGoogleSecretManager:
-		return openGoogle(ctx, name, profile, redactor)
-	default:
-		return openBao(ctx, name, profile, read, redactor)
-	}
-}
-
-// heldSession is a session with the first profile that opened it.
-type heldSession struct {
-	session
-	name    string
-	profile Profile
-}
-
 // Broker connects the slots of one template with the profiles of the operator.
 type Broker struct {
 	slots    []Slot
@@ -180,10 +147,10 @@ func (broker *Broker) Check(ctx context.Context, phases, delivered []string) ([]
 	return bindings, errors.Join(err, set.revoke(ctx))
 }
 
-// acquisitionSet owns the sessions of one acquisition.
+// acquisitionSet owns the OpenBao sessions of one acquisition.
 type acquisitionSet struct {
 	broker   *Broker
-	sessions map[string]heldSession
+	sessions map[string]*baoSession
 }
 
 func (set *acquisitionSet) acquire(ctx context.Context, slots []Slot, deliver bool) (
@@ -204,7 +171,7 @@ func (set *acquisitionSet) acquire(ctx context.Context, slots []Slot, deliver bo
 		if err != nil {
 			return nil, nil, fmt.Errorf("credential slot %q: %w", slot.Name, err)
 		}
-		if deliver || !profile.leased() {
+		if deliver || profile.Provider != ProviderOpenBao || profile.Engine != engineDynamic {
 			broker.host.redact(found.value)
 			value, err := checkValue(found.value, slot.Delivery)
 			if err != nil {
@@ -247,41 +214,46 @@ func (set *acquisitionSet) source(ctx context.Context, name string, profile Prof
 		return broker.sops.read(ctx, name, profile, broker.host.Parent)
 	}
 	key := sessionKey(profile)
-	held, open := set.sessions[key]
+	session, open := set.sessions[key]
 	if !open {
-		read := deliver || !profile.leased()
-		opened, err := openSession(ctx, name, profile, read, broker.host.Redactor)
-		held = heldSession{session: opened, name: name, profile: profile}
+		read := deliver || profile.Engine == engineKV
+		opened, err := openBao(ctx, name, profile, read, broker.host.Redactor)
 		if set.sessions == nil {
-			set.sessions = map[string]heldSession{}
+			set.sessions = map[string]*baoSession{}
 		}
-		set.sessions[key] = held
+		set.sessions[key] = opened
 		if err != nil {
 			return source{}, err
 		}
-		if !profile.leased() {
+		session = opened
+		if profile.Engine == engineKV {
 			// The token has done its work. A token from a file stays valid.
-			if err := held.close(context.WithoutCancel(ctx)); err != nil {
+			if err := session.close(context.WithoutCancel(ctx)); err != nil {
 				return source{}, err
 			}
-		} else if read && held.remaining() < lifetime {
-			_ = held.refresh(ctx)
-			if held.remaining() < lifetime {
+		} else if read && session.remaining() < lifetime {
+			_ = session.refresh(ctx)
+			if session.remaining() < lifetime {
 				return source{}, acquisition(name, errors.New("the credential does not live long enough"))
 			}
 		}
 	}
-	found, err := held.found(profile)
+	result := source{version: session.version, authority: session.authority(profile)}
+	if session.data == nil {
+		return result, nil
+	}
+	value, err := session.field(profile.Field)
 	if err != nil {
 		return source{}, acquisition(name, err)
 	}
-	return found, nil
+	result.value = value
+	return result, nil
 }
 
 func (set *acquisitionSet) revoke(ctx context.Context) error {
 	var failures []error
-	for _, held := range set.sessions {
-		failures = append(failures, held.close(context.WithoutCancel(ctx)))
+	for _, session := range set.sessions {
+		failures = append(failures, session.close(context.WithoutCancel(ctx)))
 	}
 	set.sessions = nil
 	return errors.Join(failures...)
@@ -371,17 +343,17 @@ func (lease *Lease) deliver(slots []Slot, values map[string]string, bases []stri
 func (lease *Lease) watch(ctx context.Context) {
 	watched, stop := context.WithCancel(ctx)
 	lease.stop = stop
-	for _, held := range lease.set.sessions {
-		if !held.profile.leased() {
+	for _, session := range lease.set.sessions {
+		if session.profile.Engine != engineDynamic {
 			continue
 		}
-		lease.monitor.Go(func() { lease.keep(watched, held) })
+		lease.monitor.Go(func() { lease.keep(watched, session) })
 	}
 }
 
-func (lease *Lease) keep(ctx context.Context, held heldSession) {
+func (lease *Lease) keep(ctx context.Context, session *baoSession) {
 	for {
-		remaining := held.remaining()
+		remaining := session.remaining()
 		wait := max(min(remaining*2/3, remaining-lease.margin), lease.margin/60)
 		select {
 		case <-ctx.Done():
@@ -390,16 +362,16 @@ func (lease *Lease) keep(ctx context.Context, held heldSession) {
 		}
 		// A server that hangs must not delay the interruption. The last lookup
 		// starts at the margin and gets a short time of its own.
-		limited, cancel := context.WithTimeout(ctx, max(held.remaining()-lease.margin, lease.margin/4))
-		_ = held.refresh(limited)
+		limited, cancel := context.WithTimeout(ctx, max(session.remaining()-lease.margin, lease.margin/4))
+		_ = session.refresh(limited)
 		cancel()
 		if ctx.Err() != nil {
 			return
 		}
-		if held.remaining() <= lease.margin {
+		if session.remaining() <= lease.margin {
 			lease.mu.Lock()
 			lease.lost = fail(CodeLost,
-				"credential profile %q: the credential was about to end while the engine ran", held.name)
+				"credential profile %q: the credential was about to end while the engine ran", session.name)
 			lease.mu.Unlock()
 			lease.cancel()
 			return
@@ -497,11 +469,8 @@ func sameAuthority(left, right Binding) bool {
 // because sameAuthority passed.
 func (broker *Broker) mayRotate(binding Binding) bool {
 	profile := broker.profiles[binding.Profile]
-	if !profile.AllowRotation {
+	if profile.Provider != ProviderOpenBao || !profile.AllowRotation {
 		return false
-	}
-	if profile.Provider == ProviderGoogleSecretManager {
-		return true // The recorded subject and resource names are never empty.
 	}
 	var authority struct {
 		EntityID string `json:"entityId"`

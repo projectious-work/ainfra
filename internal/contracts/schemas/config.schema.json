@@ -121,9 +121,6 @@
           },
           {
             "$ref": "#/$defs/openbaoProfile"
-          },
-          {
-            "$ref": "#/$defs/googleSecretManagerProfile"
           }
         ]
       }
@@ -332,10 +329,7 @@
       ],
       "properties": {
         "provider": {
-          "enum": [
-            "openbao",
-            "vault"
-          ]
+          "const": "openbao"
         },
         "address": {
           "type": "string",
@@ -498,100 +492,6 @@
           "type": "string",
           "pattern": "^(([1-9][0-9]?|[1-5][0-9]{2}|600)s|([1-9]|10)m)$",
           "default": "30s"
-        }
-      }
-    },
-    "googleSecretManagerProfile": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "provider",
-        "project",
-        "secret",
-        "identityProvider",
-        "jwtFile"
-      ],
-      "properties": {
-        "provider": {
-          "const": "google-secret-manager"
-        },
-        "project": {
-          "type": "string",
-          "pattern": "^([a-z][a-z0-9-]{4,28}[a-z0-9]|[1-9][0-9]*)$"
-        },
-        "secret": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9_-]{1,255}$"
-        },
-        "version": {
-          "type": [
-            "string",
-            "integer"
-          ],
-          "pattern": "^(latest|[1-9][0-9]*)$",
-          "minimum": 1,
-          "default": "latest"
-        },
-        "identityProvider": {
-          "type": "string",
-          "pattern": "^//iam\\.googleapis\\.com/projects/[1-9][0-9]*/locations/global/workloadIdentityPools/[a-z0-9-]{4,32}/providers/[a-z0-9-]{4,32}$"
-        },
-        "jwtFile": {
-          "type": "string",
-          "pattern": "^/.+$"
-        },
-        "serviceAccount": {
-          "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]*@[a-z0-9.-]+\\.gserviceaccount\\.com$"
-        },
-        "endpoints": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "sts": {
-              "type": "string",
-              "pattern": "^https?://[^/?#@\\s]+$",
-              "default": "https://sts.googleapis.com"
-            },
-            "iamCredentials": {
-              "type": "string",
-              "pattern": "^https?://[^/?#@\\s]+$",
-              "default": "https://iamcredentials.googleapis.com"
-            },
-            "secretManager": {
-              "type": "string",
-              "pattern": "^https?://[^/?#@\\s]+$",
-              "default": "https://secretmanager.googleapis.com"
-            }
-          }
-        },
-        "caFile": {
-          "type": "string",
-          "pattern": "^/.+$"
-        },
-        "allowRotation": {
-          "type": "boolean",
-          "default": false,
-          "description": "Only for version latest."
-        }
-      },
-      "if": {
-        "required": [
-          "version"
-        ],
-        "properties": {
-          "version": {
-            "not": {
-              "const": "latest"
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "allowRotation": {
-            "const": false
-          }
         }
       }
     }

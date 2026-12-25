@@ -412,7 +412,7 @@ func TestMCPKeepsTheApprovalWhenTheSourceFails(t *testing.T) {
 	}
 	var got, want any
 	if json.Unmarshal([]byte(resource.Contents[0].Text), &got) != nil ||
-		json.Unmarshal([]byte(f.read("../../docs/specs/deployment-credentials/v2/examples/credential-capabilities.json")), &want) != nil {
+		json.Unmarshal([]byte(f.read("../../docs/specs/deployment-credentials/v1/examples/credential-capabilities.json")), &want) != nil {
 		t.Fatal("the capabilities are not valid JSON")
 	}
 	left, _ := json.Marshal(got)
