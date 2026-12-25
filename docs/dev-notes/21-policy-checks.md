@@ -1,8 +1,7 @@
 # Phase 21: External policy checks
 
-Status: planned until the specification is frozen. Baseline: `ainfra@v1`, `deployment-credentials@v1`, and the
-draft `policy-checks@v1`. The specification still needs the approval of the
-owner before it can be frozen.
+Status: in progress. Baseline: `ainfra@v2`, `deployment-credentials@v1`, and
+`policy-checks@v1`, which the owner approved on 2026-12-25.
 
 | Requirement | Evidence |
 |---|---|
@@ -22,7 +21,8 @@ owner before it can be frozen.
 ## 2026-12-25 Decisions
 
 - The implementation started from the draft at the request of the owner, before
-  the freeze. A change during approval can change the code.
+  the freeze. At the freeze, only the MCP tool names and the basis changed to
+  those of `ainfra@v2`.
 - The codes `AINFRA-E8211` to `E8214` contain the number of the phase, because
   other phases were developed at the same time.
 - An invalid setting is kept until a command reports it. Otherwise it would

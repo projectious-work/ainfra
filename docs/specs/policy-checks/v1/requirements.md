@@ -21,7 +21,7 @@ is the answer of the program.
 - **POL-004:** ainfra MUST NOT interpret, translate, or ship policies. Example
   policies in this specification are not part of the binary.
 - **POL-005:** For `policyChecks` only, this version replaces two rules of
-  chapter 12 of `ainfra@v1`: that CLI configuration contains no infrastructure
+  chapter 12 of `ainfra@v2`: that CLI configuration contains no infrastructure
   policy, because the setting names programs that decide about it, and the rules
   for merging, for which `POL-012` applies.
 
@@ -145,7 +145,7 @@ is the answer of the program.
   reported, and the highest exit code applies.
 - **POL-053:** Before a message or standard error of a program enters a
   diagnostic or the evidence, ainfra MUST redact the credentials that it knows
-  and the common credential shapes of `ainfra@v1`. It MUST redact before it
+  and the common credential shapes of `ainfra@v2`. It MUST redact before it
   shortens a text.
 - **POL-052:** Text from a program is untrusted data. An MCP client MUST receive
   it only in diagnostics.
@@ -177,7 +177,7 @@ is the answer of the program.
 A gate before `ainfra configure`, which is covered by the gate `apply` of the
 same run; warnings that do not stop an operation; values of variables or
 resources; built-in engines and policy bundles; signed decisions; operating
-systems without support in `ainfra@v1`. Documentation MUST NOT claim support
+systems without support in `ainfra@v2`. Documentation MUST NOT claim support
 for anything in this section.
 
 ## Security and data
