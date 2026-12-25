@@ -42,6 +42,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added private evidence of the exact tools of every stage.
 - Added `scripts/test-containers`, which deploys the Hetzner template with real
   Ansible, K3s, and OpenBao to containers on the own computer.
+- Added the template `hetzner-kubernetes-gitops` in development. It builds the
+  cluster of the baseline, installs Flux once, and connects it to an existing
+  Git repository. `scripts/test-containers --flux` tests it.
 
 ### Changed
 

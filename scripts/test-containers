@@ -3,7 +3,8 @@
 # in containers on this computer. Needs only Docker. The Hetzner API is
 # simulated, so it costs nothing. See CONTRIBUTING.md.
 #
-# Usage: scripts/test-containers [--small] [--keep]
+# Usage: scripts/test-containers [--flux] [--small] [--keep]
+#   --flux   test the GitOps template with Flux and a local Git server
 #   --small  one server and one worker instead of three servers and one worker
 #   --keep   leave the containers running to inspect them
 set -eu
@@ -14,12 +15,14 @@ cd "$repo_root"
 servers=3
 workers=1
 keep=false
+flux=false
 for argument in "$@"; do
   case "$argument" in
     --small) servers=1 ;;
     --keep) keep=true ;;
+    --flux) flux=true ;;
     *)
-      echo "Usage: scripts/test-containers [--small] [--keep]" >&2
+      echo "Usage: scripts/test-containers [--flux] [--small] [--keep]" >&2
       exit 2
       ;;
   esac
@@ -86,11 +89,26 @@ if [ -n "$certificate" ]; then
 else
   : >"$context/test/containers/extra-ca.pem"
 fi
-for target in controller node; do
+targets="controller node"
+[ "$flux" = false ] || targets="$targets git-server"
+for target in $targets; do
   docker build --quiet --build-arg "HTTPS_PROXY=$proxy" \
     --file "$context/test/containers/Dockerfile" --target "$target" \
     --label "$label" --tag "$prefix-$target" "$context" >/dev/null
 done
+
+if [ "$flux" = true ]; then
+  # Docker Hub has the same images as ghcr.io, which some networks block.
+  sed -n '/"flux": {/,/}/s/^ *"\(.*\)": "\(sha256:.*\)".*/\1 \2/p' \
+    test/containers/versions.json >"$context/flux-images"
+  while read -r image digest; do
+    docker pull --quiet "docker.io/fluxcd/${image%%:*}@$digest" >/dev/null
+    docker tag "docker.io/fluxcd/${image%%:*}@$digest" "ghcr.io/fluxcd/$image"
+  done <"$context/flux-images"
+  # shellcheck disable=SC2046
+  docker save --output "$context/flux.tar" \
+    $(awk '{ print "ghcr.io/fluxcd/" $1 }' "$context/flux-images")
+fi
 
 # The network has the range of the template. Hetzner gives the first server
 # the address 10.42.0.2, and so does the simulated API.
@@ -104,6 +122,19 @@ docker run --detach --name "$controller" --label "$label" --network "$network" \
 docker exec "$controller" sh -c 'mkdir -m 700 deployment .ssh &&
   ssh-keygen -q -t ed25519 -N "" -f .ssh/id_ed25519'
 key=$(docker exec "$controller" cat .ssh/id_ed25519.pub)
+
+if [ "$flux" = true ]; then
+  git_server=$prefix-git-server
+  docker run --detach --name "$git_server" --label "$label" --network "$network" \
+    --ip 10.42.255.251 --hostname git-server --cap-add NET_ADMIN \
+    "$prefix-git-server" >/dev/null
+  printf '%s\n' "$key" | docker exec --interactive --user git "$git_server" \
+    sh -c 'umask 077; cat >"$HOME/.ssh/authorized_keys"'
+  docker exec "$git_server" sh -c 'until [ -s /etc/ssh/ssh_host_ed25519_key.pub ]; do
+    sleep 1; done; cat /etc/ssh/ssh_host_ed25519_key.pub' |
+    awk '{ print "10.42.255.251,192.0.2.10", $1, $2 }' |
+    docker exec --interactive "$controller" sh -c 'cat >git_known_hosts'
+fi
 
 count=$((servers + workers))
 index=1
@@ -131,6 +162,10 @@ while [ "$index" -le "$count" ]; do
       printf "%s\n" "[plugins.\"io.containerd.cri.v1.runtime\"]" \
         "restrict_oom_score_adj = true" >"$directory/oom.toml"'
   fi
+  if [ "$flux" = true ]; then
+    docker exec "$node" ip route add 192.0.2.10 via 10.42.255.251
+    docker cp --quiet "$context/flux.tar" "$node:/var/lib/rancher/k3s/agent/images/flux.tar"
+  fi
   # The host key comes over a way that nobody on the network can change.
   docker exec "$node" install -d -m 700 -o ainfra -g ainfra /home/ainfra/.ssh
   printf '%s\n' "$key" | docker exec --interactive --user ainfra "$node" \
@@ -143,7 +178,9 @@ done
 
 echo "Running the lifecycle with $servers servers and $workers workers."
 status=0
-docker exec "$controller" python3 /opt/journey.py "$servers" "$workers" || status=$?
+journey=journey.py
+[ "$flux" = false ] || journey=flux_journey.py
+docker exec "$controller" python3 "/opt/$journey" "$servers" "$workers" || status=$?
 
 docker cp --quiet "$controller:/home/runner/report/." "$report"
 index=1

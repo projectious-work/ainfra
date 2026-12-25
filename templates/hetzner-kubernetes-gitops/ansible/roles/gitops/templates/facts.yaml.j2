@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ainfra-cluster
+  namespace: flux-system
+data:
+  cluster_name: {{ gitops_cluster_name | to_json }}
+  cluster_api_server: {{ gitops_api_server | to_json }}
+  cluster_node_cidr: {{ ainfra_private_cidr | to_json }}
+  cluster_pod_cidr: {{ k3s_cluster_cidr | to_json }}
+  cluster_service_cidr: {{ k3s_service_cidr | to_json }}
