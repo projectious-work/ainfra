@@ -57,11 +57,12 @@ func main() { //nolint:funlen // Predates the limit; split it with its next chan
 	context.AfterFunc(ctx, stop)
 	redactor := &security.Redactor{}
 	code := command.Run(os.Args[1:], command.Options{
-		Context:     ctx,
-		Redactor:    redactor,
-		Build:       build,
-		Operational: logger,
-		Initialize:  initialize.Create,
+		Context:      ctx,
+		Redactor:     redactor,
+		Build:        build,
+		Operational:  logger,
+		Initialize:   initialize.Create,
+		SchemaExport: app.ExportSchemas,
 		TemplateLock: func(request app.TemplateLockRequest) (output.Template, error) {
 			options, err := app.HostTemplateLockOptions()
 			if err != nil {

@@ -1,0 +1,12 @@
+apiVersion: ainfra.projectious.work/v1
+kind: Deployment
+metadata:
+  name: example
+spec:
+  template:
+    source: local:../template-example
+  inputs:
+    tofu:
+      variableFiles:
+        # The file does not exist.
+        - missing.tfvars

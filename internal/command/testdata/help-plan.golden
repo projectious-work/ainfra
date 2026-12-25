@@ -8,6 +8,8 @@ Arguments:
 
 Options:
   --destroy          Create a destroy plan.
+  --project PATH     Select the deployment.
+  --config PATH      Select a configuration file.
   -v, -vv, -vvv      Increase operational log verbosity.
   --log-level LEVEL  Set operational log level.
   --log-format text|json Set operational sink format.

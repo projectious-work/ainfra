@@ -12,10 +12,12 @@
   ],
   "properties": {
     "apiVersion": {
-      "const": "ainfra.projectious.work/v1"
+      "const": "ainfra.projectious.work/v1",
+      "description": "Contract version of this file."
     },
     "kind": {
-      "const": "Template"
+      "const": "Template",
+      "description": "A template contains native OpenTofu and Ansible files."
     },
     "metadata": {
       "type": "object",
@@ -27,17 +29,21 @@
       "properties": {
         "name": {
           "type": "string",
-          "pattern": "^[a-z][a-z0-9-]{2,62}$"
+          "pattern": "^[a-z][a-z0-9-]{2,62}$",
+          "description": "Name of the template. Equal to the name of its directory."
         },
         "version": {
           "type": "string",
-          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$"
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$",
+          "description": "Semantic version of the template."
         },
         "description": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Purpose of the template, for people."
         }
-      }
+      },
+      "description": "Identity of the template."
     },
     "spec": {
       "type": "object",
@@ -63,13 +69,16 @@
               ],
               "properties": {
                 "directory": {
-                  "$ref": "#/$defs/relativePath"
+                  "$ref": "#/$defs/relativePath",
+                  "description": "Directory of the root module, relative to the template."
                 },
                 "version": {
                   "type": "string",
-                  "minLength": 1
+                  "minLength": 1,
+                  "description": "Supported OpenTofu versions, for example \">= 1.9.0, < 2.0.0\"."
                 }
-              }
+              },
+              "description": "OpenTofu creates the infrastructure."
             },
             "ansible": {
               "type": "object",
@@ -81,18 +90,23 @@
               ],
               "properties": {
                 "directory": {
-                  "$ref": "#/$defs/relativePath"
+                  "$ref": "#/$defs/relativePath",
+                  "description": "Directory of the Ansible project, relative to the template."
                 },
                 "playbook": {
-                  "$ref": "#/$defs/relativePath"
+                  "$ref": "#/$defs/relativePath",
+                  "description": "Playbook, relative to the Ansible directory."
                 },
                 "version": {
                   "type": "string",
-                  "minLength": 1
+                  "minLength": 1,
+                  "description": "Supported ansible-core versions, for example \">= 2.18, < 2.21\"."
                 }
-              }
+              },
+              "description": "Ansible configures the hosts. Required unless outputs.inventory is none."
             }
-          }
+          },
+          "description": "Native tools that run this template."
         },
         "outputs": {
           "type": "object",
@@ -113,9 +127,11 @@
                     "const": "none"
                   }
                 }
-              ]
+              ],
+              "description": "Name of the OpenTofu output with the hosts, or none for a template without hosts."
             }
-          }
+          },
+          "description": "What the template returns."
         },
         "credentials": {
           "type": "array",
@@ -133,14 +149,17 @@
                 ],
                 "properties": {
                   "name": {
-                    "$ref": "#/$defs/symbol"
+                    "$ref": "#/$defs/symbol",
+                    "description": "Name of the slot that a deployment binds."
                   },
                   "description": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "Purpose of the credential and the rights it needs, for people."
                   },
                   "engine": {
-                    "const": "tofu"
+                    "const": "tofu",
+                    "description": "Tool that receives the credential."
                   },
                   "phases": {
                     "type": "array",
@@ -154,10 +173,12 @@
                         "output",
                         "destroy"
                       ]
-                    }
+                    },
+                    "description": "Phases in which the tool receives the credential."
                   },
                   "delivery": {
-                    "$ref": "#/$defs/delivery"
+                    "$ref": "#/$defs/delivery",
+                    "description": "Exactly one way to hand over the credential."
                   }
                 }
               },
@@ -172,14 +193,17 @@
                 ],
                 "properties": {
                   "name": {
-                    "$ref": "#/$defs/symbol"
+                    "$ref": "#/$defs/symbol",
+                    "description": "Name of the slot that a deployment binds."
                   },
                   "description": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "Purpose of the credential and the rights it needs, for people."
                   },
                   "engine": {
-                    "const": "ansible"
+                    "const": "ansible",
+                    "description": "Tool that receives the credential."
                   },
                   "phases": {
                     "type": "array",
@@ -189,15 +213,18 @@
                       "enum": [
                         "configure"
                       ]
-                    }
+                    },
+                    "description": "Phases in which the tool receives the credential."
                   },
                   "delivery": {
-                    "$ref": "#/$defs/delivery"
+                    "$ref": "#/$defs/delivery",
+                    "description": "Exactly one way to hand over the credential."
                   }
                 }
               }
             ]
-          }
+          },
+          "description": "Credential slots. The operator binds each slot; a template never selects a source."
         }
       },
       "allOf": [
@@ -240,7 +267,8 @@
             }
           }
         }
-      ]
+      ],
+      "description": "Engines, outputs, and credential slots."
     }
   },
   "$defs": {
@@ -263,7 +291,8 @@
       "required": [],
       "properties": {
         "environment": {
-          "$ref": "#/$defs/variable"
+          "$ref": "#/$defs/variable",
+          "description": "Variable that receives the credential itself."
         },
         "file": {
           "$ref": "#/$defs/variable",

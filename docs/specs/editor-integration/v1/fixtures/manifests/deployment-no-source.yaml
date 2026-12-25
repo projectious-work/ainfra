@@ -1,0 +1,7 @@
+apiVersion: ainfra.projectious.work/v1
+kind: Deployment
+metadata:
+  name: example
+spec:
+  template:
+    ref: v1.0.0
