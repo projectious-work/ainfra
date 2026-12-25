@@ -45,7 +45,7 @@ type AuthoringReadInput struct {
 type AuthoringChange struct {
 	Path           string `json:"path" jsonschema:"path below templates/NAME/ or deployments/NAME/"`
 	Content        string `json:"content" jsonschema:"complete new UTF-8 file content"`
-	ExpectedDigest string `json:"expectedDigest" jsonschema:"digest from ainfra.authoring.read, or absent for a new file"`
+	ExpectedDigest string `json:"expectedDigest" jsonschema:"digest from ainfra_authoring_read, or absent for a new file"`
 }
 
 // AuthoringPlanInput carries one complete change set.
@@ -85,17 +85,17 @@ func readOnlyTool(name, title, description string, openWorld bool) *mcp.Tool {
 }
 
 func addGuide(server *mcp.Server, limiter *requestLimiter) {
-	addBoundedTool(server, limiter, readOnlyTool("ainfra.guide", "ainfra guide",
+	addBoundedTool(server, limiter, readOnlyTool("ainfra_guide", "ainfra guide",
 		"Return the guide index, or one version-matched procedure. Guidance never authorizes an operation.", false),
 		func(_ context.Context, _ *mcp.CallToolRequest, input GuideInput) (*mcp.CallToolResult, Envelope[GuideResult], error) {
-			const name = "ainfra.guide"
+			const name = "ainfra_guide"
 			if input.Topic == "" {
 				return envelope(name, &GuideResult{Topics: guide.Index()}, nil, "", "", "")
 			}
 			topic, found := guide.Lookup(input.Topic)
 			if !found {
 				return envelope[GuideResult](name, nil, errUnknownTopic, "AINFRA-E5101", "guide",
-					"Call ainfra.guide without a topic for the index.")
+					"Call ainfra_guide without a topic for the index.")
 			}
 			return envelope(name, &GuideResult{Topic: &topic}, nil, "", "", "")
 		})
@@ -133,28 +133,28 @@ func addTextResource(server *mcp.Server, limiter *requestLimiter, resource *mcp.
 
 func addAuthoringTools(server *mcp.Server, limiter *requestLimiter, session app.MCPServeSession) {
 	const code, component = "AINFRA-E5201", "authoring"
-	addBoundedTool(server, limiter, readOnlyTool("ainfra.authoring.inspect", "inspect authoring workspace",
+	addBoundedTool(server, limiter, readOnlyTool("ainfra_authoring_inspect", "inspect authoring workspace",
 		"List authored files and their digests in the startup workspace.", false),
 		func(_ context.Context, _ *mcp.CallToolRequest, _ AuthoringInspectInput) (*mcp.CallToolResult, Envelope[app.MCPAuthoringWorkspace], error) {
 			result, err := session.InspectAuthoring()
-			return envelope("ainfra.authoring.inspect", &result, err, code, component, "Inspect the workspace permissions and layout.")
+			return envelope("ainfra_authoring_inspect", &result, err, code, component, "Inspect the workspace permissions and layout.")
 		})
-	addBoundedTool(server, limiter, readOnlyTool("ainfra.authoring.read", "read authored file",
+	addBoundedTool(server, limiter, readOnlyTool("ainfra_authoring_read", "read authored file",
 		"Read one authored file and the digest required to revise it.", false),
 		func(_ context.Context, _ *mcp.CallToolRequest, input AuthoringReadInput) (*mcp.CallToolResult, Envelope[app.MCPAuthoringFile], error) {
 			result, err := session.ReadAuthoring(input.Path)
-			return envelope("ainfra.authoring.read", &result, err, code, component, "Select a path from ainfra.authoring.inspect.")
+			return envelope("ainfra_authoring_read", &result, err, code, component, "Select a path from ainfra_authoring_inspect.")
 		})
-	addBoundedTool(server, limiter, readOnlyTool("ainfra.authoring.plan", "preview authoring changes",
+	addBoundedTool(server, limiter, readOnlyTool("ainfra_authoring_plan", "preview authoring changes",
 		"Validate one change set and return the plan identity to approve. Writes nothing.", false),
 		func(_ context.Context, _ *mcp.CallToolRequest, input AuthoringPlanInput) (*mcp.CallToolResult, Envelope[authoring.Plan], error) {
 			result, err := session.PlanAuthoring(authoringChanges(input.Changes))
 			if err != nil {
-				return envelope[authoring.Plan]("ainfra.authoring.plan", nil, err, code, component, "Read current files and correct the change set.")
+				return envelope[authoring.Plan]("ainfra_authoring_plan", nil, err, code, component, "Read current files and correct the change set.")
 			}
-			return envelope("ainfra.authoring.plan", &result, nil, "", "", "")
+			return envelope("ainfra_authoring_plan", &result, nil, "", "", "")
 		})
-	addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra.authoring.write",
+	addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra_authoring_write",
 		Description: "Write one exact independently authorized change set. Does not change infrastructure.",
 		Annotations: &mcp.ToolAnnotations{Title: "write authorized authoring changes", ReadOnlyHint: false,
 			DestructiveHint: boolPointer(true), IdempotentHint: false, OpenWorldHint: boolPointer(false)}},
@@ -162,19 +162,19 @@ func addAuthoringTools(server *mcp.Server, limiter *requestLimiter, session app.
 			result, err := session.WriteAuthoringAuthorized(ctx, app.MCPExecutionRequest{PlanID: input.PlanID,
 				Caller: input.Caller, Approval: input.Approval, CorrelationID: input.CorrelationID}, authoringChanges(input.Changes))
 			if err != nil && len(result.Written) == 0 {
-				return envelope[app.MCPAuthoringWriteResult]("ainfra.authoring.write", nil, err, code, component,
+				return envelope[app.MCPAuthoringWriteResult]("ainfra_authoring_write", nil, err, code, component,
 					"Preview the current change set and obtain fresh independent approval.")
 			}
-			return envelope("ainfra.authoring.write", &result, err, code, component,
+			return envelope("ainfra_authoring_write", &result, err, code, component,
 				"Read the files listed as written, then preview the remaining changes.")
 		})
-	addBoundedTool(server, limiter, readOnlyTool("ainfra.authoring.validate", "validate authored files",
+	addBoundedTool(server, limiter, readOnlyTool("ainfra_authoring_validate", "validate authored files",
 		"Check ainfra contracts, OpenTofu, and Ansible syntax in a private copy without changing infrastructure.", true),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input AuthoringValidateInput) (*mcp.CallToolResult, Envelope[app.MCPAuthoringValidation], error) {
-			const name = "ainfra.authoring.validate"
+			const name = "ainfra_authoring_validate"
 			result, err := session.ValidateAuthoring(ctx, input.Template, input.Deployment)
 			if err != nil {
-				return envelope[app.MCPAuthoringValidation](name, nil, err, code, component, "Select names from ainfra.authoring.inspect.")
+				return envelope[app.MCPAuthoringValidation](name, nil, err, code, component, "Select names from ainfra_authoring_inspect.")
 			}
 			if !result.Complete {
 				err = errIncompleteValidation

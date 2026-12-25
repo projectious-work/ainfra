@@ -12,13 +12,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added MCP authoring sessions: an agent can create, revise, and validate
   native templates and deployments in one operator-selected workspace. Writes
   need an independent signed approval and unchanged content.
-- Added `ainfra.guide` with bundled, version-matched procedures and a
+- Added `ainfra_guide` with bundled, version-matched procedures and a
   provider-free example.
 - Added cost-free infrastructure lifecycle tests that run the Hetzner template
   against a simulated Hetzner Cloud API with `scripts/test-infra`, through the
   CLI and through an MCP client.
-- Added `ainfra.operation.inspect`, which reports the state of an operation
-  even after the MCP session was lost, and `ainfra.plan.explain`.
+- Added `ainfra_operation_inspect`, which reports the state of an operation
+  even after the MCP session was lost, and `ainfra_plan_explain`.
 - Added `guidance` to every MCP result: next tools, approval requirement,
   operation ID, and whether an operator must inspect the infrastructure.
 - Added the side effect, required capability, and approval requirement to every
@@ -35,7 +35,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `ainfra://credentials/v1`, and `AINFRA_SOPS_PATH`.
 - Added result version 2, in which a template names the targets for a workload
   tool. Version 1 stays supported.
-- Added `ainfra target export` and the MCP tool `ainfra.target.export`. They
+- Added `ainfra target export` and the MCP tool `ainfra_target_export`. They
   hand over the targets of one exact run with an in-toto statement about its
   origin. The command line can sign it with an Ed25519 key.
 - Added the template `aws-kubernetes-baseline`: the private K3s cluster of the
@@ -63,6 +63,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added `ainfra editor serve`, which shows doctor findings in editors with the
   Language Server Protocol.
 - Added `ainfra completion` for Bash, Zsh, and Fish.
+- Added the template `hetzner-kubernetes-gitops` in development. It builds the
+  cluster of the baseline, installs Flux once, and connects it to an existing
+  Git repository. `scripts/test-containers --flux` tests it.
 - Added the draft template `azure-kubernetes-baseline`, a private K3s cluster on
   Microsoft Azure. It was tested only against a simulated Azure API.
 
@@ -79,6 +82,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- **Breaking:** The names of all MCP tools now contain underscores instead of
+  dots, for example `ainfra_plan_create` instead of `ainfra.plan.create`. The
+  old names no longer work. Update the tool names in the configuration of your
+  MCP client, for example in lists of allowed tools.
 - The Hetzner Kubernetes baseline 1.1.0 returns result version 2 with the
   target `cluster`.
 - The Hetzner Kubernetes baseline declares the credential slot `hcloud-api`.
@@ -136,7 +143,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   files were replaced after the approval check could run.
 - A cancelled MCP apply or destroy no longer consumes its approval.
 - The MCP approval trust store must now belong to the current user or root.
-- `ainfra.deployment.inspect` no longer returns credentials that are part of
+- `ainfra_deployment_inspect` no longer returns credentials that are part of
   the URL of a template source.
 - `ainfra target export` now refuses a retained handover whose times or stages
   were changed.
