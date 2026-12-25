@@ -1,0 +1,195 @@
+# Interface catalog of template-catalog v1.
+schema = 1
+
+[targets]
+platforms = ["linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64"]
+not_supported = ["windows"]
+
+[[document]]
+path = "source file of the publisher"
+schema = "schemas/catalog-source.schema.json"
+
+[[document]]
+path = "policy file of the operator"
+schema = "schemas/catalog-policy.schema.json"
+
+[[document]]
+path = "config.yaml"
+field = "templateCatalog"
+schema = "schemas/config.schema.json"
+
+# The catalog directory.
+[[file]]
+name = "catalog.json"
+schema = "schemas/catalog.schema.json"
+required = true
+
+[[file]]
+name = "catalog.dsse.json"
+schema = "schemas/catalog-envelope.schema.json"
+required = false
+
+[[command]]
+name = "ainfra catalog build"
+arguments = ["FILE"]
+required_options = ["--to DIRECTORY"]
+options = ["--previous DIRECTORY", "--config PATH"]
+result_command = "catalog.build"
+schema = "schemas/machine-output.schema.json"
+
+[[command]]
+name = "ainfra catalog verify"
+arguments = ["DIRECTORY"]
+required_options = ["--policy FILE"]
+result_command = "catalog.verify"
+schema = "schemas/machine-output.schema.json"
+
+# The result is that of "ainfra catalog verify".
+[[mcp_tool]]
+name = "ainfra.catalog.inspect"
+capability = "default"
+approval = false
+effect = "none"
+arguments = []
+
+# Failures to obtain the signing key keep the codes AINFRA-E6002 to E6008 of
+# deployment-credentials@v1. A template that cannot be acquired or is invalid
+# gives AINFRA-E3001, like "ainfra template lock".
+[[diagnostic]]
+code = "AINFRA-E7801"
+exit = 2
+meaning = "The source file, policy, or catalog is invalid, or no catalog is configured."
+
+[[diagnostic]]
+code = "AINFRA-E7802"
+exit = 4
+meaning = "The signatures or the name of the catalog do not satisfy the policy."
+
+[[diagnostic]]
+code = "AINFRA-E7803"
+exit = 5
+meaning = "The catalog is too old, its time lies in the future, or its sequence is too low."
+
+[[diagnostic]]
+code = "AINFRA-E7804"
+exit = 4
+meaning = "The configured catalog does not list this template content."
+
+[[diagnostic]]
+code = "AINFRA-E7805"
+exit = 4
+meaning = "The publisher revoked this template version."
+
+[[diagnostic]]
+code = "AINFRA-E7806"
+exit = 4
+meaning = "The entry of this template lacks a required attestation type."
+
+[[diagnostic]]
+code = "AINFRA-E7807"
+exit = 4
+meaning = "The configured signing key cannot be used."
+
+[[diagnostic]]
+code = "AINFRA-E7808"
+exit = 2
+meaning = "The destination exists or has no parent directory."
+
+[[diagnostic]]
+code = "AINFRA-E7809"
+exit = 5
+meaning = "The source file contradicts the Git repository or the previous catalog."
+
+# Verification cases: a catalog directory and a policy. "examples" uses
+# examples/catalog; other names are directories in fixtures/catalogs. Policies
+# are in fixtures/policies. "accepted" lists the accepted versions.
+
+[[case]]
+catalog = "examples"
+policy = "signed"
+expect = "signed"
+signers = ["platform-team"]
+accepted = ["1.1.0", "1.0.0"]
+
+[[case]]
+catalog = "two-signers"
+policy = "threshold-two"
+expect = "signed"
+signers = ["platform-team", "release-team"]
+accepted = ["1.1.0", "1.0.0"]
+
+[[case]]
+catalog = "unsigned"
+policy = "unsigned-allowed"
+expect = "unsigned"
+signers = []
+accepted = ["1.1.0", "1.0.0"]
+
+[[case]]
+catalog = "examples"
+policy = "unsigned-allowed"
+expect = "unsigned"
+signers = []
+accepted = ["1.1.0", "1.0.0"]
+
+[[case]]
+catalog = "examples"
+policy = "tested"
+expect = "signed"
+signers = ["platform-team"]
+accepted = ["1.1.0"]
+
+[[case]]
+catalog = "unsigned"
+policy = "signed"
+expect = "AINFRA-E7802"
+
+[[case]]
+catalog = "changed-catalog"
+policy = "signed"
+expect = "AINFRA-E7802"
+
+[[case]]
+catalog = "untrusted-signer"
+policy = "signed"
+expect = "AINFRA-E7802"
+
+[[case]]
+catalog = "broken-signature"
+policy = "signed"
+expect = "AINFRA-E7802"
+
+[[case]]
+catalog = "other-payload-type"
+policy = "signed"
+expect = "AINFRA-E7802"
+
+[[case]]
+catalog = "one-signer-twice"
+policy = "threshold-two"
+expect = "AINFRA-E7802"
+
+[[case]]
+catalog = "examples"
+policy = "revoked"
+expect = "AINFRA-E7802"
+
+[[case]]
+catalog = "examples"
+policy = "expired-signer"
+expect = "AINFRA-E7802"
+
+[[case]]
+catalog = "examples"
+policy = "other-catalog"
+expect = "AINFRA-E7802"
+
+[[case]]
+catalog = "examples"
+policy = "short-age"
+expect = "AINFRA-E7803"
+
+[[case]]
+catalog = "examples"
+policy = "minimum-sequence"
+expect = "AINFRA-E7803"

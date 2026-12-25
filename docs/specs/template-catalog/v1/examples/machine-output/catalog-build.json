@@ -1,0 +1,15 @@
+{
+  "apiVersion": "ainfra.result/v1",
+  "command": "catalog.build",
+  "ok": true,
+  "result": {
+    "name": "platform-templates",
+    "sequence": 3,
+    "issuedAt": "2026-12-25T06:00:00Z",
+    "directory": "/srv/catalog",
+    "signed": true,
+    "digest": "sha256:338b6623f213ca89c13dc818c02131ffc7011328e97fbe7d020b5c3c0f004bb8",
+    "templates": 3
+  },
+  "diagnostics": []
+}
