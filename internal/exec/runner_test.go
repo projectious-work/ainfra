@@ -3,6 +3,7 @@ package exec_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -80,6 +81,32 @@ func TestRunnerCancellation(t *testing.T) {
 	}
 }
 
+func TestRunnerSerializesOneWriterForBothStreams(t *testing.T) {
+	t.Parallel()
+	executable, err := security.ResolveExecutable(mustExecutable(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	environment, err := security.BuildEnvironment(nil, nil, map[string]string{"AINFRA_TEST_HELPER": "both"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var combined bytes.Buffer
+	result, err := (childexec.Runner{}).Run(t.Context(), childexec.Request{Executable: executable,
+		Args: []string{"-test.run=TestHelperProcess"}, WorkingRoot: t.TempDir(), WorkingDir: ".",
+		Environment: environment, IO: childexec.IOPolicy{Stdout: &combined, Stderr: &combined}})
+	if err != nil || result.ExitCode != 0 {
+		t.Fatalf("result=%+v err=%v", result, err)
+	}
+	text := combined.String()
+	if len(text) != 2*helperBytes || strings.Count(text, "o") != helperBytes || strings.Count(text, "e") != helperBytes {
+		t.Errorf("the output was damaged: %d bytes, want %d", len(text), 2*helperBytes)
+	}
+}
+
+// helperBytes is what the helper mode "both" writes to each stream.
+const helperBytes = 1 << 20
+
 func mustExecutable(t *testing.T) string {
 	t.Helper()
 	path, err := os.Executable()
@@ -104,6 +131,17 @@ func TestHelperProcess(t *testing.T) {
 				continue
 			}
 			fmt.Printf("arg=%q\n", argument)
+		}
+	case "both":
+		written := make(chan error, 2)
+		for stream, character := range map[*os.File]string{os.Stdout: "o", os.Stderr: "e"} {
+			go func() {
+				_, err := stream.WriteString(strings.Repeat(character, helperBytes))
+				written <- err
+			}()
+		}
+		if errors.Join(<-written, <-written) != nil {
+			os.Exit(2)
 		}
 	case "wait":
 		select {}

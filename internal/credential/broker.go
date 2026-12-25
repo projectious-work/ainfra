@@ -32,6 +32,14 @@ type Host struct {
 	margin time.Duration // tests shorten it
 }
 
+// redact registers a value before it is checked. A value that is too short is
+// refused; registering it would only destroy unrelated text of the result.
+func (host Host) redact(value string) {
+	if len(value) >= minimumValue {
+		host.Redactor.Add(value)
+	}
+}
+
 // Binding is the non-secret identity of one credential in a plan record.
 type Binding struct {
 	Slot      string          `json:"slot"`
@@ -164,7 +172,7 @@ func (set *acquisitionSet) acquire(ctx context.Context, slots []Slot, deliver bo
 			return nil, nil, fmt.Errorf("credential slot %q: %w", slot.Name, err)
 		}
 		if deliver || profile.Provider != ProviderOpenBao || profile.Engine != engineDynamic {
-			broker.host.Redactor.Add(found.value)
+			broker.host.redact(found.value)
 			value, err := checkValue(found.value, slot.Delivery)
 			if err != nil {
 				return nil, nil, fmt.Errorf("credential slot %q: %w", slot.Name, acquisition(name, err))
@@ -352,7 +360,11 @@ func (lease *Lease) keep(ctx context.Context, session *baoSession) {
 			return
 		case <-time.After(wait):
 		}
-		_ = session.refresh(ctx)
+		// A server that hangs must not delay the interruption. The last lookup
+		// starts at the margin and gets a short time of its own.
+		limited, cancel := context.WithTimeout(ctx, max(session.remaining()-lease.margin, lease.margin/4))
+		_ = session.refresh(limited)
+		cancel()
 		if ctx.Err() != nil {
 			return
 		}
