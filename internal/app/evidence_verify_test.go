@@ -52,7 +52,7 @@ func TestEvidenceCases(t *testing.T) {
 	}
 	member := regexp.MustCompile(`(?m)^(\w+) = (.*)$`)
 	blocks := strings.Split(strings.Split(string(catalog), "[[invalid]]")[0], "[[case]]")[1:]
-	if len(blocks) != 27 {
+	if len(blocks) != 38 {
 		t.Fatalf("cases = %d", len(blocks))
 	}
 	at := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
@@ -292,14 +292,41 @@ func TestEvidenceExportRefusals(t *testing.T) {
 	}
 	_, err = app.ExportEvidence(context.Background(), app.EvidenceExportRequest{Target: deployment,
 		Directory: filepath.Join(options.WorkingDirectory, "refused")}, options)
-	if refusalCode(err) != evidenceexport.CodeRun || !strings.Contains(err.Error(), "6 cannot be described") ||
+	if refusalCode(err) != evidenceexport.CodeRun || !strings.Contains(err.Error(), "11 cannot be described") ||
 		!strings.Contains(err.Error(), "20261207"+suffix+" invalid-events") {
 		t.Errorf("only unreadable runs: %v", err)
 	}
+	if err := errors.Join(os.RemoveAll(runs), os.WriteFile(runs, nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	refuse(evidenceexport.CodeStorage)
+	refuse(evidenceexport.CodeStorage, "20261201"+suffix)
 	if err := os.WriteFile(filepath.Join(deployment, "ainfra.yaml"), []byte("kind: Unknown\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	refuse(evidenceexport.CodeContract)
+}
+
+func TestClosedRunIsListed(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root opens every directory")
+	}
+	options, deployment, runs := recordedProject(t)
+	const id = "20261201T090000Z-0123456789abcdef0123456789abcdef"
+	closed := filepath.Join(runs, id)
+	if err := os.Chmod(closed, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(closed, 0o700) })
+	directory, code := exportEvidence(options, deployment, "evidence")
+	contents, err := os.ReadFile(filepath.Join(directory, "evidence.json"))
+	if code != "" || err != nil || !regexp.MustCompile(id+`",\s+"reason": "invalid-record"`).Match(contents) {
+		t.Errorf("a closed run: %q %v", code, err)
+	}
+	if _, code := exportEvidence(options, deployment, "selected", id); code != evidenceexport.CodeRun {
+		t.Errorf("a closed run was selected: %q", code)
+	}
 }
 
 // A failing plan removes its run while an export reads the others.

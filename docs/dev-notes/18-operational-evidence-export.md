@@ -9,7 +9,7 @@ until then.
 |---|---|
 | `EVX-001`, `EVX-002`, `EVX-004` | `scripts/validate-specs`; `TestPublishedSchemaRegistryIsClosedAndValid` |
 | `EVX-010` to `EVX-013`, `EVX-020` to `EVX-025` | `TestEvidenceCoversRunsInEveryState`, with the published schema and `sha256sum` |
-| `EVX-013` (lock, planning), `EVX-017` | `TestEvidenceExportRefusals`, `TestEvidenceExportSurvivesFailingPlans`, `TestLargeEvidenceIsRefusedBeforeTheKeyIsObtained` |
+| `EVX-013` (lock, planning), `EVX-017` | `TestEvidenceExportRefusals`, `TestEvidenceExportSurvivesFailingPlans`, `TestLargeEvidenceIsRefusedBeforeTheKeyIsObtained`, `TestClosedRunIsListed` (not as root) |
 | `EVX-014` | `TestEvidenceDestinationsAreRefused` |
 | `EVX-015`, `EVX-016` | `TestEvidenceListsUnreadableRuns` |
 | `EVX-016`, `EVX-018`, `EVX-019`, `EVX-022` to `EVX-026` | `TestRecordedRunsOfTheSpecification` with `fixtures/run-storage` |
@@ -39,6 +39,12 @@ that disappear while planning fails, the order and codes of all checks, exact
 rules for verifiers, the recorded format with a run storage as fixture, and
 approvals that belong to another plan.
 
+A second reviewer checked the revised text and found 5 blocking points and 5
+that should be fixed. All are resolved: runs that cannot be opened are listed,
+records are decoded strictly, both verifiers decide the same on unusual bytes,
+only names that ainfra gives count as runs, and approvals are bound to their
+file. The standards allow no third round. The checks below repeat every finding.
+
 Not changed, with the reason:
 
 - An export without a readable run stays refused, because a statement needs a
@@ -56,5 +62,7 @@ Not changed, with the reason:
 
 - The tests use recording stand-ins for the engines.
 - The operation lock covers only ainfra itself.
+- Renaming the finished directory replaces an empty directory that somebody
+  creates at the destination during an export.
 - No test covers a parent directory that is not writable, because the tests can
   run as root.

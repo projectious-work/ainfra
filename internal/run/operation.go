@@ -129,14 +129,6 @@ func LoadSavedPlan(runsRoot, id, deploymentName string) (SavedPlan, error) {
 	if saved.Events, err = ReadEvents(root); err != nil {
 		return SavedPlan{}, err
 	}
-	if saved.Authorizations, err = readAuthorizations(root); err != nil {
-		return SavedPlan{}, err
-	}
-	return saved, nil
-}
-
-func readAuthorizations(root string) ([]AuthorizationRecord, error) {
-	var records []AuthorizationRecord
 	for _, name := range []string{"authorization.json", "authorization-deploy.json", "authorization-configure.json"} {
 		var record AuthorizationRecord
 		err := readStrictJSON(root, name, &record)
@@ -144,11 +136,11 @@ func readAuthorizations(root string) ([]AuthorizationRecord, error) {
 			continue
 		}
 		if err != nil {
-			return nil, errors.New("retained authorization evidence is unreadable")
+			return SavedPlan{}, errors.New("retained authorization evidence is unreadable")
 		}
-		records = append(records, record)
+		saved.Authorizations = append(saved.Authorizations, record)
 	}
-	return records, nil
+	return saved, nil
 }
 
 func key(parts ...string) string {

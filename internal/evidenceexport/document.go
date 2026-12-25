@@ -152,7 +152,7 @@ func describeRecord(recorded runstate.Recorded) (Run, error) {
 	}
 	run := Run{ID: record.RunID, Intent: record.Intent, PlannedAt: handover.Timestamp(recorded.PlannedAt),
 		DeploymentDigest: record.Deployment.Digest,
-		Template: handover.Template{Source: redact(template), Commit: record.Template.Commit,
+		Template: handover.Template{Source: redactSource(template), Commit: record.Template.Commit,
 			Digest: record.Template.Digest},
 		Inputs: make([]handover.Input, len(record.Inputs)),
 		Plan: Plan{Digest: record.Plan.Digest, RecordDigest: recorded.RecordDigest,

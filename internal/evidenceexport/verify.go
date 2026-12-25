@@ -22,7 +22,7 @@ const (
 
 var (
 	namePattern   = regexp.MustCompile(`^[a-z][a-z0-9-]{1,62}$`)
-	runPattern    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{15,127}$`)
+	runPattern    = regexp.MustCompile(`^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}$`)
 	digestPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 	commitPattern = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
 	sourcePattern = regexp.MustCompile(`^(?:local|<redacted>|git::(?:https|ssh)://[^/?#@]+(?:/[^?#]*)?)$`)
@@ -35,9 +35,9 @@ var (
 		runstate.UnreadableEvents, runstate.UnreadableEvidence}
 )
 
-// ValidRunID reports whether a directory name can be a run. A name with the
-// shape of a secret is none, because IDs are exported unchanged.
-func ValidRunID(id string) bool { return runPattern.MatchString(id) && !secretPattern.MatchString(id) }
+// ValidRunID reports whether ainfra could have created a directory with this
+// name. Other names are free text, which must not leave in an export.
+func ValidRunID(id string) bool { return runPattern.MatchString(id) }
 
 // Files holds the exact documents of an export. Envelope is nil when the
 // export is not signed.
@@ -55,6 +55,9 @@ type Verdict struct {
 func Verify(files Files, policy handover.Policy, now time.Time) (Verdict, error) {
 	if policy.RequiresCapabilities() {
 		return Verdict{}, Fail(CodeInvalid, "the policy is invalid: evidence has no capabilities")
+	}
+	if !utf8.Valid(files.Evidence) || !utf8.Valid(files.Envelope) {
+		return Verdict{}, Fail(CodeInvalid, "a document of the export is not valid UTF-8")
 	}
 	statement, err := Read(files.Evidence)
 	if err != nil {
@@ -107,7 +110,7 @@ func (statement Statement) validate() error {
 		ids = append(ids, run.ID)
 	}
 	for _, run := range predicate.UnreadableRuns {
-		if !runPattern.MatchString(run.ID) || !slices.Contains(reasons, run.Reason) || slices.Contains(ids, run.ID) {
+		if !ValidRunID(run.ID) || !slices.Contains(reasons, run.Reason) || slices.Contains(ids, run.ID) {
 			return errors.New("an unreadable run is invalid")
 		}
 		unreadable = append(unreadable, run.ID)
@@ -134,7 +137,7 @@ func (run Run) validate() error {
 }
 
 func (run Run) validateRecord() error {
-	if !runPattern.MatchString(run.ID) || run.Intent != "apply" && run.Intent != "destroy" || !times(run.PlannedAt) ||
+	if !ValidRunID(run.ID) || run.Intent != "apply" && run.Intent != "destroy" || !times(run.PlannedAt) ||
 		!digests(run.DeploymentDigest, run.Template.Digest, run.Plan.Digest, run.Plan.RecordDigest) ||
 		!texts(run.Template.Source) || !sourcePattern.MatchString(run.Template.Source) ||
 		run.Template.Commit != "" && !commitPattern.MatchString(run.Template.Commit) ||
@@ -183,7 +186,7 @@ func validTool(tool *handover.Tool) bool {
 
 func texts(values ...string) bool {
 	return !slices.ContainsFunc(values, func(value string) bool {
-		return value == "" || utf8.RuneCountInString(value) > maxText || strings.ContainsFunc(value, isControl)
+		return value == "" || utf8.RuneCountInString(value) > maxText || strings.ContainsFunc(value, isUnsafe)
 	})
 }
 
@@ -193,10 +196,7 @@ func digests(values ...string) bool {
 
 func times(values ...string) bool {
 	return !slices.ContainsFunc(values, func(value string) bool {
-		_, err := time.Parse(time.RFC3339, value)
-		return err != nil || !timePattern.MatchString(value)
+		parsed, err := time.Parse(time.RFC3339, value)
+		return err != nil || parsed.Year() < 1 || !timePattern.MatchString(value)
 	})
 }
-
-// isControl covers exactly the characters that the specification names.
-func isControl(character rune) bool { return character < 0x20 || character == 0x7f }

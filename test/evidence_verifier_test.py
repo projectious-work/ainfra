@@ -5,7 +5,9 @@ code with ainfra. The test compares its decisions with every case of the
 specification.
 """
 
+import base64
 import json
+import re
 import tomllib
 import unittest
 from datetime import UTC, datetime, timedelta
@@ -33,6 +35,19 @@ ENVELOPE = validator("provenance-envelope")
 POLICY = validator("target-policy")
 
 
+UNSAFE = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e"
+                    "\u2066-\u2069\ufffd\ud800-\udfff]")
+
+
+def canonical(text):
+    """Whether a text is Base64 in its only canonical form."""
+    try:
+        return base64.b64encode(
+            base64.b64decode(text, validate=True)).decode() == text
+    except ValueError:
+        return False
+
+
 def closed(pairs):
     """Refuse an object with a duplicate member (EVX-053, rule 1)."""
     result = dict(pairs)
@@ -48,8 +63,9 @@ def whole(text):
 
 def read(path):
     """Decode one document strictly."""
-    return json.loads(path.read_bytes(), object_pairs_hook=closed,
-                      parse_float=whole, parse_constant=whole)
+    text = path.read_bytes().decode("utf-8")
+    return json.loads(text, object_pairs_hook=closed, parse_float=whole,
+                      parse_constant=whole)
 
 
 def texts(value):
@@ -87,8 +103,7 @@ def consistent(statement):
         {"name": f"runs/{run['id']}/evidence.sha256",
          "digest": {"sha256": run["evidence"]["digest"][len("sha256:"):]}}
         for run in runs]
-    return (not any(character < " " or character == "\x7f"
-                    for text in texts(statement) for character in text)
+    return (not any(UNSAFE.search(text) for text in texts(statement))
             and described == sorted(described)
             and unreadable == sorted(unreadable)
             and len({*described, *unreadable})
@@ -125,9 +140,14 @@ def valid_export(directory):
     try:
         statement = read(directory / "evidence.json")
         envelope = directory / "evidence.dsse.json"
-        return (STATEMENT.is_valid(statement) and consistent(statement)
-                and (not envelope.exists()
-                     or ENVELOPE.is_valid(read(envelope))))
+        if not STATEMENT.is_valid(statement) or not consistent(statement):
+            return False
+        if not envelope.exists():
+            return True
+        signed = read(envelope)
+        return (ENVELOPE.is_valid(signed) and canonical(signed["payload"])
+                and all(canonical(item["sig"])
+                        for item in signed["signatures"]))
     except ValueError:
         return False
 
@@ -160,7 +180,7 @@ class EvidenceVerifierTest(unittest.TestCase):
         self.catalog = tomllib.loads((SPEC / "interfaces.toml").read_text())
 
     def test_cases_of_the_specification(self):
-        self.assertEqual(len(self.catalog["case"]), 27)
+        self.assertEqual(len(self.catalog["case"]), 38)
         for case in self.catalog["case"]:
             with self.subTest(case):
                 directory = (SPEC / "examples/export"

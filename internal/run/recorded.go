@@ -1,6 +1,7 @@
 package run
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -10,8 +11,9 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
-	"github.com/projectious-work/ainfra/internal/security"
+	"github.com/projectious-work/ainfra/internal/inventory"
 	"github.com/projectious-work/ainfra/internal/tofu"
 )
 
@@ -64,70 +66,118 @@ type Recorded struct {
 // LoadRecorded reads one run without changing it and without comparing it with
 // the current deployment.
 func LoadRecorded(runsRoot, id, deploymentName string) (Recorded, error) {
+	path := filepath.Join(runsRoot, id)
 	if !validID(id) || strings.HasPrefix(id, ".") {
 		return Recorded{}, ErrNoRun
 	}
-	recorded, err := loadRecorded(runsRoot, id, deploymentName)
-	if err == nil && recorded.StagesError == nil && recorded.EvidenceError == nil {
-		return recorded, nil
-	}
-	if _, missing := os.Lstat(filepath.Join(runsRoot, id)); errors.Is(missing, os.ErrNotExist) {
+	information, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) || err == nil && !information.IsDir() {
 		return Recorded{}, ErrNoRun
+	}
+	directory, err := os.OpenRoot(path)
+	if err != nil {
+		return Recorded{}, unreadable(path, UnreadableRecord)
+	}
+	defer func() { _ = directory.Close() }()
+	recorded, reason, err := loadRecorded(directory, id, deploymentName)
+	if reason != "" {
+		err = unreadable(path, reason)
+	} else if recorded.StagesError != nil || recorded.EvidenceError != nil {
+		if _, missing := os.Lstat(path); errors.Is(missing, os.ErrNotExist) {
+			err = ErrNoRun
+		}
 	}
 	return recorded, err
 }
 
-func loadRecorded(runsRoot, id, deploymentName string) (Recorded, error) {
-	root, err := security.ResolveContained(runsRoot, id)
+// unreadable gives the reason, unless the run disappeared meanwhile.
+func unreadable(path, reason string) error {
+	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+		return ErrNoRun
+	}
+	return &UnreadableError{reason}
+}
+
+func loadRecorded(directory *os.Root, id, deploymentName string) (recorded Recorded, reason string, err error) {
+	contents, err := readRecord(directory, "plan-record.json", maxRecordBytes)
+	if errors.Is(err, os.ErrNotExist) {
+		return Recorded{}, UnreadablePlan, nil
+	}
 	if err != nil {
-		return Recorded{}, ErrNoRun
+		return Recorded{}, UnreadableRecord, nil
 	}
-	name, err := recordedDeployment(root)
-	if err != nil {
-		return Recorded{}, err
+	// The name counts also in a record that a newer ainfra version wrote.
+	var binding struct {
+		Deployment struct{ Name string }
 	}
-	if name != "" && name != deploymentName {
-		return Recorded{}, ErrOtherDeployment
+	if json.Unmarshal(contents, &binding) == nil && binding.Deployment.Name != "" &&
+		binding.Deployment.Name != deploymentName {
+		return Recorded{}, "", ErrOtherDeployment
 	}
-	if _, err := os.Lstat(filepath.Join(root, "run.json")); errors.Is(err, os.ErrNotExist) {
-		return Recorded{}, &UnreadableError{UnreadablePlan}
+	if _, err := directory.Lstat("run.json"); errors.Is(err, os.ErrNotExist) {
+		return Recorded{}, UnreadablePlan, nil
 	}
-	var recorded Recorded
-	if err := recorded.readRecords(root, id); err != nil {
-		return Recorded{}, &UnreadableError{UnreadableRecord}
+	if err := recorded.readRecords(directory, id); err != nil {
+		return Recorded{}, UnreadableRecord, nil
 	}
-	recorded.Stages, recorded.StagesError = recordedStages(root)
-	manifest, files, err := BuildEvidenceManifest(root)
+	recorded.Stages, recorded.StagesError = recordedStages(directory)
+	manifest, files, err := BuildEvidenceManifest(directory.Name())
 	sum := sha256.Sum256(manifest)
 	recorded.EvidenceFiles, recorded.EvidenceDigest = files, "sha256:"+hex.EncodeToString(sum[:])
 	recorded.EvidenceError = err
-	return recorded, nil
+	return recorded, "", nil
 }
 
-// recordedDeployment reads only the name, also from a record that a newer
-// ainfra version wrote. The name is empty when the record does not reveal it.
-func recordedDeployment(root string) (string, error) {
-	directory, err := os.OpenRoot(root)
+const maxRecordBytes = 1 << 20
+
+func readRecord(directory *os.Root, name string, limit int64) ([]byte, error) {
+	information, err := directory.Lstat(name)
 	if err != nil {
-		return "", ErrNoRun
+		return nil, err
 	}
-	contents, readErr := directory.ReadFile("plan-record.json")
-	if err := errors.Join(readErr, directory.Close()); errors.Is(err, os.ErrNotExist) {
-		return "", &UnreadableError{UnreadablePlan}
-	} else if err != nil {
-		return "", &UnreadableError{UnreadableRecord}
+	if !information.Mode().IsRegular() || information.Size() > limit {
+		return nil, errors.New("the record is not a regular file of a supported size")
 	}
-	var record struct {
-		Deployment struct{ Name string }
+	contents, err := directory.ReadFile(name)
+	if err != nil {
+		return nil, err
 	}
-	if json.Unmarshal(contents, &record) != nil {
-		return "", nil
+	if !utf8.Valid(contents) {
+		return nil, errors.New("the record is not valid UTF-8")
 	}
-	return record.Deployment.Name, nil
+	return contents, nil
 }
 
-func (recorded *Recorded) readRecords(root, id string) error {
-	if err := readStrictJSON(root, "plan-record.json", &recorded.Record); err != nil {
+func decodeRecord(directory *os.Root, name string, target any) error {
+	contents, err := readRecord(directory, name, maxRecordBytes)
+	if err != nil {
+		return err
+	}
+	return inventory.DecodeClosed(contents, target)
+}
+
+// decodeLines decodes an optional file with one JSON object on each line.
+func decodeLines[Record any](directory *os.Root, name string) ([]Record, error) {
+	contents, err := readRecord(directory, name, maxEventBytes)
+	if errors.Is(err, os.ErrNotExist) || err == nil && len(contents) == 0 {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var records []Record
+	for _, line := range bytes.Split(bytes.TrimSuffix(contents, []byte{'\n'}), []byte{'\n'}) {
+		var record Record
+		if err := inventory.DecodeClosed(line, &record); err != nil {
+			return nil, err
+		}
+		records = append(records, record)
+	}
+	return records, nil
+}
+
+func (recorded *Recorded) readRecords(directory *os.Root, id string) error {
+	if err := decodeRecord(directory, "plan-record.json", &recorded.Record); err != nil {
 		return err
 	}
 	record := recorded.Record
@@ -137,36 +187,52 @@ func (recorded *Recorded) readRecords(root, id string) error {
 		return errors.New("the plan record is not supported")
 	}
 	var run RunRecord
-	if err := readStrictJSON(root, "run.json", &run); err != nil {
+	if err := decodeRecord(directory, "run.json", &run); err != nil {
 		return err
 	}
 	if run.SchemaVersion != 1 || run.RunID != id || run.Operation != "plan" || run.State != "succeeded" {
 		return errors.New("the run record is not supported")
 	}
-	if err := readStrictJSON(root, record.Plan.SummaryPath, &recorded.Summary); err != nil {
+	if err := decodeRecord(directory, record.Plan.SummaryPath, &recorded.Summary); err != nil {
 		return err
 	}
 	var err error
 	if recorded.PlannedAt, err = time.Parse(time.RFC3339, run.CreatedAt); err != nil {
 		return err
 	}
-	if recorded.RecordDigest, err = digestFile(filepath.Join(root, "plan-record.json")); err != nil {
+	if recorded.RecordDigest, err = digestFile(filepath.Join(directory.Name(), "plan-record.json")); err != nil {
 		return err
 	}
 	// A missing or changed plan is a fact worth reporting, not an error.
-	digest, err := digestFile(filepath.Join(root, record.Plan.Path))
+	digest, err := digestFile(filepath.Join(directory.Name(), record.Plan.Path))
 	recorded.PlanUnchanged = err == nil && digest == record.Plan.Digest
-	if recorded.Authorizations, err = readAuthorizations(root); err != nil {
-		return err
-	}
-	for _, approval := range recorded.Authorizations {
-		destroys := approval.Operation == "destroy"
-		if approval.SchemaVersion != 1 || approval.PlanID != id || approval.PlanDigest != record.Plan.Digest ||
-			destroys != (record.Intent == "destroy") {
-			return errors.New("an approval belongs to another plan")
+	recorded.Authorizations, err = recordedApprovals(directory, record)
+	return err
+}
+
+// recordedApprovals returns the approvals that belong to exactly this plan.
+func recordedApprovals(directory *os.Root, record PlanRecord) ([]AuthorizationRecord, error) {
+	var approvals []AuthorizationRecord
+	for _, file := range []struct{ name, operation, intent string }{
+		{"authorization.json", record.Intent, record.Intent},
+		{"authorization-deploy.json", "deploy", "apply"},
+		{"authorization-configure.json", "configure", "apply"},
+	} {
+		var approval AuthorizationRecord
+		err := decodeRecord(directory, file.name, &approval)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
 		}
+		if err != nil {
+			return nil, err
+		}
+		if approval.SchemaVersion != 1 || approval.PlanID != record.RunID || approval.PlanDigest != record.Plan.Digest ||
+			approval.Operation != file.operation || record.Intent != file.intent {
+			return nil, errors.New("an approval belongs to another plan")
+		}
+		approvals = append(approvals, approval)
 	}
-	return nil
+	return approvals, nil
 }
 
 var (
@@ -175,14 +241,22 @@ var (
 )
 
 // recordedStages joins the events of each execution with its tools.
-func recordedStages(root string) ([]RecordedStage, error) {
-	events, err := ReadEvents(root)
+func recordedStages(directory *os.Root) ([]RecordedStage, error) {
+	events, err := decodeLines[ExecutionEvent](directory, "events.jsonl")
 	if err != nil {
 		return nil, err
 	}
-	records, err := ReadStages(root)
+	records, err := decodeLines[StageRecord](directory, stagesFile)
 	if err != nil {
 		return nil, err
+	}
+	for _, record := range records {
+		_, startErr := time.Parse(time.RFC3339Nano, record.StartedAt)
+		_, endErr := time.Parse(time.RFC3339Nano, record.FinishedAt)
+		if startErr != nil || endErr != nil || record.SchemaVersion != 1 ||
+			!slices.Contains(recordedOperations, record.Operation) || !slices.Contains(recordedStates[1:4], record.State) {
+			return nil, errors.New("the tools of a stage have an unsupported value")
+		}
 	}
 	stages := []RecordedStage{}
 	last := map[string]int{}
@@ -191,7 +265,7 @@ func recordedStages(root string) ([]RecordedStage, error) {
 		if err != nil {
 			return nil, err
 		}
-		if !slices.Contains(recordedOperations, event.Operation) || !slices.Contains(recordedStates, event.State) {
+		if event.SchemaVersion != 1 || !slices.Contains(recordedOperations, event.Operation) || !slices.Contains(recordedStates, event.State) {
 			return nil, errors.New("an event has an unsupported value")
 		}
 		index, seen := last[event.Operation]

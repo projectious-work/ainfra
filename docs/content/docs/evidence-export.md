@@ -80,7 +80,7 @@ line.
 | Reason | Meaning |
 |---|---|
 | `incomplete-plan` | Planning failed, was interrupted, or still runs. The run could belong to another deployment. |
-| `invalid-record` | A record is damaged, or another ainfra version wrote it. |
+| `invalid-record` | The run cannot be opened, a record is damaged, or another ainfra version wrote it. |
 | `invalid-events` | The record of the stages is damaged. |
 | `invalid-evidence` | The files cannot be listed, for example because of a symbolic link. |
 
@@ -88,7 +88,10 @@ line.
 other machines are missing. Nobody can see in an export that a run was deleted
 before. ainfra finds runs by the name of the deployment: after you rename it,
 earlier runs are missing without a hint, and two deployments with the same name
-appear together. Approved writes without a run, such as template locks, are not included.
+appear together. ainfra ignores everything in the run storage that is not a
+directory with the name it gave a run, for example a link to a run that you
+moved elsewhere. Approved writes without a run, such as template locks, are not
+included.
 
 ## Sign
 
@@ -162,7 +165,8 @@ find . -type f -not -path './workspace/*' -not -path './handover/*' \
 ```
 
 An input whose name starts with a dot is not part of this digest; its own digest
-is in `inputs`. The digest also changes when you run a later stage of the same run, for example
+is in `inputs`. The digest also changes when you run a later stage of the same
+run, for example
 `ainfra output`.
 
 ## Agents

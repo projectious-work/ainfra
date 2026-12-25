@@ -161,11 +161,12 @@ func collectEvidence(ctx context.Context, deployment project.Deployment, runsRoo
 		ExportedAt: handover.Timestamp(now()), Exporter: handover.Tool(exporter),
 		Selection: evidenceexport.SelectionSelected, Runs: []evidenceexport.Run{},
 		UnreadableRuns: []evidenceexport.UnreadableRun{}}
+	stored, err := runIDs(runsRoot)
+	if err != nil {
+		return statement, err
+	}
 	if len(selected) == 0 {
-		predicate.Selection = evidenceexport.SelectionAll
-		if ids, err = runIDs(runsRoot); err != nil {
-			return statement, err
-		}
+		predicate.Selection, ids = evidenceexport.SelectionAll, stored
 	}
 	for _, id := range ids {
 		if err := ctx.Err(); err != nil {
