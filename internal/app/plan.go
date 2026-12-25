@@ -171,6 +171,8 @@ type PlanHostOptions struct {
 	// leave no evidence about their tools.
 	AinfraVersion string
 	deploy        *deployStages
+	// approvedPlan is the digest that an MCP approval binds.
+	approvedPlan string
 }
 
 // Plan resolves trusted inputs and creates a saved, never-applied plan.
