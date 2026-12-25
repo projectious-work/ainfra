@@ -2,7 +2,8 @@
 
 The first beta no longer needs a paid run at the real provider. A simulated
 provider API and local containers replace it. The paid run moves to the first
-stable release, so that regular testing costs nothing.
+stable release, so that regular testing costs nothing. The interface catalog
+now also lists what Phases 10 and 11 made observable.
 
 - **Added:** `AINFRA-MCP-024`
 - **Changed:** none; `AINFRA-MCP-015` keeps its text
@@ -15,3 +16,4 @@ stable release, so that regular testing costs nothing.
 | `15-mcp-server-mode.md` | `AINFRA-MCP-024`; completion of Phase 10 refers to it |
 | `journeys.md` | Journey 20: what is repeated before beta and before stable |
 | `requirements.md` | Number of `AINFRA-MCP` requirements |
+| `interfaces.toml` | Seven MCP tools, four MCP resources, and five diagnostics that v1 did not list |

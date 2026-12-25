@@ -22,7 +22,8 @@ codes = [
   "AINFRA-E2602", "AINFRA-E2604", "AINFRA-E3001", "AINFRA-E3002",
   "AINFRA-E3004", "AINFRA-E4001", "AINFRA-E4002", "AINFRA-E4101",
   "AINFRA-E4201", "AINFRA-E4301", "AINFRA-E4402", "AINFRA-E4501",
-  "AINFRA-E4601", "AINFRA-E5001",
+  "AINFRA-E4601", "AINFRA-E4602", "AINFRA-E4603", "AINFRA-E5001",
+  "AINFRA-E5101", "AINFRA-E5201", "AINFRA-E5202",
 ]
 
 [[command]]
@@ -229,6 +230,34 @@ capability = "destruction"
 name = "ainfra.guide"
 capability = "read-only"
 
+[[mcp_tool]]
+name = "ainfra.operation.inspect"
+capability = "read-only"
+
+[[mcp_tool]]
+name = "ainfra.plan.explain"
+capability = "read-only"
+
+[[mcp_tool]]
+name = "ainfra.authoring.inspect"
+capability = "authoring"
+
+[[mcp_tool]]
+name = "ainfra.authoring.read"
+capability = "authoring"
+
+[[mcp_tool]]
+name = "ainfra.authoring.plan"
+capability = "authoring"
+
+[[mcp_tool]]
+name = "ainfra.authoring.validate"
+capability = "authoring"
+
+[[mcp_tool]]
+name = "ainfra.authoring.write"
+capability = "authoring"
+
 [[mcp_resource]]
 uri = "ainfra://contracts/v1"
 content = "Catalog of published contracts."
@@ -240,6 +269,22 @@ content = "One published JSON Schema."
 [[mcp_resource]]
 uri = "ainfra://guides/v1/{topic}"
 content = "Version-matched how-to guidance."
+
+[[mcp_resource]]
+uri = "ainfra://examples/v1/minimal"
+content = "Minimal native template and deployment example."
+
+[[mcp_resource]]
+uri = "ainfra://tools/v1"
+content = "Side effect, required capability, and approval requirement of every tool."
+
+[[mcp_resource]]
+uri = "ainfra://operations/v1/{id}"
+content = "Sanitized state, approvals, and recovery requirement of one operation."
+
+[[mcp_resource]]
+uri = "ainfra://plans/v1/{id}"
+content = "Sanitized facts of one saved plan; no substitute for its review."
 
 [[document]]
 schema = "schemas/ainfra.schema.json"
