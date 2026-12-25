@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -81,11 +82,34 @@ func (check policyCheck) input(t *testing.T) policyInput {
 			t.Errorf("the input contains the value %q", value)
 		}
 	}
+	valid(t, "policy-input.schema.json", string(contents))
 	var input policyInput
 	if err := json.Unmarshal(contents, &input); err != nil {
 		t.Fatal(err)
 	}
 	return input
+}
+
+// valid checks documents against a published schema.
+func valid(t *testing.T, schema string, documents ...string) {
+	t.Helper()
+	program, err := filepath.Abs("../../.venv/bin/check-jsonschema")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(program); err != nil {
+		t.Log("check-jsonschema is not installed; skipping the schemas")
+		return
+	}
+	arguments := []string{"--schemafile", "../../docs/specs/policy-checks/v1/schemas/" + schema}
+	for index, document := range documents {
+		path := filepath.Join(t.TempDir(), fmt.Sprintf("%d.json", index))
+		write(t, path, document)
+		arguments = append(arguments, path)
+	}
+	if output, err := exec.Command(program, arguments...).CombinedOutput(); err != nil {
+		t.Errorf("%s: %v\n%s", schema, err, output)
+	}
 }
 
 // refused requires an exit code and exactly the given diagnostic codes.
@@ -170,9 +194,11 @@ func TestPolicyChecksDecideAtEveryGate(t *testing.T) {
 	if applied.Gate != "apply" || len(applied.Plan.Resources) != len(planned.Plan.Resources) {
 		t.Errorf("input of the gate apply: %+v", applied)
 	}
-	if lines := strings.Count(d.artifact(t, run, "policy.jsonl"), "\n"); lines != 4 {
-		t.Errorf("the run has %d evidence lines, want 4", lines)
+	lines := strings.Split(strings.TrimSpace(d.artifact(t, run, "policy.jsonl")), "\n")
+	if len(lines) != 4 {
+		t.Errorf("the run has %d evidence lines, want 4", len(lines))
 	}
+	valid(t, "policy-evidence.schema.json", lines...)
 
 	check.answer(t, policyDeny)
 	before := d.runs(t)
