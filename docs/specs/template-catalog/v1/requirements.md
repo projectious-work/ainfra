@@ -80,7 +80,7 @@ The *policy* belongs to the consumer of a catalog.
   create nothing. Without it, the catalog is unsigned, and the result MUST say
   so.
 - **TCA-026:** The setting names an entry of `credentialProfiles`. ainfra MUST
-  obtain and check the key as `deployment-credentials@v1` defines for that
+  obtain and check the key as `deployment-credentials@v2` defines for that
   profile, only after every other check passed, keep it only in memory, and
   never pass it to another program. A dynamic secret, or a value that is not one
   PEM block `PRIVATE KEY` with an Ed25519 key in PKCS #8, MUST be refused with
