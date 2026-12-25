@@ -82,6 +82,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   looked below the deployment, where ainfra stores no runs, and always
   reported that nothing was retained. It also warns when the latest run has no
   conclusive outcome.
+- `ainfra template lock` and `ainfra template update` no longer crash for Git
+  sources when `git init` prints a message.
 - The release checks scan all commits since the previous release for secrets.
   A specification tag had shortened the range.
 - Release binaries are built with the Go version of `go.mod`, also where a newer
