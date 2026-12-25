@@ -1114,7 +1114,7 @@ func failDoctorCause(
 		Reconciliation: "not_available", Component: "configuration",
 		Message: cause.Error(), NextAction: "Correct the configuration and rerun 'ainfra doctor environment'.",
 	}}
-	if len(document.Errors(cause)) > 0 {
+	if located, _ := document.Errors(cause); len(located) > 0 {
 		diagnostics[0].Component = "contract"
 		diagnostics[0].NextAction = "Correct the file and rerun the command."
 		diagnostics, _, _ = app.FailureDiagnostics(cause, diagnostics[0])

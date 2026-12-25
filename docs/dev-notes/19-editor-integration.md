@@ -21,14 +21,32 @@ stays `idea` until then (`RMP-017`).
 
 - The editor server runs the doctor command in its own process and reads its
   JSON result. Both can therefore never differ.
-- Positions come from the YAML parser and from a second read of the file into
-  nodes. The validation rules and their codes are unchanged.
+- Positions come from the nodes of the YAML parser. The parser names the start
+  of an unfinished block for a syntax error, so ainfra looks for the longest
+  valid beginning of the file instead. Rules and codes are unchanged.
 - `ainfra help` did not list `--config` and `--project`, although the commands
   accept them. Completion needs them, so help now lists them.
 - A refused `ainfra doctor all` reported the scope `all`, which the published
   schema does not know. It now reports `deployment`.
 - `helpResult` now lists the topics `target` and `mcp`, whose absence phase 13
   recorded as a deviation.
+
+## 2026-12-25 Independent review
+
+A reviewer without the reasoning of the author checked the draft and the code
+and reported 11 findings. All were corrected, in the specification, the code,
+or both. The most important ones:
+
+- A refused file hid other causes, such as a credential that was not revoked
+  (`TestPositionsKeepTheOtherCauses`).
+- A repeated field hid later mistakes, and syntax errors named a wrong line
+  (`TestDecodeFindsEveryFieldProblem`, new cases in the specification).
+- Findings of a removed workspace folder stayed in the editor
+  (`TestEditorServerStaysInsideTheWorkspace`).
+- Many mistakes in one file made the server slow
+  (`TestDecodeLimitsTheWork`).
+
+The corrections had no second review yet.
 
 ## 2026-12-25 Manual check of the editors
 

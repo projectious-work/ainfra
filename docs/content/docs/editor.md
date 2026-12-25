@@ -74,7 +74,8 @@ the folder that is open in the editor. It shows the same findings as
 `ainfra doctor template` or `ainfra doctor deployment`.
 
 The server only reads. It starts no OpenTofu or Ansible and uses no
-credentials. It checks what is saved, not what you are typing.
+credentials. For a deployment with a SOPS profile, it asks your `sops` for its
+version, as doctor does. It checks what is saved, not what you are typing.
 
 ### Neovim
 
@@ -111,8 +112,8 @@ terminal of VS Code opens a position such as `ainfra.yaml:5:3` with a click.
 
 `ainfra doctor template DIRECTORY --format json` gives every finding a stable
 `code`. A problem inside a file also has `path`, `line`, and `column`, counted
-from 1. `column` counts Unicode characters and is missing when the YAML parser
-does not report it.
+from 1. `column` counts Unicode characters and is missing when the YAML syntax
+itself is wrong.
 
 ```json
 {
@@ -127,7 +128,7 @@ does not report it.
 ```
 
 When a file has unknown fields, repeated fields, or values of a wrong type,
-`diagnostics` contains all of them. Other problems appear one after the other.
+`diagnostics` contains all of them, up to 100. Other problems appear one after the other.
 
 ## Shell completion
 

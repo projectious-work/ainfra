@@ -138,8 +138,8 @@ func FailureDiagnostics(err error, base diagnostic.Diagnostic) ([]diagnostic.Dia
 		base.Code, base.Message, base.NextAction = refused.Code, refused.Message, refused.Next()
 		return []diagnostic.Diagnostic{base}, refused.ExitCode(), false
 	}
-	if located := document.Errors(err); len(located) > 0 {
-		return positionedDiagnostics(located, base)
+	if located, others := document.Errors(err); len(located) > 0 {
+		return positionedDiagnostics(located, others, base)
 	}
 	failures, other := credential.Failures(err)
 	diagnostics := make([]diagnostic.Diagnostic, 0, len(failures)+1)
@@ -156,11 +156,14 @@ func FailureDiagnostics(err error, base diagnostic.Diagnostic) ([]diagnostic.Dia
 	return diagnostics, exit, len(diagnostics) > len(failures)
 }
 
-// positionedDiagnostics reports every problem of a refused file at its place.
-func positionedDiagnostics(located []*document.Error, base diagnostic.Diagnostic) ([]diagnostic.Diagnostic, int, bool) {
-	diagnostics := make([]diagnostic.Diagnostic, len(located))
+// positionedDiagnostics reports every problem of a refused file at its place,
+// and then the causes that have none.
+func positionedDiagnostics(located []*document.Error, others []error, base diagnostic.Diagnostic) (
+	[]diagnostic.Diagnostic, int, bool,
+) {
+	diagnostics := make([]diagnostic.Diagnostic, 0, len(located))
 	exit, baseApplies := 0, false
-	for index, problem := range located {
+	for _, problem := range located {
 		value := base
 		value.Path, value.Line, value.Column = problem.Path, problem.Line, problem.Column
 		value.Message = problem.Cause.Error()
@@ -170,7 +173,13 @@ func positionedDiagnostics(located []*document.Error, base diagnostic.Diagnostic
 		} else {
 			baseApplies = true
 		}
-		diagnostics[index] = value
+		diagnostics = append(diagnostics, value)
+	}
+	for _, other := range others {
+		base.Message = other.Error()
+		values, otherExit, otherApplies := FailureDiagnostics(other, base)
+		diagnostics = append(diagnostics, values...)
+		exit, baseApplies = max(exit, otherExit), baseApplies || otherApplies
 	}
 	return diagnostics, exit, baseApplies
 }

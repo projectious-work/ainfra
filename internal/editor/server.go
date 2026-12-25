@@ -36,6 +36,8 @@ type server struct {
 	initialized bool
 	shutdown    bool
 	folders     []string
+	// bounded stays true when the last workspace folder is removed.
+	bounded bool
 	// uris keeps the spelling that the editor uses for a file.
 	uris map[string]string
 	// findings holds the last check of each directory by file.
@@ -176,12 +178,14 @@ func (session *server) initialize(parameters json.RawMessage) error {
 	return nil
 }
 
+// addFolders keeps the session bounded once it had a workspace folder.
 func (session *server) addFolders(folders []folder) {
 	for _, added := range folders {
 		if path, ok := filePath(added.URI); ok && !slices.Contains(session.folders, path) {
 			session.folders = append(session.folders, path)
 		}
 	}
+	session.bounded = session.bounded || len(folders) > 0
 }
 
 func (session *server) notification(received message) error {
@@ -217,6 +221,32 @@ func (session *server) notification(received message) error {
 			}
 		}
 		session.addFolders(value.Event.Added)
+		return session.forgetOutside()
+	}
+	return nil
+}
+
+// forgetOutside removes the findings of directories that no workspace folder
+// contains any more.
+func (session *server) forgetOutside() error {
+	if !session.bounded {
+		return nil
+	}
+	var paths []string
+	for directory, files := range session.findings {
+		if slices.ContainsFunc(session.folders, func(folder string) bool { return inside(folder, directory) }) {
+			continue
+		}
+		for path := range files {
+			paths = append(paths, path)
+		}
+		delete(session.findings, directory)
+	}
+	slices.Sort(paths)
+	for _, path := range slices.Compact(paths) {
+		if err := session.publish(path); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -277,7 +307,7 @@ func (session *server) contract(path string) (directory, kind string) {
 		}
 	}
 	if boundary == "" {
-		if len(session.folders) > 0 {
+		if session.bounded {
 			return "", ""
 		}
 		boundary = directory
@@ -301,7 +331,7 @@ func inside(directory, path string) bool {
 
 func (session *server) checkDirectory(directory string) error {
 	manifest, kind := contractIn(directory)
-	files := map[string][]lspDiagnostic{}
+	files, lines := map[string][]lspDiagnostic{}, map[string][][]byte{}
 	if kind != "" {
 		findings, err := session.options.Check(kind, directory)
 		if err != nil {
@@ -316,7 +346,10 @@ func (session *server) checkDirectory(directory string) error {
 			if path == "" {
 				path, finding.Line = manifest, 0
 			}
-			files[path] = append(files[path], convert(path, finding))
+			if _, read := lines[path]; !read && finding.Line > 0 {
+				lines[path] = readLines(path)
+			}
+			files[path] = append(files[path], convert(lines[path], finding))
 		}
 	}
 	changed := map[string]bool{}

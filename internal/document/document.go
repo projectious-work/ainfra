@@ -7,20 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"regexp"
 	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
 
-var (
-	linePattern    = regexp.MustCompile(`(?s)^(?:yaml: )?line ([0-9]+): (.+)$`)
-	unknownPattern = regexp.MustCompile(`^field (.+) not found in type \S+$`)
-)
-
-// Error is a problem at one position of a file. Column is 0 when the parser
-// does not report it.
+// Error is a problem at one position of a file. Column is 0 for a problem of
+// the YAML syntax, which has only a line.
 type Error struct {
 	Path   string
 	Line   int
@@ -37,83 +31,97 @@ func (failure *Error) Error() string {
 // Unwrap returns the cause, which can carry its own diagnostic code.
 func (failure *Error) Unwrap() error { return failure.Cause }
 
-// Errors returns every positioned problem in an error tree, in order.
-func Errors(err error) []*Error {
-	if failure, ok := err.(*Error); ok { //nolint:errorlint // the tree is walked explicitly
-		return []*Error{failure}
+// Errors returns every positioned problem in an error tree, in order, and the
+// remaining causes, which have no position.
+func Errors(err error) (located []*Error, others []error) {
+	if err == nil {
+		return nil, nil
 	}
-	var found []*Error
+	if failure, ok := err.(*Error); ok { //nolint:errorlint // the tree is walked explicitly
+		return []*Error{failure}, nil
+	}
 	switch wrapped := err.(type) { //nolint:errorlint // the tree is walked explicitly
 	case interface{ Unwrap() []error }:
 		for _, child := range wrapped.Unwrap() {
-			found = append(found, Errors(child)...)
+			found, rest := Errors(child)
+			located, others = append(located, found...), append(others, rest...)
+		}
+		if len(located) > 0 {
+			return located, others
 		}
 	case interface{ Unwrap() error }:
-		found = Errors(wrapped.Unwrap())
+		if found, rest := Errors(wrapped.Unwrap()); len(found) > 0 {
+			return found, rest
+		}
 	}
-	return found
+	return nil, []error{err}
 }
 
 // File is one decoded file.
 type File struct {
-	path string
-	root *yaml.Node
+	path     string
+	contents []byte
+	root     *yaml.Node
 }
 
-// Decode reads exactly one YAML document into value. It refuses unknown and
-// repeated fields and reports all of them. name describes the file in errors.
+// Decode reads exactly one YAML document into value, a pointer to a struct. It
+// refuses unknown and repeated fields and reports all of them in the order of
+// the file. name describes the file in errors.
 func Decode(path, name string, contents []byte, value any) (File, error) {
-	file := File{path: path}
+	file := File{path: path, contents: contents}
+	documents, err := parse(contents)
+	if err != nil {
+		return file, fmt.Errorf("parse %s: %w", name, &Error{Path: path, Line: syntaxLine(contents, err),
+			Cause: errors.New(syntaxMessage(err))})
+	}
+	if len(documents) == 0 {
+		return file, fmt.Errorf("parse %s: %w", name,
+			&Error{Path: path, Line: 1, Column: 1, Cause: errors.New("the file is empty")})
+	}
+	if len(documents) > 1 {
+		return file, file.at(documents[1], fmt.Errorf("%s must contain exactly one document", name))
+	}
+	if len(documents[0].Content) == 1 {
+		file.root = documents[0].Content[0]
+	}
+	if problems := Fields(file.root, value); len(problems) > 0 {
+		failures := make([]error, len(problems))
+		for index, problem := range problems {
+			failures[index] = file.at(problem.Node, errors.New(problem.Message))
+		}
+		return file, fmt.Errorf("parse %s: %w", name, errors.Join(failures...))
+	}
 	decoder := yaml.NewDecoder(bytes.NewReader(contents))
 	decoder.KnownFields(true)
 	if err := decoder.Decode(value); err != nil {
-		if errors.Is(err, io.EOF) {
-			err = errors.New("the file is empty")
-		}
-		return file, fmt.Errorf("parse %s: %w", name, file.parserErrors(err))
-	}
-	var trailing yaml.Node
-	if err := decoder.Decode(&trailing); err == nil {
-		return file, &Error{Path: path, Line: max(trailing.Line, 1), Column: trailing.Column,
-			Cause: fmt.Errorf("%s must contain exactly one document", name)}
-	} else if !errors.Is(err, io.EOF) {
-		return file, fmt.Errorf("parse trailing %s: %w", name, file.parserErrors(err))
-	}
-	var root yaml.Node
-	if err := yaml.Unmarshal(contents, &root); err != nil {
-		return file, fmt.Errorf("parse %s: %w", name, file.parserErrors(err))
-	}
-	if len(root.Content) == 1 {
-		file.root = root.Content[0]
+		// The message of the decoder would quote values of the file.
+		return file, fmt.Errorf("parse %s: %w", name, file.at(file.root, errors.New("a value has the wrong type")))
 	}
 	return file, nil
 }
 
-func (file File) parserErrors(err error) error {
-	messages := []string{err.Error()}
-	var typeError *yaml.TypeError
-	if errors.As(err, &typeError) {
-		messages = typeError.Errors
-	}
-	failures := make([]error, len(messages))
-	for index, message := range messages {
-		failure := &Error{Path: file.path, Line: 1}
-		if match := linePattern.FindStringSubmatch(message); match != nil {
-			if line, parseErr := strconv.Atoi(match[1]); parseErr == nil && line > 0 {
-				failure.Line = line
-			}
-			message = match[2]
+func parse(contents []byte) ([]*yaml.Node, error) {
+	decoder := yaml.NewDecoder(bytes.NewReader(contents))
+	var documents []*yaml.Node
+	for {
+		var next yaml.Node
+		err := decoder.Decode(&next)
+		if errors.Is(err, io.EOF) {
+			return documents, nil
 		}
-		if match := unknownPattern.FindStringSubmatch(message); match != nil {
-			message = fmt.Sprintf("unknown field %q", match[1])
+		if err != nil {
+			return nil, err
 		}
-		failure.Cause = errors.New(strings.TrimPrefix(message, "yaml: "))
-		failures[index] = failure
+		documents = append(documents, &next)
 	}
-	if len(failures) == 1 {
-		return failures[0]
+}
+
+func (file File) at(node *yaml.Node, err error) *Error {
+	failure := &Error{Path: file.path, Line: 1, Column: 1, Cause: err}
+	if node != nil && node.Line > 0 {
+		failure.Line, failure.Column = physical(file.contents, node.Line, node.Column)
 	}
-	return errors.Join(failures...)
+	return failure
 }
 
 // At adds the position of a field to err. Field names are separated by dots,
@@ -123,31 +131,28 @@ func (file File) At(field string, err error) error {
 	if err == nil {
 		return nil
 	}
-	if len(Errors(err)) > 0 {
+	if located, _ := Errors(err); len(located) > 0 {
 		return err
 	}
-	failure := &Error{Path: file.path, Line: 1, Column: 1, Cause: err}
-	var positioned interface{ Position() (int, int) }
-	if errors.As(err, &positioned) {
-		if line, column := positioned.Position(); line > 0 {
-			failure.Line, failure.Column = line, column
-			return failure
+	if joined, ok := err.(interface{ Unwrap() []error }); ok { //nolint:errorlint // only a direct list is split
+		failures := make([]error, 0, len(joined.Unwrap()))
+		for _, child := range joined.Unwrap() {
+			failures = append(failures, file.At(field, child))
 		}
+		return errors.Join(failures...)
 	}
-	if node := find(file.root, strings.Split(field, ".")); node != nil {
-		failure.Line, failure.Column = node.Line, node.Column
+	var positioned interface{ Node() *yaml.Node }
+	if errors.As(err, &positioned) && positioned.Node() != nil {
+		return file.at(positioned.Node(), err)
 	}
-	return failure
+	return file.at(Find(file.root, strings.Split(field, ".")...), err)
 }
 
-// find returns the value of a field, the key of its nearest parent, or nil.
-func find(node *yaml.Node, field []string) *yaml.Node {
+// Find returns the value of a field, the key of its nearest parent, or nil.
+func Find(node *yaml.Node, field ...string) *yaml.Node {
 	var key *yaml.Node
 	for _, name := range field {
-		if node != nil && node.Kind == yaml.AliasNode {
-			node = node.Alias
-		}
-		next, nextKey := child(node, name)
+		next, nextKey := child(node, name, 0)
 		if next == nil {
 			return key
 		}
@@ -156,17 +161,32 @@ func find(node *yaml.Node, field []string) *yaml.Node {
 	return node
 }
 
-func child(node *yaml.Node, name string) (value, key *yaml.Node) {
-	if node == nil {
+// child follows aliases and merge keys. The depth ends reference cycles.
+func child(node *yaml.Node, name string, depth int) (value, key *yaml.Node) {
+	if node == nil || depth > 20 {
 		return nil, nil
 	}
 	switch node.Kind {
+	case yaml.AliasNode:
+		return child(node.Alias, name, depth+1)
 	case yaml.MappingNode:
+		var merged *yaml.Node
 		for index := 0; index+1 < len(node.Content); index += 2 {
-			if node.Content[index].Value == name {
+			if node.Content[index].Tag == mergeTag {
+				merged = node.Content[index+1]
+			} else if node.Content[index].Value == name {
 				return node.Content[index+1], node.Content[index]
 			}
 		}
+		if merged != nil && merged.Kind == yaml.SequenceNode {
+			for _, entry := range merged.Content {
+				if value, key = child(entry, name, depth+1); value != nil {
+					return value, key
+				}
+			}
+			return nil, nil
+		}
+		return child(merged, name, depth+1)
 	case yaml.SequenceNode:
 		if index, err := strconv.Atoi(name); err == nil && index >= 0 && index < len(node.Content) {
 			return node.Content[index], node.Content[index]

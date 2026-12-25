@@ -90,7 +90,7 @@ func writeFile(t *testing.T, path, contents string) {
 }
 
 func TestDoctorNamesThePositionOfEveryCase(t *testing.T) {
-	cases := regexp.MustCompile(`(?m)^file = "(.+)"\nkind = "(.+)"\npositions = \[(.+)\]$`).
+	cases := regexp.MustCompile(`(?m)^file = "(.+)"\nkind = "(.+)"\npositions = \[(.+)\]\ncode = "(.+)"\nexit = (\d)$`).
 		FindAllStringSubmatch(readFile(t, filepath.Join(editorSpecification, "interfaces.toml")), -1)
 	fixtures, err := filepath.Glob(filepath.Join(editorSpecification, "fixtures/manifests/*"))
 	if err != nil || len(cases) != len(fixtures) {
@@ -112,8 +112,8 @@ func TestDoctorNamesThePositionOfEveryCase(t *testing.T) {
 			}
 			var positions, texts []string
 			for _, value := range envelope.Diagnostics {
-				if value.Path != manifest {
-					t.Fatalf("path = %q", value.Path)
+				if value.Path != manifest || value.Code != test[4] {
+					t.Fatalf("path = %q, code = %s", value.Path, value.Code)
 				}
 				position := strconv.Itoa(value.Line)
 				if value.Column > 0 {
@@ -126,7 +126,7 @@ func TestDoctorNamesThePositionOfEveryCase(t *testing.T) {
 				t.Fatalf("positions = %s, want %s\n%s", got, test[3], stdout)
 			}
 			_, stderr, textExit := runAinfra(t, nil, "doctor", test[2], directory)
-			if exit == 0 || textExit != exit || !strings.HasPrefix(stderr, strings.Join(texts, "")) {
+			if strconv.Itoa(exit) != test[5] || textExit != exit || !strings.HasPrefix(stderr, strings.Join(texts, "")) {
 				t.Fatalf("text differs (exit %d and %d): %s", exit, textExit, stderr)
 			}
 		})
@@ -205,7 +205,7 @@ func TestShellCompletion(t *testing.T) {
 		"bash": `source "$1"; shift; COMP_WORDS=("$@"); COMP_CWORD=$(($# - 1)); _ainfra; printf '%s\n' "${COMPREPLY[@]}"`,
 		"zsh": `compdef() { :; }; source "$1"; shift
 _describe() { print -rl -- ${${(P)@[-1]}%%:*}; }; compadd() { shift; print -rl -- "$@"; }
-_files() { print -rl -- ${PREFIX}*(N); }
+_files() { print -rl -- ${PREFIX}*(N); }; compset() { PREFIX=${PREFIX#*=}; }
 words=("$@"); CURRENT=$#; PREFIX=${words[-1]}; _ainfra`,
 		"fish": `source $argv[1]; complete -C (string join ' ' -- $argv[2..-1]) | string replace -r '\t.*' ''`,
 	}
@@ -251,6 +251,7 @@ words=("$@"); CURRENT=$#; PREFIX=${words[-1]}; _ainfra`,
 				{words: []string{"--format", "json", "doctor", ""}, want: []string{"template"}, not: []string{"text"}},
 				{words: []string{"plan", "--"}, want: []string{"--destroy", "--config", "--project", "--format"}, not: []string{"--run"}},
 				{words: []string{"plan", "--format", ""}, want: []string{"text", "json"}, not: []string{"--format"}},
+				{words: split(shell, "plan", "--format", "j"), want: []string{map[bool]string{true: "--format=json", false: "json"}[shell == "fish"]}},
 				{words: []string{"logs", "--source", ""}, want: []string{"ainfra", "opentofu", "ansible-runner"}},
 				{words: []string{"plan", "--config", "s"}, want: []string{"settings.yaml"}},
 				{words: []string{"completion", ""}, want: []string{"bash", "zsh", "fish"}},
@@ -275,6 +276,14 @@ words=("$@"); CURRENT=$#; PREFIX=${words[-1]}; _ainfra`,
 	if _, stderr, exit := runAinfra(t, nil, "completion", "powershell"); exit != 2 {
 		t.Fatalf("exit %d: %s", exit, stderr)
 	}
+}
+
+// split returns --option=value in the words that the shell passes on.
+func split(shell, command, option, value string) []string {
+	if shell == "bash" {
+		return []string{command, option, "=", value}
+	}
+	return []string{command, option + "=" + value}
 }
 
 type editorClient struct {
@@ -504,6 +513,16 @@ func TestEditorServerStaysInsideTheWorkspace(t *testing.T) {
 	if !slices.Equal(published, want) {
 		t.Fatalf("published %q", published)
 	}
+	client.quiet()
+	client.send(map[string]any{"method": "workspace/didChangeWorkspaceFolders", "params": map[string]any{
+		"event": map[string]any{"added": []any{}, "removed": []map[string]any{
+			{"uri": "file://" + root, "name": "all"}, {"uri": "file://" + workspace, "name": "test"}}}}})
+	for range want {
+		if update := client.receive().Params; len(update.Diagnostics) != 0 {
+			t.Fatalf("a finding of a removed folder stays: %+v", update)
+		}
+	}
+	client.document("didSave", filepath.Join(root, "deployment", "ainfra.yaml"))
 	client.quiet()
 	client.send(map[string]any{"method": "exit"})
 	client.wait(1)

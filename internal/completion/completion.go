@@ -199,7 +199,17 @@ _ainfra() {
 	fmt.Fprintf(&text, "      %s) option=$word ;;\n", valueNames(options))
 	text.WriteString("      -*) ;;\n      *)\n        case \"$topic $word\" in\n")
 	text.WriteString(transitions(topics, "          "))
-	text.WriteString("        esac\n        ;;\n    esac\n  done\n  if [[ -n $option ]]; then\n    case $option in\n")
+	text.WriteString(`        esac
+        ;;
+    esac
+  done
+  if [[ $PREFIX == --*=* ]]; then
+    option=${PREFIX%%=*}
+    compset -P '*='
+  fi
+  if [[ -n $option ]]; then
+    case $option in
+`)
 	for _, option := range options {
 		switch {
 		case option.Path:

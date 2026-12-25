@@ -29,14 +29,14 @@ type Failure struct {
 	Message string
 	Next    string
 
-	line, column int
+	node *yaml.Node
 }
 
-// Position returns the line and column of the cause in its file, or zeros.
-func (failure *Failure) Position() (line, column int) { return failure.line, failure.column }
+// Node returns the wrong value in its file, or nil.
+func (failure *Failure) Node() *yaml.Node { return failure.node }
 
 func (failure *Failure) at(node *yaml.Node) *Failure {
-	failure.line, failure.column = node.Line, node.Column
+	failure.node = node
 	return failure
 }
 

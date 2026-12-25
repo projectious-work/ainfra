@@ -9,6 +9,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/projectious-work/ainfra/internal/diagnostic"
+	"github.com/projectious-work/ainfra/internal/document"
 )
 
 // findingFile returns the file of a finding as the editor names it, or "" when
@@ -32,7 +33,7 @@ func findingFile(directory, path string) string {
 	return path
 }
 
-func convert(path string, finding diagnostic.Diagnostic) lspDiagnostic {
+func convert(lines [][]byte, finding diagnostic.Diagnostic) lspDiagnostic {
 	result := lspDiagnostic{Severity: 1, Code: finding.Code, Source: "ainfra", Message: finding.Message}
 	if finding.Severity == diagnostic.SeverityWarning {
 		result.Severity = 2
@@ -41,7 +42,11 @@ func convert(path string, finding diagnostic.Diagnostic) lspDiagnostic {
 		result.Message += "\n" + finding.NextAction
 	}
 	if finding.Line > 0 {
-		result.Range = lineRange(readLine(path, finding.Line), finding.Line, finding.Column)
+		text := ""
+		if finding.Line <= len(lines) {
+			text = string(lines[finding.Line-1])
+		}
+		result.Range = lineRange(text, finding.Line, finding.Column)
 	}
 	return result
 }
@@ -64,19 +69,15 @@ func lineRange(text string, line, column int) lspRange {
 		End: lspPosition{Line: line - 1, Character: last}}
 }
 
-func readLine(path string, number int) string {
+func readLines(path string) [][]byte {
 	file, err := os.Open(path) // #nosec G304 -- a regular file of the checked directory.
 	if err != nil {
-		return ""
+		return nil
 	}
 	contents, err := io.ReadAll(io.LimitReader(file, maximumMessage))
 	_ = file.Close()
 	if err != nil {
-		return ""
+		return nil
 	}
-	lines := strings.Split(string(contents), "\n")
-	if number > len(lines) {
-		return ""
-	}
-	return lines[number-1]
+	return document.Lines(contents)
 }

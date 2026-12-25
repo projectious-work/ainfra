@@ -1,6 +1,10 @@
 package command
 
-import "github.com/projectious-work/ainfra/internal/output"
+import (
+	"slices"
+
+	"github.com/projectious-work/ainfra/internal/output"
+)
 
 func helpFor(topic string) (output.Help, bool) {
 	result, found := helpTopics()[topic]
@@ -32,7 +36,7 @@ func helpTopics() map[string]output.Help {
 			Subcommands: []output.HelpNamedItem{}, Arguments: arguments, Options: options(extra...)}
 	}
 
-	return map[string]output.Help{
+	topics := map[string]output.Help{
 		"ainfra": {Topic: "ainfra", Usage: "ainfra <command> [options]",
 			Summary: "Manage native OpenTofu and Ansible infrastructure templates.",
 			Subcommands: []output.HelpNamedItem{
@@ -134,6 +138,13 @@ func helpTopics() map[string]output.Help {
 		"destroy": command("destroy", "ainfra destroy [DEPLOYMENT] --plan RUN_ID [options]", "Apply an exact reviewed destroy plan.", argument("DEPLOYMENT", "Deployment directory or manifest.", false), deploymentOptions(output.HelpOption{Names: []string{"--plan"}, ValueName: "RUN_ID", Summary: "Select the reviewed destroy plan."})...),
 		"version": command("version", "ainfra version [options]", "Show version and build information.", nil),
 	}
+	// The editor server has no result to format.
+	serve := topics["editor.serve"]
+	serve.Options = slices.DeleteFunc(serve.Options, func(option output.HelpOption) bool {
+		return slices.Contains([]string{"--format", "--output-style", "--color"}, option.Names[0])
+	})
+	topics["editor.serve"] = serve
+	return topics
 }
 
 func configOption() output.HelpOption {
