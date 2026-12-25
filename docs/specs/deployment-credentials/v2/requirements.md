@@ -8,9 +8,10 @@ codes, checks, and the OpenBao protocol are defined by
 ## Contract
 
 - **DCRED-001:** The schemas of this version replace the schemas of the same
-  name in `ainfra@v1`. The schemas `config` and `machine-output` also contain
-  the additions of `target-handover@v1` without a change. `apiVersion` stays
-  `ainfra.projectious.work/v1`, and the plan record keeps `schemaVersion: 1`. A document without the new fields stays
+  name in `ainfra@v2`. The schemas `config` and `machine-output` also contain
+  the additions of `target-handover@v1` and `policy-checks@v1` without a
+  change. `apiVersion` stays `ainfra.projectious.work/v1`, and the plan record
+  keeps `schemaVersion: 1`. A document without the new fields stays
   valid and needs no migration.
 - **DCRED-002:** The binary MUST embed these schemas and serve them at the
   existing addresses `ainfra://schemas/v1/NAME`.
@@ -42,7 +43,7 @@ codes, checks, and the OpenBao protocol are defined by
   `TF_TOKEN_*`, `TF_HTTP_USERNAME`, and `TF_HTTP_PASSWORD`.
 - **DCRED-009:** When a template declares at least one slot, its engines MUST
   receive only declared credentials. When it declares none, ainfra MUST keep
-  the behavior of `ainfra@v1` and pass `HCLOUD_TOKEN` to OpenTofu if it is set.
+  the behavior of `ainfra@v2` and pass `HCLOUD_TOKEN` to OpenTofu if it is set.
 
 ## Bindings and profiles
 
@@ -64,7 +65,7 @@ codes, checks, and the OpenBao protocol are defined by
 - **DCRED-014:** Lifecycle commands and `ainfra doctor deployment` MUST refuse a
   violation of `DCRED-012` with `AINFRA-E6003`. `ainfra doctor environment` MUST
   list `credentialProfiles` of a project file in `rejectedProjectSettings` with
-  `AINFRA-E2107`, as `ainfra@v1` defines for other prohibited settings.
+  `AINFRA-E2107`, as `ainfra@v2` defines for other prohibited settings.
 - **DCRED-015:** An MCP request, template, or deployment MUST NOT select a
   provider, address, path, file, or executable.
 
@@ -175,7 +176,7 @@ codes, checks, and the OpenBao protocol are defined by
   output. It MUST also redact these forms of them: standard and URL-safe base64
   with and without padding, percent-encoding in either letter case, and JSON
   string escaping. A longer match takes precedence. Raw engine evidence keeps
-  the rules of `ainfra@v1`.
+  the rules of `ainfra@v2`.
 
 ## Plan binding
 
@@ -259,9 +260,9 @@ codes, checks, and the OpenBao protocol are defined by
   | Missing file, unset variable, unacceptable value, timeout, changed file during decryption, or any other failure of the source | `AINFRA-E6005` |
   | Different authority or version, or a plan record without `credentials` for a template with slots | `AINFRA-E6006` |
 
-  Other schema violations keep the behavior of `ainfra@v1`. In `ainfra doctor
+  Other schema violations keep the behavior of `ainfra@v2`. In `ainfra doctor
   environment`, `DCRED-014` takes precedence. Doctor reports the code in a
-  finding and keeps the exit status rules of `ainfra@v1`.
+  finding and keeps the exit status rules of `ainfra@v2`.
 - **DCRED-061:** The MCP resource `ainfra://credentials/v1` MUST equal the
   content of `examples/credential-capabilities.json`. It lists no configured
   profile.
@@ -315,7 +316,7 @@ permissions of the identity limit what such a token can do.
 | ainfra to OpenBao | TLS server certificate; token or JWT. OpenBao policies decide what the identity may read. |
 | ainfra to Google | TLS server certificate; JWT of an identity provider that the cloud account trusts. The trust policy and the permissions there decide what the identity may use. |
 | ainfra to `sops` and engines | Executable digest; explicit environment. |
-| MCP client to ainfra | The approval of `ainfra@v1`. No request can influence a source. |
+| MCP client to ainfra | The approval of `ainfra@v2`. No request can influence a source. |
 
 Cryptography: TLS 1.2 or later for every service and SHA-256 for digests of
 encrypted files and executables. ainfra implements no decryption; SOPS does.

@@ -1,6 +1,6 @@
 # Phase 25: Additional deployment credential providers
 
-Status: in progress. Baseline: `ainfra@v1`, `deployment-credentials@v2`.
+Status: in progress. Baseline: `ainfra@v2`, `deployment-credentials@v2`.
 
 | Requirement | Evidence |
 |---|---|

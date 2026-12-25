@@ -54,7 +54,9 @@ resolved lazily, so local-only locking does not require it.
 `credentialProfiles` names the sources of
 [deployment credentials](/docs/deployment-credentials/). Project configuration
 cannot contain it. The same holds for `targetHandover.signingProfile`, which
-selects the key for a signed [target handover](/docs/target-handover/).
+selects the key for a signed [target handover](/docs/target-handover/), and for
+`policyChecks`, which names the programs that
+[decide about a plan or a change](/docs/policy-checks/).
 
 ## Operational logging
 

@@ -8,7 +8,7 @@ An operator runs ainfra, or lets an agent run it, without giving the template,
 the agent, or unrelated programs access to provider credentials. ainfra fetches
 a credential when a step needs it, hands it to that step only, and removes it.
 
-`ainfra@v1` fixes the principles in its chapter on deployment credentials
+`ainfra@v2` fixes the principles in its chapter on deployment credentials
 (`AINFRA-CRED-001` to `032`) and leaves the exact fields to this version.
 
 ## How the parts fit

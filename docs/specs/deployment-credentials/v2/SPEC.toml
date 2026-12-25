@@ -3,5 +3,5 @@ kind = "feature"
 version = 2
 status = "frozen"
 supersedes = "deployment-credentials@v1"
-basis = ["ainfra@v1"]
+basis = ["ainfra@v2"]
 roadmap = ["12", "25"]
