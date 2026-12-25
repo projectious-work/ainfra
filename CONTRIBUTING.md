@@ -61,6 +61,30 @@ downloads the locked provider once from GitHub. No server is started, so it
 does not test Ansible, K3s, or networking, and it does not replace the live
 certification of a template.
 
+Test Ansible, K3s, and OpenBao in containers on your own computer:
+
+```bash
+scripts/test-containers
+```
+
+The script needs only Docker, on Linux or in Docker Desktop, with 7 GB of
+memory, or 3 GB with `--small`. It builds ainfra and starts three K3s servers
+and one worker as Debian containers with systemd. It then deploys the Hetzner
+template to them with credentials from OpenBao, plans again, hands the target
+over, runs pods, checks the firewall, and destroys the deployment. At the end
+it removes its containers and writes an archive with the report and the logs to
+`tmp/test-containers/`. Known credentials are redacted in it. The images stay in
+Docker, so that the next run is faster.
+
+- The servers are privileged containers. K3s loads kernel modules and changes
+  network settings of the host kernel, so use a computer that you trust with
+  that. The script does not change the clock or the audit rules of the host.
+- The network `10.42.0.0/16` must be free.
+- Behind a proxy that inspects TLS, set `AINFRA_TEST_PROXY` to its address and
+  `AINFRA_TEST_CA` to its certificate file.
+- Not covered: the real Hetzner API, cloud-init, a connected Cloudflare Tunnel,
+  the audit service, and dynamic OpenBao credentials.
+
 To explore by hand, start the API with `go run ./test/hcloudmock/cmd/hcloud-mock`
 and set its address as the `endpoint` of the `hcloud` provider block in a copy
 of the template. ainfra does not forward `HCLOUD_ENDPOINT`. Faults can be

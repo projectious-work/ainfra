@@ -1,0 +1,2 @@
+# Rules: .standards/languages/dockerfile.md. Every rule of hadolint applies.
+failure-threshold: info
