@@ -435,7 +435,7 @@ spec:
 	session := MCPServeSession{Project: output.Deployment{Name: "mcp-reconcile", Root: root},
 		project: deployment, cacheRoot: t.TempDir(), now: func() time.Time { return now },
 		runsRoot: filepath.Join(t.TempDir(), "runs")}
-	plan, err := session.PlanReconciliation()
+	plan, err := session.PlanReconciliation(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -443,7 +443,7 @@ spec:
 	if err != nil || bytes.Contains(encodedPlan, []byte(session.cacheRoot)) {
 		t.Fatalf("reconciliation plan leaked host cache path: %s, %v", encodedPlan, err)
 	}
-	repeated, err := session.PlanReconciliation()
+	repeated, err := session.PlanReconciliation(t.Context())
 	if err != nil || plan.PlanID != repeated.PlanID || plan.PlanDigest != repeated.PlanDigest ||
 		len(plan.Actions) != 1 {
 		t.Fatalf("unstable reconciliation binding: %+v %+v %v", plan, repeated, err)

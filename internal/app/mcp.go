@@ -264,8 +264,8 @@ func (session MCPServeSession) InspectTemplate() (MCPTemplateContract, error) {
 
 // DoctorDeployment runs the existing deployment checks against the fixed
 // startup snapshot. Reconciliation is neither planned nor applied.
-func (session MCPServeSession) DoctorDeployment() (output.Doctor, error) {
-	result, _, err := diagnoseDeployment(session.project, session.cacheRoot, session.credentialInspection(),
+func (session MCPServeSession) DoctorDeployment(ctx context.Context) (output.Doctor, error) {
+	result, _, err := diagnoseDeployment(ctx, session.project, session.cacheRoot, session.credentialInspection(),
 		reconcile.Planner{}, false, false)
 	return result, err
 }
@@ -283,13 +283,13 @@ func (session MCPServeSession) DoctorRun() output.Doctor {
 // DoctorTemplate diagnoses only the verified template bound to the startup
 // project. Missing lock/cache evidence produces the same typed skip/failure
 // findings as doctor all and never triggers source acquisition.
-func (session MCPServeSession) DoctorTemplate() (output.Doctor, error) {
-	deployment, _, err := diagnoseDeployment(session.project, session.cacheRoot, nil,
+func (session MCPServeSession) DoctorTemplate(ctx context.Context) (output.Doctor, error) {
+	deployment, _, err := diagnoseDeployment(ctx, session.project, session.cacheRoot, nil,
 		reconcile.Planner{}, false, false)
 	if err != nil {
 		return output.Doctor{}, err
 	}
-	findings := resolvedTemplateFindings(deployment.Findings)
+	findings := resolvedTemplateFindings(ctx, deployment.Findings)
 	return output.Doctor{Scope: "template", Summary: summarizeDoctorFindings(findings),
 		Findings: findings}, nil
 }
@@ -311,13 +311,13 @@ func (session MCPServeSession) CapabilityEnabled(capability string) bool {
 }
 
 // PlanReconciliation computes registered local repairs without applying them.
-func (session MCPServeSession) PlanReconciliation() (MCPReconciliationPlan, error) {
-	result, _, err := session.reconciliationPlan()
+func (session MCPServeSession) PlanReconciliation(ctx context.Context) (MCPReconciliationPlan, error) {
+	result, _, err := session.reconciliationPlan(ctx)
 	return result, err
 }
 
-func (session MCPServeSession) reconciliationPlan() (MCPReconciliationPlan, reconcile.Plan, error) {
-	doctorResult, actions, err := diagnoseDeployment(session.project,
+func (session MCPServeSession) reconciliationPlan(ctx context.Context) (MCPReconciliationPlan, reconcile.Plan, error) {
+	doctorResult, actions, err := diagnoseDeployment(ctx, session.project,
 		session.cacheRoot, session.credentialInspection(), session.reconcilePlanner, false, true)
 	if err != nil {
 		return MCPReconciliationPlan{}, reconcile.Plan{}, err
@@ -378,7 +378,7 @@ func (session MCPServeSession) ReconcileAuthorized(ctx context.Context,
 	if err := request.validate(); err != nil {
 		return MCPReconciliationResult{}, err
 	}
-	plan, native, err := session.reconciliationPlan()
+	plan, native, err := session.reconciliationPlan(ctx)
 	if err != nil {
 		return MCPReconciliationResult{}, err
 	}
@@ -806,7 +806,7 @@ func PrepareMCPServe(ctx context.Context, request MCPServeRequest,
 	doctorOptions := options.Doctor
 	doctorOptions.Environment = cloneEnvironment(doctorOptions.Environment)
 	delete(doctorOptions.Environment, "AINFRA_PROJECT")
-	environment, err := DoctorEnvironmentContext(ctx, DoctorEnvironmentRequest{
+	environment, err := DoctorEnvironment(ctx, DoctorEnvironmentRequest{
 		ProjectPath: deployment.Target.Root, NonInteractive: true,
 	}, doctorOptions)
 	if err != nil {

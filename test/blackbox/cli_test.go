@@ -1604,6 +1604,34 @@ func TestDoctorTemplateJSON(t *testing.T) {
 	}
 }
 
+func TestHelpIgnoresBrokenConfigurationAndWritesNoLog(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "ainfra.log")
+	for _, arguments := range [][]string{{}, {"help"}, {"plan", "--help"}} {
+		invocation := exec.CommandContext(t.Context(), binary, append(arguments, "--log-file="+log)...)
+		if len(arguments) == 0 {
+			invocation = exec.CommandContext(t.Context(), binary)
+		}
+		invocation.Env = []string{"HOME=" + t.TempDir(), "AINFRA_CONFIG=/nonexistent/config.yaml"}
+		if output, err := invocation.CombinedOutput(); err != nil {
+			t.Errorf("%v: %v\n%s", arguments, err, output)
+		}
+	}
+	if _, err := os.Stat(log); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("help wrote a log file: %v", err)
+	}
+}
+
+func TestExplicitConfigurationAcceptsBothOptionForms(t *testing.T) {
+	for _, arguments := range [][]string{{"--config", "/nonexistent.yaml"}, {"--config=/nonexistent.yaml"}} {
+		invocation := exec.CommandContext(t.Context(), binary, append([]string{"doctor", "environment"}, arguments...)...)
+		invocation.Env = []string{"HOME=" + t.TempDir()}
+		if output, err := invocation.CombinedOutput(); err == nil ||
+			!strings.Contains(string(output), "AINFRA-E0003") {
+			t.Errorf("%v: err=%v output=%s", arguments, err, output)
+		}
+	}
+}
+
 func TestHelpAndInvalidInvocationJSON(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -1623,6 +1651,10 @@ func TestHelpAndInvalidInvocationJSON(t *testing.T) {
 		{name: "malformed global", arguments: []string{"version", "--format", "--format=json"}, wantCode: 2, command: "invocation"},
 		{name: "extra argument", arguments: []string{"version", "extra", "--format=json"}, wantCode: 2, command: "invocation"},
 		{name: "delimiter", arguments: []string{"--format=json", "version", "--"}, command: "version"},
+		{name: "attached log option", arguments: []string{"version", "--log-level=debug", "--format=json"}, command: "version"},
+		{name: "excess verbosity", arguments: []string{"version", "-vvvv", "--format=json"}, wantCode: 2, command: "invocation"},
+		{name: "log option without value", arguments: []string{"--format=json", "version", "--log-level"}, wantCode: 2, command: "invocation"},
+		{name: "invalid log level", arguments: []string{"version", "--log-level=loud", "--format=json"}, wantCode: 2, command: "invocation"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

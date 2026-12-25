@@ -15,6 +15,7 @@ type DoctorAllRequest = DoctorDeploymentRequest
 
 // DoctorAll composes all currently applicable read-only diagnostic scopes.
 func DoctorAll(
+	ctx context.Context,
 	request DoctorAllRequest,
 	options DoctorEnvironmentOptions,
 ) (DoctorEnvironmentResponse, error) {
@@ -22,7 +23,7 @@ func DoctorAll(
 	if projectPath == "" {
 		projectPath = request.Target
 	}
-	environment, err := DoctorEnvironment(DoctorEnvironmentRequest{
+	environment, err := DoctorEnvironment(ctx, DoctorEnvironmentRequest{
 		ConfigPath: request.ConfigPath, ProjectPath: projectPath,
 		Format: request.Format, OutputStyle: request.OutputStyle, Color: request.Color,
 		Reconcile: request.Reconcile, ApplyReconciliation: request.ApplyReconciliation,
@@ -30,7 +31,7 @@ func DoctorAll(
 	if err != nil {
 		return DoctorEnvironmentResponse{}, err
 	}
-	deployment, err := DoctorDeployment(request, options)
+	deployment, err := DoctorDeployment(ctx, request, options)
 	if err != nil {
 		return DoctorEnvironmentResponse{}, err
 	}
@@ -40,7 +41,7 @@ func DoctorAll(
 	}
 	findings := append([]diagnostic.Diagnostic{}, environment.Result.Findings...)
 	findings = append(findings, deployment.Result.Findings...)
-	findings = append(findings, resolvedTemplateFindings(deployment.Result.Findings)...)
+	findings = append(findings, resolvedTemplateFindings(ctx, deployment.Result.Findings)...)
 	findings = append(findings, run.Result.Findings...)
 	doctor.SortFindings(findings)
 	summary := summarizeDoctorFindings(findings)
@@ -55,7 +56,7 @@ func DoctorAll(
 	}, nil
 }
 
-func resolvedTemplateFindings(deploymentFindings []diagnostic.Diagnostic) []diagnostic.Diagnostic {
+func resolvedTemplateFindings(ctx context.Context, deploymentFindings []diagnostic.Diagnostic) []diagnostic.Diagnostic {
 	cachePath := ""
 	for _, finding := range deploymentFindings {
 		if finding.Check == "template.cache" && finding.Status == "pass" {
@@ -84,7 +85,7 @@ func resolvedTemplateFindings(deploymentFindings []diagnostic.Diagnostic) []diag
 	report := doctor.TemplateRegistry(doctor.TemplateInput{
 		Name: contract.Name, Version: contract.Version, Root: contract.Root,
 		HasAnsible: contract.Ansible != nil, Inventory: contract.Inventory,
-	}).Run(context.Background(), doctor.ScopeTemplate, doctor.Input{}, doctor.Capabilities{})
+	}).Run(ctx, doctor.ScopeTemplate, doctor.Input{}, doctor.Capabilities{})
 	return report.Findings
 }
 

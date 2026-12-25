@@ -71,17 +71,9 @@ type DoctorEnvironmentResponse struct {
 }
 
 // DoctorEnvironment validates local configuration and host support without
-// invoking child tools, using network access, or changing the filesystem.
-func DoctorEnvironment(
-	request DoctorEnvironmentRequest,
-	options DoctorEnvironmentOptions,
-) (DoctorEnvironmentResponse, error) {
-	return DoctorEnvironmentContext(context.Background(), request, options)
-}
-
-// DoctorEnvironmentContext runs environment diagnostics with caller
-// cancellation propagated to executable inspection.
-func DoctorEnvironmentContext(ctx context.Context, request DoctorEnvironmentRequest,
+// network access or changing the filesystem. Cancellation reaches the
+// inspection of executables.
+func DoctorEnvironment(ctx context.Context, request DoctorEnvironmentRequest,
 	options DoctorEnvironmentOptions,
 ) (DoctorEnvironmentResponse, error) {
 	if options.GOOS == "" {

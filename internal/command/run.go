@@ -97,7 +97,7 @@ func Run(arguments []string, options Options) (exit ExitCode) {
 		return failInvocation(arguments, err.Error(), options.IO)
 	}
 
-	if len(arguments) == 0 || helpRequested || (len(positional) > 0 && positional[0] == "help") {
+	if len(arguments) == 0 || asksForHelp(positional, helpRequested) {
 		topic, topicErr := normalizeHelpTopic(positional, helpRequested)
 		if topicErr != nil {
 			return failInvocation(arguments, topicErr.Error(), options.IO)
@@ -909,6 +909,16 @@ func runDoctorDeployment(
 	return ExitSuccess
 }
 
+// HelpRequested reports whether Run only shows static help.
+func HelpRequested(arguments []string) bool {
+	_, _, positional, helpRequested := splitInvocation(arguments)
+	return len(arguments) == 0 || asksForHelp(positional, helpRequested)
+}
+
+func asksForHelp(positional []string, helpRequested bool) bool {
+	return helpRequested || len(positional) > 0 && positional[0] == "help"
+}
+
 func splitInvocation(arguments []string) (
 	renderArguments, controlArguments, positional []string,
 	help bool,
@@ -938,6 +948,10 @@ func splitInvocation(arguments []string) (
 			continue
 		}
 		if argument == "--syslog" || argument == "-v" || argument == "-vv" || argument == "-vvv" {
+			continue
+		}
+		if strings.HasPrefix(argument, "--log-level=") || strings.HasPrefix(argument, "--log-format=") ||
+			strings.HasPrefix(argument, "--log-file=") {
 			continue
 		}
 		if stringsHasRenderPrefix(argument) {
@@ -1093,7 +1107,8 @@ func failDoctorWithExit(
 		Code: code, Severity: diagnostic.SeverityError,
 		Check: check, Scope: scope, Status: "fail",
 		Reconciliation: "not_available", Component: "configuration",
-		Message: message, NextAction: "Correct the configuration and rerun 'ainfra doctor environment'.",
+		Message: message, NextAction: "Correct the configuration and rerun 'ainfra " +
+			strings.ReplaceAll(string(command), ".", " ") + "'.",
 	}
 	if requestedJSON(arguments) {
 		if err := output.Render(
@@ -1152,6 +1167,11 @@ func requestedJSON(arguments []string) bool {
 		}
 	}
 	return false
+}
+
+// RefuseInvocation reports a malformed option that was found before Run.
+func RefuseInvocation(arguments []string, message string, streams IO) ExitCode {
+	return failInvocation(arguments, message, streams)
 }
 
 func failInvocation(arguments []string, message string, streams IO) ExitCode {

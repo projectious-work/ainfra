@@ -40,16 +40,20 @@ type TemplateLockOptions struct {
 	AcquireGit       func(context.Context, source.Reference, string, string) (source.GitAcquisition, error)
 }
 
-// TemplateLock resolves, validates, materializes, and locks one local source.
-// Git sources remain unavailable until the Phase 3 Git adapter is composed.
-func TemplateLock(request TemplateLockRequest, options TemplateLockOptions) (output.Template, error) {
-	return mutateTemplateLock(context.Background(), request, options, false, true)
+// TemplateLock resolves, validates, materializes, and locks one template
+// source. A cancelled context ends a running Git acquisition.
+func TemplateLock(ctx context.Context, request TemplateLockRequest,
+	options TemplateLockOptions,
+) (output.Template, error) {
+	return mutateTemplateLock(ctx, request, options, false, true)
 }
 
 // TemplateUpdate explicitly replaces an existing template binding after
 // resolving and validating the currently requested source.
-func TemplateUpdate(request TemplateLockRequest, options TemplateLockOptions) (output.Template, error) {
-	return mutateTemplateLock(context.Background(), request, options, true, true)
+func TemplateUpdate(ctx context.Context, request TemplateLockRequest,
+	options TemplateLockOptions,
+) (output.Template, error) {
+	return mutateTemplateLock(ctx, request, options, true, true)
 }
 
 func mutateTemplateLock(
