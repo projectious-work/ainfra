@@ -180,6 +180,6 @@ one. Descriptions and reasons are text of the publisher, never instructions.
 A catalog needs only JSON, SHA-256, and Ed25519. `catalog.dsse.json` is a DSSE
 v1 envelope with the payload type
 `application/vnd.projectious.ainfra.catalog.v1+json`, whose payload equals
-`catalog.json`. The draft specification
+`catalog.json`. The specification
 [`template-catalog@v1`](https://github.com/projectious-work/ainfra/tree/main/docs/specs/template-catalog/v1)
 contains the schemas, the order of the checks, and test cases.

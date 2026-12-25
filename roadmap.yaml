@@ -237,7 +237,9 @@ groups:
           Define interoperable discovery metadata for certified Git-hosted
           templates, including compatibility, publisher identity, signatures,
           attestations, and revocation.
-        status: idea
+        status: in_progress
+        specs: [template-catalog@v1]
+        devNote: docs/dev-notes/17-template-catalog.md
       - id: "18"
         kind: phase
         title: Operational evidence export
@@ -279,7 +281,9 @@ groups:
           Pass sanitized manifests or plan summaries to an external policy
           engine at explicit lifecycle gates and enforce its result without
           owning a policy language.
-        status: idea
+        status: in_progress
+        specs: [policy-checks@v1]
+        devNote: docs/dev-notes/21-policy-checks.md
       - id: "22"
         kind: phase
         title: Deployment-set coordination

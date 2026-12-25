@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "gate": "destroy",
+  "intent": "destroy",
+  "runId": "20261225T070000Z-0123456789abcdef0123456789abcdef",
+  "deployment": {
+    "name": "production",
+    "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "template": {
+    "name": "hetzner-kubernetes-baseline",
+    "version": "1.1.0",
+    "source": "local:",
+    "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+  },
+  "inputs": [
+    {
+      "path": "backend.hcl",
+      "digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+    },
+    {
+      "path": "terraform.tfvars",
+      "digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+    }
+  ],
+  "engine": {
+    "name": "opentofu",
+    "version": "1.10.6",
+    "executableDigest": "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+  },
+  "plan": {
+    "digest": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+    "summary": {
+      "create": 4,
+      "update": 0,
+      "delete": 0,
+      "replace": 0,
+      "read": 1,
+      "noOp": 0
+    },
+    "resources": [
+      {
+        "mode": "data",
+        "type": "hcloud_image",
+        "provider": "registry.opentofu.org/hetznercloud/hcloud",
+        "action": "read",
+        "count": 1
+      },
+      {
+        "mode": "managed",
+        "type": "hcloud_network",
+        "provider": "registry.opentofu.org/hetznercloud/hcloud",
+        "action": "create",
+        "count": 1
+      },
+      {
+        "mode": "managed",
+        "type": "hcloud_server",
+        "provider": "registry.opentofu.org/hetznercloud/hcloud",
+        "action": "create",
+        "count": 3
+      }
+    ]
+  },
+  "credentialSlots": [
+    "hcloud-api"
+  ]
+}

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/projectious-work/ainfra/internal/credential"
+	"github.com/projectious-work/ainfra/internal/policy"
 )
 
 // Layer identifies one normative configuration precedence layer.
@@ -43,6 +44,8 @@ type Settings struct {
 	// target handovers. Without it, handovers are unsigned.
 	SigningProfile string
 	Catalog        Catalog
+	// Policy holds the checks that decide before a plan or a change.
+	Policy policy.Checks
 }
 
 // Catalog holds the settings of template-catalog@v1. Without a directory,

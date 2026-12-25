@@ -29,7 +29,7 @@ A template is recognized by the digest of its content, not by its URL. A mirror
 or a local copy of a listed version is therefore accepted, and a copy of a
 revoked version is refused.
 
-## Decisions for the owner
+## Decisions of the owner
 
 1. **Revocation blocks everything except removal.** A revoked version can no
    longer be locked, planned, applied, or configured. `ainfra destroy` still

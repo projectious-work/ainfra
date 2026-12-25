@@ -91,6 +91,9 @@ tofu apply -input=false -no-color <contained-relative-plan.tfplan>
 There is no implicit replanning. A second invocation with the same run ID is
 refused, including when another apply process is already using it.
 
+The operator can let a program decide before a plan is published and before it
+is executed; see [Policy Checks](/docs/policy-checks/).
+
 ## Evidence and recovery
 
 `events.jsonl` records the started event before execution and a succeeded,

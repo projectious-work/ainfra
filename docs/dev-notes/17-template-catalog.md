@@ -1,8 +1,7 @@
 # Phase 17: Catalog and trust metadata
 
-Status: built against the draft of `template-catalog@v1`. The specification is
-not frozen, so the roadmap still lists the phase as an idea (`RMP-017`).
-Baseline: `ainfra@v2`.
+Status: in progress. Baseline: `ainfra@v2`, `template-catalog@v1`. Bernhard
+approved the freeze and the four decisions in its overview on 2026-12-25.
 
 | Requirement | Evidence |
 |---|---|
