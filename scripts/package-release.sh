@@ -35,6 +35,10 @@ version="${version#v}"
 
 cd "$repo_root"
 
+# Build with exactly the Go version of go.mod, even where a newer one is installed.
+GOTOOLCHAIN="go$(awk '$1 == "go" { print $2 }' go.mod)"
+export GOTOOLCHAIN
+
 for tool in git go python3 tar gzip syft sha256sum; do
   command -v "$tool" >/dev/null 2>&1 || die \
     "[DEVCONTAINER ONLY] missing tool: $tool; return to the ainfra devcontainer and rerun release-package; do not install Go on the host"
