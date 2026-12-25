@@ -120,7 +120,7 @@ The schemas here contain them completely.
   is 0. After `exit` alone, and when the input ends, it is 1. Standard output
   MUST contain only LSP messages.
 - **EDT-049:** The server is not offered through MCP. Agents use the doctor
-  tools of `ainfra@v1`, whose results have the same positions.
+  tools of `ainfra@v2`, whose results have the same positions.
 
 ## Documentation
 
@@ -152,7 +152,7 @@ This version needs no secret, credential, or key and stores no other data.
 | Boundary | Authentication and authorization |
 |---|---|
 | Editor to ainfra | The editor starts the server as its own user over standard input and output. There is no network port. |
-| Workspace to ainfra | None. Its files are untrusted input and are only read. A project file cannot select an executable, also not `sops`, as `ainfra@v1` defines. |
+| Workspace to ainfra | None. Its files are untrusted input and are only read. A project file cannot select an executable, also not `sops`, as `ainfra@v2` defines. |
 
 Cryptography: SHA-256 for digests, allowed by the company table. Not
 applicable, because ainfra is a local program of one user without network
@@ -165,7 +165,7 @@ access here: tenant boundaries, TLS (`SDC-017`), and a key store (`SDC-021`).
 | Spoofing | Another program poses as the editor | It already runs as the same user; the server gives it nothing more |
 | Tampering | A project makes ainfra write or run something | `EDT-046` |
 | Repudiation | Not applicable: the server changes nothing | `EDT-046` |
-| Information disclosure | A finding shows files outside the workspace | `EDT-041`; the containment rules of `ainfra@v1` |
+| Information disclosure | A finding shows files outside the workspace | `EDT-041`; the containment rules of `ainfra@v2` |
 | Denial of service | A huge message | `EDT-048` |
 | Denial of service | A contract file with many mistakes or nested references | At most 100 field diagnostics (`EDT-013`), a limited search (`EDT-012`), and each merged mapping is checked once |
 | Elevation of privilege | Completion of a word runs a command | `EDT-032`; the script is fixed text of the binary |

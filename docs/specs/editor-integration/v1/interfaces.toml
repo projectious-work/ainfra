@@ -115,7 +115,7 @@ exit = 1
 meaning = "The editor server cannot read or write its messages."
 
 # Position cases. Each file replaces the contract file of a valid directory:
-# of examples/deployment in ainfra@v1 for "deployment", and of
+# of examples/deployment in ainfra@v2 for "deployment", and of
 # examples/template-example for "template". A position is LINE or LINE:COLUMN.
 # Every diagnostic of a case has the code.
 
