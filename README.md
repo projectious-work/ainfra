@@ -190,7 +190,8 @@ the local-only quality gates, and the guarded release process.
 ## Contributing
 
 Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md)
-and run the relevant local checks before submitting a change.
+and run the relevant local checks before submitting a change. Everyone who takes
+part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Security
 
