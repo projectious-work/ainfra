@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -153,7 +154,7 @@ func prepareHandover(deployment project.Deployment, settings config.Settings, ru
 	if contract.Inventory == "none" {
 		return handoverDraft{reason: "template declares inventory mode none"}, unlock, nil
 	}
-	stages, err := handoverStages(reviewed.Root, contract.Ansible != nil)
+	history, err := handoverStages(reviewed.Root, contract.Ansible != nil)
 	if err != nil {
 		return handoverDraft{}, unlock, err
 	}
@@ -173,12 +174,12 @@ func prepareHandover(deployment project.Deployment, settings config.Settings, ru
 	if err != nil {
 		return handoverDraft{}, unlock, handover.Fail(handover.CodeReplaced, "%s", err)
 	}
-	predicate, err := recordedPredicate(reviewed, lockPath, stages)
+	predicate, err := recordedPredicate(reviewed, lockPath, latestStages(history))
 	if err != nil {
 		return handoverDraft{}, unlock, err
 	}
 	if retained != nil {
-		err = draft.reuse(retained, predicate)
+		err = draft.reuse(retained, predicate, history)
 	} else {
 		err = draft.create(standard.Targets, predicate)
 	}
@@ -209,8 +210,8 @@ func reviewWithoutExecution(deployment project.Deployment, settings config.Setti
 	return reviewed, nil
 }
 
-// handoverStages returns the evidence of every stage, in order, and refuses a
-// run whose stages did not all succeed.
+// handoverStages returns the evidence of every execution of a stage, in order,
+// and refuses a run whose stages did not all succeed.
 func handoverStages(root string, playbook bool) ([]handover.Stage, error) {
 	events, err := runstate.ReadEvents(root)
 	if err != nil {
@@ -238,16 +239,15 @@ func handoverStages(root string, playbook bool) ([]handover.Stage, error) {
 	if err != nil {
 		return nil, handover.Fail(handover.CodeEvidence, "%s", err)
 	}
-	// Collecting output again repeats a stage. Its last execution counts.
-	var stages []handover.Stage
+	var history []handover.Stage
 	for _, record := range records {
 		stage, err := convertStage(record)
 		if err != nil {
 			return nil, handover.Fail(handover.CodeEvidence, "the evidence of the stage %s is invalid", record.Operation)
 		}
-		stages = slices.DeleteFunc(stages, func(other handover.Stage) bool { return other.Operation == stage.Operation })
-		stages = append(stages, stage)
+		history = append(history, stage)
 	}
+	stages := latestStages(history)
 	for operation := range outcomes {
 		if !slices.ContainsFunc(stages, func(stage handover.Stage) bool {
 			return stage.Operation == operation && stage.State == "succeeded"
@@ -256,7 +256,18 @@ func handoverStages(root string, playbook bool) ([]handover.Stage, error) {
 				"the run has no evidence of the tools of the stage %s; an older ainfra version may have executed it", operation)
 		}
 	}
-	return stages, nil
+	return history, nil
+}
+
+// latestStages keeps the last execution of every stage. Collecting output
+// again repeats a stage.
+func latestStages(history []handover.Stage) []handover.Stage {
+	var stages []handover.Stage
+	for _, stage := range history {
+		stages = slices.DeleteFunc(stages, func(other handover.Stage) bool { return other.Operation == stage.Operation })
+		stages = append(stages, stage)
+	}
+	return stages
 }
 
 func convertStage(record runstate.StageRecord) (handover.Stage, error) {
@@ -343,7 +354,7 @@ func recordedPredicate(reviewed runstate.Reviewed, lockPath string, stages []han
 	}
 	predicate := handover.Predicate{Deployment: handover.Named(record.Deployment),
 		Lock: handover.Digest{Digest: handover.Hash(lock)}, Template: handover.Template(record.Template),
-		Inputs: make([]handover.Input, len(record.Inputs)), Stages: stages,
+		Inputs: make([]handover.Input, len(record.Inputs)),
 		Plan: handover.Plan{ID: record.RunID, Intent: record.Intent, Digest: record.Plan.Digest,
 			RecordDigest: handover.Hash(planRecord)},
 		Run: handover.Run{ID: record.RunID, Operation: "apply", State: "succeeded",
@@ -351,13 +362,19 @@ func recordedPredicate(reviewed runstate.Reviewed, lockPath string, stages []han
 	for index, input := range record.Inputs {
 		predicate.Inputs[index] = handover.Input(input)
 	}
+	setStages(&predicate, stages)
+	return predicate, nil
+}
+
+// setStages also derives the times of the run from its stages.
+func setStages(predicate *handover.Predicate, stages []handover.Stage) {
+	predicate.Stages = stages
 	for _, stage := range stages {
 		if stage.Operation == "apply" {
 			predicate.Run.AppliedAt = stage.FinishedAt
 		}
 		predicate.Run.CompletedAt = stage.FinishedAt
 	}
-	return predicate, nil
 }
 
 // create builds the documents of the first export.
@@ -384,16 +401,24 @@ func (draft *handoverDraft) create(targets map[string]inventory.Target, predicat
 }
 
 // reuse accepts the documents of the first export only when they still
-// describe this run.
-func (draft *handoverDraft) reuse(retained map[string][]byte, current handover.Predicate) error {
+// describe this run. Stages that were repeated after the first export do not
+// change it, so its stages must be those of an earlier point of the history.
+func (draft *handoverDraft) reuse(retained map[string][]byte, current handover.Predicate,
+	history []handover.Stage,
+) error {
 	draft.files.Target, draft.files.Provenance = retained[handover.TargetFile], retained[handover.ProvenanceFile]
 	content, err := draft.files.Read()
 	if err != nil {
 		return handover.Fail(handover.CodeReplaced, "the retained handover changed: %s", err)
 	}
 	recorded, manifest := content.Statement.Predicate, retained[runstate.EvidenceManifest]
-	if recorded.Deployment != current.Deployment || recorded.Template != current.Template ||
-		recorded.Plan != current.Plan || recorded.Run.ID != current.Run.ID ||
+	known := false
+	for end := len(history); end > 0 && !known; end-- {
+		setStages(&current, latestStages(history[:end]))
+		known = recorded.Run == current.Run && reflect.DeepEqual(recorded.Stages, current.Stages)
+	}
+	if !known || recorded.Deployment != current.Deployment || recorded.Template != current.Template ||
+		recorded.Plan != current.Plan ||
 		!slices.Equal(recorded.Inputs, current.Inputs) ||
 		recorded.Evidence.Digest != handover.Hash(manifest) ||
 		recorded.Evidence.Files != strings.Count(string(manifest), "\n") {

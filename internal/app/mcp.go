@@ -215,10 +215,15 @@ func (session MCPServeSession) Status() (output.Status, error) {
 }
 
 // InspectDeployment returns a detached copy of the validated startup contract.
+// The source can contain a credential, so only its display form is returned.
 func (session MCPServeSession) InspectDeployment() MCPDeploymentContract {
+	displayed := ""
+	if reference, err := source.Parse(session.project.Template.Source, session.project.Template.Ref); err == nil {
+		displayed = reference.Display
+	}
 	return MCPDeploymentContract{Name: session.project.Metadata.Name,
 		Description: session.project.Metadata.Description,
-		Template: MCPDeploymentTemplate{Source: session.project.Template.Source,
+		Template: MCPDeploymentTemplate{Source: displayed,
 			Ref: session.project.Template.Ref},
 		Inputs: MCPDeploymentInputs{
 			TofuVariableFiles:      append([]string(nil), session.project.Inputs.TofuVariableFiles...),
@@ -580,9 +585,9 @@ func (session MCPServeSession) ApplyAuthorized(ctx context.Context,
 	request MCPApplyRequest,
 ) (MCPApplyResult, error) {
 	return session.executeAuthorizedPlan(ctx, request, "apply", "apply",
-		func(beforeExecute func() error) (output.Execution, error) {
+		func(options PlanHostOptions, beforeExecute func() error) (output.Execution, error) {
 			return applyForDeploymentWithHook(ctx, session.project, session.settings,
-				request.PlanID, session.planOptions, beforeExecute)
+				request.PlanID, options, beforeExecute)
 		})
 }
 
@@ -615,7 +620,7 @@ func (session MCPServeSession) ConfigureAuthorized(ctx context.Context,
 	}
 	recorded := false
 	execution, err := configureForDeployment(ctx, session.project, session.settings,
-		binding.PlanID, false, session.planOptions, func() error {
+		binding.PlanID, false, session.approvedOptions(binding.PlanDigest), func() error {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
@@ -694,7 +699,7 @@ func (session MCPServeSession) DeployAuthorized(ctx context.Context,
 		return nil
 	}
 	execution, err := deployForDeploymentWithHook(ctx, session.project, session.settings,
-		binding.PlanID, session.planOptions, beforeExecute)
+		binding.PlanID, session.approvedOptions(binding.PlanDigest), beforeExecute)
 	if recorded {
 		execution.Evidence = append(execution.Evidence, output.Evidence{
 			Kind: "authorization", Path: "authorization-deploy.json", Sensitive: false})
@@ -708,15 +713,23 @@ func (session MCPServeSession) DestroyAuthorized(ctx context.Context,
 	request MCPExecutionRequest,
 ) (MCPExecutionResult, error) {
 	return session.executeAuthorizedPlan(ctx, request, "destroy", "destroy",
-		func(beforeExecute func() error) (output.Execution, error) {
+		func(options PlanHostOptions, beforeExecute func() error) (output.Execution, error) {
 			return destroyForDeploymentWithHook(ctx, session.project, session.settings,
-				request.PlanID, session.planOptions, beforeExecute)
+				request.PlanID, options, beforeExecute)
 		})
+}
+
+// approvedOptions binds an execution to the plan that the operator approved,
+// because the files of the run are read again afterwards.
+func (session MCPServeSession) approvedOptions(planDigest string) PlanHostOptions {
+	options := session.planOptions
+	options.approvedPlan = planDigest
+	return options
 }
 
 func (session MCPServeSession) executeAuthorizedPlan(ctx context.Context,
 	request MCPExecutionRequest, operation, intent string,
-	execute func(func() error) (output.Execution, error),
+	execute func(PlanHostOptions, func() error) (output.Execution, error),
 ) (MCPExecutionResult, error) {
 	if err := request.validate(); err != nil {
 		return MCPExecutionResult{}, err
@@ -738,9 +751,12 @@ func (session MCPServeSession) executeAuthorizedPlan(ctx context.Context,
 		now = time.Now
 	}
 	recorded := false
-	execution, err := execute(func() error {
+	execution, err := execute(session.approvedOptions(binding.PlanDigest), func() error {
 		expiresAt, parseErr := time.Parse(time.RFC3339, authorization.ExpiresAt)
 		current := now().UTC()
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if parseErr != nil || !expiresAt.After(current) {
 			return errors.New("MCP authorization expired before execution")
 		}

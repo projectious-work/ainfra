@@ -16,6 +16,9 @@ import (
 	"github.com/projectious-work/ainfra/internal/output"
 )
 
+// handoverLimit is the largest accepted size of one file of a handover.
+const handoverLimit = 16 << 20
+
 const handoverSpec = "../../docs/specs/target-handover/v1"
 
 // casesAt is the clock that the specification sets for its cases.
@@ -174,6 +177,7 @@ func TestInvalidPoliciesAndHandoversAreRefused(t *testing.T) {
 			"unknown member":   strings.Replace(text, member, `"unknown": 1, `+member, 1),
 			"trailing data":    text + "{}",
 			"empty":            "",
+			"deep nesting":     strings.Repeat("[", handoverLimit),
 		} {
 			write(path, replacement)
 			expect(name+" with "+defect, changed, policy, handover.CodeInvalid)

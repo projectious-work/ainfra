@@ -33,3 +33,20 @@ Status: in progress. Baseline: `ainfra@v1`, `deployment-credentials@v1`.
 - Five implemented diagnostics are missing in the catalog of `ainfra@v1`:
   `AINFRA-E4602`, `AINFRA-E4603`, `AINFRA-E5101`, `AINFRA-E5201`, and
   `AINFRA-E5202`. The next version of that specification should add them.
+
+## 2026-12-25 Independent security review
+
+- Ansible Runner 2.4.1 writes its complete environment to
+  `artifacts/<job>/command` and has no option against it. ainfra deletes this
+  file when Runner ends. After `SIGKILL` of ainfra, the file stays in the
+  private run directory. Delete it by hand and replace the credential.
+- Runs with an Ansible slot that an earlier development version executed can
+  still contain this file. No release had credential slots.
+- When OpenBao hangs during the last lookup before the interruption, the engine
+  is interrupted up to 15 seconds later than one minute before the end.
+  `DCRED-052` requires that lookup and `DCRED-053` the full minute. The next
+  version of the specification should say which one has priority.
+- `SIGHUP` ends ainfra without cleanup, like `SIGKILL`.
+- An approval binds the digest of the saved plan, not that of the plan record
+  with its credential bindings. The next version of the specification should
+  consider binding both.

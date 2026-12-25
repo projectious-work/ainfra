@@ -10,7 +10,7 @@ import (
 
 func TestRedactorCoversEncodedForms(t *testing.T) {
 	t.Parallel()
-	const value = "a+b/c?d\"ä~~1"
+	const value = "a+b/c?d\"ä😀!~~1"
 	redactor := &security.Redactor{}
 	redactor.Add("a+b/c?d\"") // The longer value must win.
 	redactor.Add(value)
@@ -21,9 +21,13 @@ func TestRedactorCoversEncodedForms(t *testing.T) {
 		"unpadded base64":     base64.RawStdEncoding.EncodeToString([]byte(value)),
 		"URL base64":          base64.URLEncoding.EncodeToString([]byte(value)),
 		"unpadded URL base64": base64.RawURLEncoding.EncodeToString([]byte(value)),
-		"percent upper":       "a%2Bb%2Fc%3Fd%22%C3%A4~~1",
-		"percent lower":       "a%2bb%2fc%3fd%22%c3%a4~~1",
-		"JSON":                `a+b/c?d\"ä~~1`,
+		"percent upper":       "a%2Bb%2Fc%3Fd%22%C3%A4%F0%9F%98%80%21~~1",
+		"percent lower":       "a%2bb%2fc%3fd%22%c3%a4%f0%9f%98%80%21~~1",
+		"percent, path":       "a%2Bb/c%3Fd%22%C3%A4%F0%9F%98%80%21~~1",
+		"percent, JavaScript": "a%2Bb%2Fc%3Fd%22%C3%A4%F0%9F%98%80!~~1",
+		"JSON, ASCII only":    `a+b/c?d\"\u00e4\ud83d\ude00!~~1`,
+		"JSON, ASCII, upper":  `a+b/c?d\"\u00E4\uD83D\uDE00!~~1`,
+		"JSON":                `a+b/c?d\"ä😀!~~1`,
 	} {
 		got := redactor.String("before " + form + " after")
 		if strings.Contains(got, form) || strings.Contains(got, "~~1") ||
