@@ -73,3 +73,39 @@ separate network namespaces of one Linux machine:
 `tests/firewall.sh` keeps the connection checks without K3s. Not tested: real
 Hetzner servers, Debian 13, the Ansible role on a host, and more than one
 server node.
+
+## 2026-12-25 Container tests
+
+`scripts/test-containers` runs the template with real Ansible Runner, K3s,
+OpenBao, SSH, and nftables in Debian 13 containers. The Hetzner API is
+simulated. It passed in a cloud container on AMD64 with one server and one
+worker, and with three servers and one worker. ARM64 and other computers were
+not tested.
+
+Its first run found that K3s workers never started: the service gave
+`--cluster-cidr` and `--service-cidr` to `k3s agent`, which refuses them. Only
+servers get these options now. The simulated tests could not find this, because
+they replace Ansible.
+
+The servers differ from real ones in these points:
+
+- chrony runs without control of the clock, and a stand-in replaces auditd,
+  because both would act on the kernel of the host.
+- The tunnel token is random, so cloudflared starts and fails in a loop.
+- cloud-init does not run; the image has its result.
+- On a host with cgroup v1, or one that restricts `oom_score_adj`, the script
+  sets the K3s options for it.
+
+## 2026-12-25 Security review of the container tests
+
+The steps of `SEC-020` were performed on the script, the images, and the
+template change.
+
+| Rule | Location | Severity | Finding | Disposition |
+|---|---|---|---|---|
+| `OPS-003` (closest) | `scripts/test-containers`, start of the servers | info | The servers are privileged containers and could change the host. systemd, containerd, and nftables need this. They run only pinned images and programs. `CONTRIBUTING.md` warns about it. | no change |
+
+Images and downloaded programs are pinned by digest. The direct Python packages
+are pinned by version; their dependencies and the Debian packages are not. All credentials are random and are
+created for one run. The report contained no private key, token, or signed
+identity.

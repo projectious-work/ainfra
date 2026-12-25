@@ -1,0 +1,167 @@
+#!/bin/sh
+# Run the lifecycle of the Hetzner template with real Ansible, K3s, and OpenBao
+# in containers on this computer. Needs only Docker. The Hetzner API is
+# simulated, so it costs nothing. See CONTRIBUTING.md.
+#
+# Usage: scripts/test-containers [--small] [--keep]
+#   --small  one server and one worker instead of three servers and one worker
+#   --keep   leave the containers running to inspect them
+set -eu
+
+repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$repo_root"
+
+servers=3
+workers=1
+keep=false
+for argument in "$@"; do
+  case "$argument" in
+    --small) servers=1 ;;
+    --keep) keep=true ;;
+    *)
+      echo "Usage: scripts/test-containers [--small] [--keep]" >&2
+      exit 2
+      ;;
+  esac
+done
+
+fail() {
+  echo "$*" >&2
+  exit 1
+}
+
+command -v docker >/dev/null 2>&1 || fail "Docker is required in PATH."
+docker info >/dev/null 2>&1 || fail "Docker is not running, or this user may not use it."
+memory=$(docker info --format '{{.MemTotal}}')
+needed=$(((servers * 2 + workers) * 1000000000))
+if [ "$memory" -lt "$needed" ]; then
+  fail "Docker has $((memory / 1000000000)) GB of memory, but this test needs $((needed / 1000000000)) GB.
+Give Docker more memory, or use --small."
+fi
+
+# A proxy that inspects TLS needs its address and its certificate.
+proxy=${AINFRA_TEST_PROXY:-}
+certificate=${AINFRA_TEST_CA:-}
+
+prefix=ainfra-test
+network=$prefix
+label=work.projectious.ainfra.test=containers
+report=$repo_root/tmp/test-containers/$(date -u +%Y%m%dT%H%M%SZ)
+context=$(mktemp -d)
+
+# remove deletes only what carries the label of this test.
+remove() {
+  docker ps --all --quiet --filter "label=$label" | while read -r container; do
+    docker rm --force --volumes "$container" >/dev/null
+  done
+  docker network ls --quiet --filter "label=$label" | while read -r found; do
+    docker network rm "$found" >/dev/null
+  done
+}
+
+finish() {
+  status=$?
+  trap - EXIT HUP INT TERM
+  rm -rf -- "$context"
+  if [ "$keep" = true ]; then
+    echo "The containers keep running. Remove them by running this script again,"
+    echo "or with: docker rm -fv \$(docker ps -aq --filter label=$label)"
+  else
+    remove
+  fi
+  exit "$status"
+}
+trap finish EXIT
+trap 'exit 130' HUP INT TERM
+
+remove
+mkdir -p "$report"
+
+echo "Building the images. The first time takes several minutes."
+git ls-files -z --cached --others --exclude-standard -- \
+  cmd internal test templates go.mod go.sum |
+  xargs -0 tar -cf - | tar -xf - -C "$context"
+if [ -n "$certificate" ]; then
+  cp -- "$certificate" "$context/test/containers/extra-ca.pem"
+else
+  : >"$context/test/containers/extra-ca.pem"
+fi
+for target in controller node; do
+  docker build --quiet --build-arg "HTTPS_PROXY=$proxy" \
+    --file "$context/test/containers/Dockerfile" --target "$target" \
+    --label "$label" --tag "$prefix-$target" "$context" >/dev/null
+done
+
+# The network has the range of the template. Hetzner gives the first server
+# the address 10.42.0.2, and so does the simulated API.
+docker network create --label "$label" --subnet 10.42.0.0/16 --gateway 10.42.255.254 \
+  "$network" >/dev/null ||
+  fail "The network 10.42.0.0/16 is already in use on this computer."
+
+controller=$prefix-controller
+docker run --detach --name "$controller" --label "$label" --network "$network" \
+  --ip 10.42.255.250 --hostname controller "$prefix-controller" >/dev/null
+docker exec "$controller" sh -c 'mkdir -m 700 deployment .ssh &&
+  ssh-keygen -q -t ed25519 -N "" -f .ssh/id_ed25519'
+key=$(docker exec "$controller" cat .ssh/id_ed25519.pub)
+
+count=$((servers + workers))
+index=1
+while [ "$index" -le "$count" ]; do
+  node=$prefix-node-$index
+  address=10.42.0.$((index + 1))
+  # systemd, containerd, and nftables need a privileged container.
+  docker run --detach --name "$node" --label "$label" --network "$network" \
+    --ip "$address" --hostname "node-$index" --privileged --cgroupns private \
+    --tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
+    --volume /lib/modules:/lib/modules:ro \
+    --volume /var/lib/rancher --volume /var/lib/kubelet \
+    "$prefix-node" >/dev/null
+  docker exec "$node" sh -c 'until systemctl is-system-running 2>/dev/null |
+    grep -q "running\|degraded"; do sleep 1; done'
+  if [ "$(docker info --format '{{.CgroupVersion}}')" = 1 ]; then
+    docker exec "$node" sh -c 'mkdir -p /etc/rancher/k3s &&
+      echo "kubelet-arg: [fail-cgroupv1=false]" >/etc/rancher/k3s/config.yaml'
+  fi
+  # Some hosts forbid a container to protect its processes from the OOM killer.
+  if ! docker exec "$node" sh -c 'echo -999 >/proc/self/oom_score_adj' 2>/dev/null; then
+    docker exec "$node" sh -c '
+      directory=/var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d
+      mkdir -p "$directory"
+      printf "%s\n" "[plugins.\"io.containerd.cri.v1.runtime\"]" \
+        "restrict_oom_score_adj = true" >"$directory/oom.toml"'
+  fi
+  # The host key comes over a way that nobody on the network can change.
+  docker exec "$node" install -d -m 700 -o ainfra -g ainfra /home/ainfra/.ssh
+  printf '%s\n' "$key" | docker exec --interactive --user ainfra "$node" \
+    sh -c 'umask 077; cat >"$HOME/.ssh/authorized_keys"'
+  docker exec "$node" cat /etc/ssh/ssh_host_ed25519_key.pub |
+    awk -v address="$address" '{ print address, $1, $2 }' |
+    docker exec --interactive "$controller" sh -c 'cat >>deployment/known_hosts'
+  index=$((index + 1))
+done
+
+echo "Running the lifecycle with $servers servers and $workers workers."
+status=0
+docker exec "$controller" python3 /opt/journey.py "$servers" "$workers" || status=$?
+
+docker cp --quiet "$controller:/home/runner/report/." "$report"
+index=1
+while [ "$index" -le "$count" ]; do
+  docker exec "$prefix-node-$index" sh -c \
+    'systemctl --failed --no-pager; journalctl --no-pager --lines 3000' \
+    >"$report/logs/node-$index.txt" 2>&1 || true
+  index=$((index + 1))
+done
+docker version --format '{{.Server.Version}} {{.Server.Os}}/{{.Server.Arch}}' >"$report/docker.txt"
+docker info --format '{{.OperatingSystem}}, cgroup {{.CgroupVersion}}, {{.Driver}}' >>"$report/docker.txt"
+archive=$report.tar.gz
+tar -czf "$archive" -C "$(dirname -- "$report")" "$(basename -- "$report")"
+
+if [ "$status" -eq 0 ]; then
+  echo "All steps passed."
+else
+  echo "At least one step did not pass."
+fi
+echo "Give this file to Claude: $archive"
+exit "$status"

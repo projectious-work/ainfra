@@ -40,6 +40,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added `ainfra target verify`, which checks a handover against the policy of
   its consumer, without a deployment or network.
 - Added private evidence of the exact tools of every stage.
+- Added `scripts/test-containers`, which deploys the Hetzner template with real
+  Ansible, K3s, and OpenBao to containers on the own computer.
 
 ### Changed
 
@@ -73,6 +75,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   firewall had cut pods off from DNS, the Kubernetes API, other nodes, and the
   internet. Pods still cannot reach SSH or etcd on the nodes. Reloading the
   firewall no longer deletes the rules of K3s.
+- K3s workers of the Hetzner Kubernetes baseline start again. They received
+  network options that only a server accepts, so a deployment with workers
+  failed.
 - `ainfra doctor run` now reads the configured run directory. Previously, it
   looked below the deployment, where ainfra stores no runs, and always
   reported that nothing was retained. It also warns when the latest run has no

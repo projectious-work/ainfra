@@ -39,6 +39,9 @@ for port in ("2379-2380", "6443", "10250", "8472"):
 firewall = (ROOT / "ansible/roles/firewall/templates/nftables.conf.j2").read_text()
 require("flush ruleset" not in firewall, "firewall must not delete K3s rules")
 require("k3s_cluster_cidr" in firewall, "firewall must allow pod traffic")
+service = (ROOT / "ansible/roles/k3s/templates/k3s.service.j2").read_text()
+require("set k3s_role_args = 'agent' %}" in service,
+        "a K3s agent refuses to start with the network options of a server")
 require("cloudflare_tunnel_token" in ansible, "external tunnel token is missing")
 require("no_log: true" in ansible, "secret-bearing tasks must suppress logs")
 require("ainfra_management_ingress_cidrs" not in ansible, "direct node SSH exception exists")
