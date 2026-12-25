@@ -50,6 +50,7 @@ var toolPolicies = map[string]toolPolicy{
 	"ainfra.deployment.inspect": {effect: effectNone, untrusted: true, success: []string{"ainfra.template.inspect", "ainfra.doctor.deployment"}},
 	"ainfra.template.inspect": {effect: effectNone, untrusted: true, success: []string{"ainfra.doctor.template", "ainfra.plan.create"},
 		failure: []string{"ainfra.doctor.deployment", "ainfra.template.plan"}},
+	"ainfra.catalog.inspect":   {effect: effectNone, untrusted: true, success: []string{"ainfra.template.plan"}, failure: []string{"ainfra.guide"}},
 	"ainfra.status":            {effect: effectNone, success: []string{"ainfra.operation.inspect"}, failure: []string{"ainfra.doctor.run"}},
 	"ainfra.doctor.deployment": {effect: effectNone, untrusted: true, success: []string{"ainfra.plan.create"}, failure: []string{"ainfra.reconciliation.plan", "ainfra.template.plan"}},
 	"ainfra.doctor.template":   {effect: effectNone, untrusted: true, success: []string{"ainfra.plan.create"}, failure: []string{"ainfra.template.plan"}},
@@ -224,7 +225,7 @@ func inspectionRequired(result any) bool {
 
 // deploymentTools exist only in deployment-bound sessions although they need no
 // capability.
-var deploymentTools = []string{"ainfra.project.inspect", "ainfra.deployment.inspect", "ainfra.template.inspect",
+var deploymentTools = []string{"ainfra.project.inspect", "ainfra.deployment.inspect", "ainfra.catalog.inspect", "ainfra.template.inspect",
 	"ainfra.status", "ainfra.doctor.deployment", "ainfra.doctor.template", "ainfra.doctor.run",
 	"ainfra.output.read", "ainfra.inventory.read", "ainfra.plan.explain"}
 

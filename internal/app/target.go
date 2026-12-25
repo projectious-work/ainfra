@@ -5,14 +5,12 @@ import (
 	"crypto/ed25519"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/projectious-work/ainfra/internal/config"
@@ -26,11 +24,6 @@ import (
 	runstate "github.com/projectious-work/ainfra/internal/run"
 	"github.com/projectious-work/ainfra/internal/security"
 	"github.com/projectious-work/ainfra/internal/template"
-)
-
-const (
-	handoverFileLimit = 16 << 20
-	policyFileLimit   = 1 << 20
 )
 
 // TargetExportRequest selects one exact run and a new directory.
@@ -119,14 +112,8 @@ func targetDocuments(files handover.Files) []output.TargetDocument {
 	return documents
 }
 
-type handoverFile struct {
-	name     string
-	contents *[]byte
-	optional bool
-}
-
-func handoverFiles(files *handover.Files) []handoverFile {
-	return []handoverFile{{handover.ResultFile, &files.Result, false}, {handover.TargetFile, &files.Target, false},
+func handoverFiles(files *handover.Files) []documentFile {
+	return []documentFile{{handover.ResultFile, &files.Result, false}, {handover.TargetFile, &files.Target, false},
 		{handover.ProvenanceFile, &files.Provenance, false}, {handover.EnvelopeFile, &files.Envelope, true}}
 }
 
@@ -171,7 +158,7 @@ func prepareHandover(deployment project.Deployment, settings config.Settings, ru
 		return handoverDraft{}, unlock, err
 	}
 	draft = handoverDraft{root: reviewed.Root}
-	if draft.files.Result, err = readPrivateArtifact(reviewed.Root, "output.json", handoverFileLimit); err != nil {
+	if draft.files.Result, err = readPrivateArtifact(reviewed.Root, "output.json", documentFileLimit); err != nil {
 		return handoverDraft{}, unlock, fmt.Errorf("read validated output: %w", err)
 	}
 	standard, err := inventory.Parse(draft.files.Result)
@@ -439,9 +426,7 @@ func signingKey(ctx context.Context, deployment project.Deployment, settings con
 	if err := checkCredentialConfiguration(deployment, settings.Credentials); err != nil {
 		return nil, err
 	}
-	value, err := credential.Value(ctx, settings.SigningProfile, settings.Credentials.Profiles,
-		credential.Host{Parent: options.ParentEnvironment, SOPSPath: settings.Executables.SOPS,
-			RunsRoot: settings.Paths.Runs, DeploymentRoot: deployment.Target.Root, Redactor: options.Redactor})
+	value, err := signingValue(ctx, settings.SigningProfile, deployment.Target.Root, settings, options)
 	if errors.Is(err, credential.ErrDynamic) {
 		return nil, handover.Fail(handover.CodeKey, "the signing profile must not use a dynamic secret")
 	}
@@ -449,6 +434,15 @@ func signingKey(ctx context.Context, deployment project.Deployment, settings con
 		return nil, err
 	}
 	return handover.ParseSigningKey(value)
+}
+
+// signingValue obtains the text of a signing key and no other program gets it.
+func signingValue(ctx context.Context, profile, root string, settings config.Settings,
+	options PlanHostOptions,
+) (string, error) {
+	return credential.Value(ctx, profile, settings.Credentials.Profiles,
+		credential.Host{Parent: options.ParentEnvironment, SOPSPath: settings.Executables.SOPS,
+			RunsRoot: settings.Paths.Runs, DeploymentRoot: root, Redactor: options.Redactor})
 }
 
 func absolutePath(path, working string) string {
@@ -459,47 +453,26 @@ func absolutePath(path, working string) string {
 }
 
 func exportDestination(directory, working string, forbidden ...string) (string, error) {
-	path := absolutePath(directory, working)
-	parent, err := filepath.EvalSymlinks(filepath.Dir(path))
+	destination, err := newDirectory(directory, working)
 	if err != nil {
-		return "", handover.Fail(handover.CodeDestination, "the parent of the destination does not exist")
+		return "", handover.Fail(handover.CodeDestination, "%s", err)
 	}
-	destination := filepath.Join(parent, filepath.Base(path))
 	for _, root := range forbidden {
 		if credential.Within(root, destination) {
 			return "", handover.Fail(handover.CodeDestination,
 				"the destination must be outside the deployment and the run storage")
 		}
 	}
-	if _, err := os.Lstat(destination); !errors.Is(err, os.ErrNotExist) {
-		return "", handover.Fail(handover.CodeDestination, "the destination already exists or cannot be inspected")
-	}
 	return destination, nil
 }
 
 // writeHandover makes the complete directory visible in one step.
-func writeHandover(destination string, files handover.Files) (err error) {
-	staging, err := os.MkdirTemp(filepath.Dir(destination), ".ainfra-handover-")
-	if err != nil {
-		return handover.Fail(handover.CodeDestination, "the parent of the destination is not a writable directory")
+func writeHandover(destination string, files handover.Files) error {
+	err := writeDirectory(destination, ".ainfra-handover-", handoverFiles(&files))
+	if errors.Is(err, errDestination) {
+		return handover.Fail(handover.CodeDestination, "%s", err)
 	}
-	defer func() {
-		if err != nil {
-			err = errors.Join(err, os.RemoveAll(staging))
-		}
-	}()
-	for _, file := range handoverFiles(&files) {
-		if *file.contents == nil {
-			continue
-		}
-		if err := runstate.WritePrivateFile(staging, file.name, *file.contents); err != nil {
-			return fmt.Errorf("write %s: %w", file.name, err)
-		}
-	}
-	if err := os.Rename(staging, destination); err != nil {
-		return handover.Fail(handover.CodeDestination, "the destination cannot be created")
-	}
-	return nil
+	return err
 }
 
 // VerifyTarget checks a handover against the policy of its consumer. It needs
@@ -537,17 +510,9 @@ func VerifyTarget(request TargetVerifyRequest, options PlanHostOptions) (output.
 }
 
 func readPolicy(path, directory string) (handover.Policy, error) {
-	canonical, err := filepath.EvalSymlinks(path)
+	contents, err := readTrustedPolicy(path, directory)
 	if err != nil {
-		return handover.Policy{}, handover.Fail(handover.CodeInvalid, "the policy file does not exist")
-	}
-	if credential.Within(directory, canonical) || credential.Within(directory, path) {
-		return handover.Policy{}, handover.Fail(handover.CodeInvalid, "the policy must not come from the handover")
-	}
-	contents, err := credential.ReadTrustedFile(canonical, policyFileLimit)
-	if err != nil {
-		return handover.Policy{}, handover.Fail(handover.CodeInvalid,
-			"the policy must be a readable regular file of the current user or root that nobody else can write")
+		return handover.Policy{}, handover.Fail(handover.CodeInvalid, "%s", err)
 	}
 	return handover.ParsePolicy(contents)
 }
@@ -568,7 +533,7 @@ func readHandoverDirectory(directory string) (handover.Files, error) {
 	var files handover.Files
 	expected := handoverFiles(&files)
 	for _, entry := range entries {
-		if !slices.ContainsFunc(expected, func(file handoverFile) bool { return file.name == entry.Name() }) {
+		if !slices.ContainsFunc(expected, func(file documentFile) bool { return file.name == entry.Name() }) {
 			return invalid("the handover contains an unexpected file")
 		}
 	}
@@ -576,31 +541,9 @@ func readHandoverDirectory(directory string) (handover.Files, error) {
 		if file.optional && !slices.ContainsFunc(entries, func(entry os.DirEntry) bool { return entry.Name() == file.name }) {
 			continue
 		}
-		if *file.contents, err = readHandoverFile(root, file.name); err != nil {
+		if *file.contents, err = readDocument(root, file.name); err != nil {
 			return invalid("%s is missing, not a regular file, or too large", file.name)
 		}
 	}
 	return files, nil
-}
-
-func readHandoverFile(root *os.Root, name string) ([]byte, error) {
-	listed, err := root.Lstat(name)
-	if err != nil {
-		return nil, err
-	}
-	if !listed.Mode().IsRegular() || listed.Size() > handoverFileLimit {
-		return nil, errors.New("unsupported file")
-	}
-	// The mode keeps a pipe that replaced the file from blocking.
-	file, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		return nil, err
-	}
-	opened, err := file.Stat()
-	if err != nil || !os.SameFile(listed, opened) {
-		return nil, errors.Join(errors.New("the file changed"), file.Close())
-	}
-	contents := make([]byte, opened.Size())
-	_, readErr := io.ReadFull(file, contents)
-	return contents, errors.Join(readErr, file.Close())
 }

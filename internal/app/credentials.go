@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/projectious-work/ainfra/internal/catalog"
 	"github.com/projectious-work/ainfra/internal/config"
 	"github.com/projectious-work/ainfra/internal/credential"
 	"github.com/projectious-work/ainfra/internal/diagnostic"
@@ -136,6 +137,11 @@ func FailureDiagnostics(err error, base diagnostic.Diagnostic) ([]diagnostic.Dia
 	if errors.As(err, &refused) {
 		base.Code, base.Message, base.NextAction = refused.Code, refused.Message, refused.Next()
 		return []diagnostic.Diagnostic{base}, refused.ExitCode(), false
+	}
+	var listed *catalog.Failure
+	if errors.As(err, &listed) {
+		base.Code, base.Message, base.NextAction = listed.Code, listed.Message, listed.Next()
+		return []diagnostic.Diagnostic{base}, listed.ExitCode(), false
 	}
 	failures, other := credential.Failures(err)
 	diagnostics := make([]diagnostic.Diagnostic, 0, len(failures)+1)

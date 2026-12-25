@@ -198,6 +198,11 @@ func planForDeployment(ctx context.Context, deployment project.Deployment,
 	if err != nil {
 		return output.Plan{}, fmt.Errorf("read template lock: %w", err)
 	}
+	if !destroy {
+		if err := requireListed(deployment, settings, lock.Template.Digest, options.Now); err != nil {
+			return output.Plan{}, err
+		}
+	}
 	cachePath := filepath.Join(settings.Paths.Cache, "templates", "sha256",
 		strings.TrimPrefix(lock.Template.Digest, "sha256:"))
 	contract, err := template.LoadMaterialized(cachePath)

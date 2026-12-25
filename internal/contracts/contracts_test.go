@@ -10,7 +10,7 @@ import (
 func TestPublishedSchemaRegistryIsClosedAndValid(t *testing.T) {
 	t.Parallel()
 	names := contracts.Schemas()
-	if len(names) != 13 {
+	if len(names) != 17 {
 		t.Fatalf("schema count = %d", len(names))
 	}
 	for _, name := range names {
