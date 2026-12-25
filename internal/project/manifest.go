@@ -98,6 +98,15 @@ type manifestSSH struct {
 	KnownHosts string `yaml:"knownHosts,omitempty"`
 }
 
+// ReadManifest returns the bytes of the manifest of a resolved deployment.
+func ReadManifest(target Target) ([]byte, error) {
+	contents, err := os.ReadFile(target.ManifestPath)
+	if err != nil {
+		return nil, fmt.Errorf("read deployment manifest: %w", err)
+	}
+	return contents, nil
+}
+
 // Load resolves a target and strictly validates its ainfra-owned manifest and
 // every declared native-file pointer. Native file contents remain unread.
 func Load(options ResolveOptions) (Deployment, error) {
@@ -105,9 +114,9 @@ func Load(options ResolveOptions) (Deployment, error) {
 	if err != nil {
 		return Deployment{}, err
 	}
-	contents, err := os.ReadFile(target.ManifestPath)
+	contents, err := ReadManifest(target)
 	if err != nil {
-		return Deployment{}, fmt.Errorf("read deployment manifest: %w", err)
+		return Deployment{}, err
 	}
 	document, err := decodeManifest(contents)
 	if err != nil {
