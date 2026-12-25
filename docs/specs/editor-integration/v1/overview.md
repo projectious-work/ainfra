@@ -36,6 +36,6 @@ example that a referenced file is missing.
 
 ## Limits
 
-Doctor reports the first problem of a file beyond its syntax and field names.
-The next one appears after the first is corrected. A schema registry and an
-extension marketplace are not part of this version.
+Doctor reports all wrong field names at once. Of the other problems it reports
+the first; the next one appears after that is corrected. A schema registry and
+an extension marketplace are not part of this version.

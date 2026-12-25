@@ -117,52 +117,116 @@ meaning = "The editor server cannot read or write its messages."
 # Position cases. Each file replaces the contract file of a valid directory:
 # of examples/deployment in ainfra@v1 for "deployment", and of
 # examples/template-example for "template". A position is LINE or LINE:COLUMN.
+# Every diagnostic of a case has the code.
+
 [[case]]
 file = "fixtures/manifests/deployment-unknown-fields.yaml"
 kind = "deployment"
-positions = ["5", "10"]
+positions = ["5:3", "10:5"]
+code = "AINFRA-E2300"
+exit = 2
+
+[[case]]
+file = "fixtures/manifests/deployment-repeated-fields.yaml"
+kind = "deployment"
+positions = ["8:1", "9:1", "10:1"]
+code = "AINFRA-E2300"
+exit = 2
 
 [[case]]
 file = "fixtures/manifests/deployment-name.yaml"
 kind = "deployment"
 positions = ["4:9"]
+code = "AINFRA-E2300"
+exit = 2
 
 [[case]]
 file = "fixtures/manifests/deployment-no-source.yaml"
 kind = "deployment"
 positions = ["6:3"]
+code = "AINFRA-E2300"
+exit = 2
 
 [[case]]
 file = "fixtures/manifests/deployment-missing-file.yaml"
 kind = "deployment"
 positions = ["12:11"]
+code = "AINFRA-E2304"
+exit = 4
 
 [[case]]
 file = "fixtures/manifests/deployment-binding.yaml"
 kind = "deployment"
 positions = ["9:17"]
-
-[[case]]
-file = "fixtures/manifests/deployment-syntax.yaml"
-kind = "deployment"
-positions = ["4"]
+code = "AINFRA-E6001"
+exit = 2
 
 [[case]]
 file = "fixtures/manifests/deployment-empty.yaml"
 kind = "deployment"
 positions = ["1:1"]
+code = "AINFRA-E2300"
+exit = 2
+
+[[case]]
+file = "fixtures/manifests/deployment-syntax.yaml"
+kind = "deployment"
+positions = ["4"]
+code = "AINFRA-E2300"
+exit = 2
+
+[[case]]
+file = "fixtures/manifests/deployment-open-list.yaml"
+kind = "deployment"
+positions = ["10"]
+code = "AINFRA-E2300"
+exit = 2
+
+[[case]]
+file = "fixtures/manifests/deployment-indentation.yaml"
+kind = "deployment"
+positions = ["8"]
+code = "AINFRA-E2300"
+exit = 2
+
+[[case]]
+file = "fixtures/manifests/deployment-unknown-alias.yaml"
+kind = "deployment"
+positions = ["8"]
+code = "AINFRA-E2300"
+exit = 2
 
 [[case]]
 file = "fixtures/manifests/template-version.yaml"
 kind = "template"
 positions = ["5:12"]
+code = "AINFRA-E2400"
+exit = 2
 
 [[case]]
 file = "fixtures/manifests/template-inventory.yaml"
 kind = "template"
 positions = ["16:16"]
+code = "AINFRA-E2400"
+exit = 2
 
 [[case]]
 file = "fixtures/manifests/template-slot-twice.yaml"
 kind = "template"
 positions = ["22:13"]
+code = "AINFRA-E6001"
+exit = 2
+
+[[case]]
+file = "fixtures/manifests/template-slot-fields.yaml"
+kind = "template"
+positions = ["20:7", "22:45"]
+code = "AINFRA-E6001"
+exit = 2
+
+[[case]]
+file = "fixtures/manifests/template-slot-phase.yaml"
+kind = "template"
+positions = ["20:22"]
+code = "AINFRA-E6001"
+exit = 2

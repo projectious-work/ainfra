@@ -5,7 +5,10 @@ File formats are defined by the schemas in [schemas/](schemas/). Commands,
 codes, files, and cases are defined by [interfaces.toml](interfaces.toml).
 
 Terms: A *contract file* is an `ainfra.yaml` or `ainfra-template.yaml`. The
-*position* of a finding is its file, line, and column.
+*position* of a finding is its file, line, and column. The fields
+`spec.credentials` and `spec.credentialBindings`, the credential codes, and the
+target handover come from `deployment-credentials@v1` and `target-handover@v1`.
+The schemas here contain them completely.
 
 ## Contract
 
@@ -20,18 +23,29 @@ Terms: A *contract file* is an `ainfra.yaml` or `ainfra-template.yaml`. The
 ## Positions
 
 - **EDT-010:** A diagnostic MAY have `line` and `column`. Both count from 1, and
-  `column` counts Unicode characters. `path` is then the absolute path of the
-  file.
+  `column` counts Unicode characters. A line ends with LF, CRLF, or CR. `path`
+  is then the absolute path of the file. Positions are exact for UTF-8 files.
 - **EDT-011:** When a doctor command refuses a contract file because of its
-  content, every diagnostic for it MUST have `path` and `line`. `column` is
-  missing only when the YAML parser reports none.
-- **EDT-012:** The position is that of the wrong value. For a missing field it
-  is the key of the nearest parent that exists, and line 1, column 1 when there
-  is none.
-- **EDT-013:** Unknown fields, repeated fields, and values of a wrong type MUST
-  all be reported at once, one diagnostic for each, in the order of the file.
-- **EDT-014:** Codes and exit codes of doctor do not change. Text output MUST
-  show each position as `PATH:LINE:COLUMN`, without the missing parts.
+  content, every diagnostic for it MUST have `path` and `line`. `column` MUST be
+  present unless the YAML syntax is wrong.
+- **EDT-012:** The position MUST be:
+
+  | Problem | Position |
+  |---|---|
+  | Wrong value, or a value of a wrong kind | The value |
+  | Unknown or repeated field | The name of the field; for a repeated one, from its second use on |
+  | Missing field | The name of the nearest parent that exists, or line 1, column 1 |
+  | Wrong YAML syntax | The line after the longest beginning of the file that is valid YAML. ainfra MAY use the line of its YAML parser when a construct stays open over so many lines that the search exceeds 4 MiB of text. |
+
+- **EDT-013:** All unknown fields, repeated fields, and values of a wrong kind,
+  such as a list instead of a mapping, MUST be reported at once, one diagnostic
+  for each, in the order of the file, up to 100. Those inside `spec.credentials`
+  are reported in the same way once the rest of the file has none.
+- **EDT-014:** Codes and exit codes of doctor do not change; the cases name
+  them. When an operation also fails for a reason without a position, its diagnostics
+  MUST follow. Text output MUST show each line number as `PATH:LINE:COLUMN`,
+  without a missing column. A message about an unknown or repeated field MAY
+  name it, except in `spec.credentials`, and MUST NOT quote its value.
 - **EDT-015:** A doctor finding about the content of one existing file MUST name
   this file in `path`, not its directory.
 
@@ -58,22 +72,27 @@ Terms: A *contract file* is an `ainfra.yaml` or `ainfra-template.yaml`. The
   invocation. In JSON format, `script` has the same text.
 - **EDT-031:** The script MUST offer the commands, subcommands, and options that
   `ainfra help` lists, the fixed values of `[[values]]`, and file names where a
-  path is expected. `ainfra help` MUST list `--config` and `--project` for
-  every command that accepts them.
+  path is expected, for `--option VALUE` and `--option=VALUE`. `ainfra help`
+  MUST list `--config` and `--project` for every command that accepts them.
 - **EDT-032:** Completing MUST NOT start ainfra or another program that reads a
   deployment, a configuration, or the run storage.
 
 ## Editor server
 
 - **EDT-040:** `ainfra editor serve --stdio` MUST speak LSP 3.17 over standard
-  input and output with the messages in `[lsp]`. `--stdio` is required. Another
-  request MUST get the error `-32601`, and another notification MUST be
-  ignored.
+  input and output with the messages in `[lsp]`. `--stdio` is required, and
+  output options are refused. Another request MUST get the error `-32601`, and
+  another notification MUST be ignored. As LSP defines, a request before
+  `initialize` gets `-32002`, and one after `shutdown` or a second `initialize`
+  gets `-32600`. A message that is not valid JSON gets `-32700`, and the server
+  continues.
 - **EDT-041:** When a file is opened or saved, the server MUST check the
-  contract directory it belongs to: the nearest directory, from the directory of the
-  file up to its workspace folder, that contains a contract file. A file
+  contract directory it belongs to: the nearest directory, from the directory
+  of the file up to its workspace folder, that contains a contract file. A file
   outside every workspace folder, or without such a directory, MUST NOT be
-  checked. Without a workspace folder, only the directory of the file counts.
+  checked. When the editor never named a workspace folder, only the directory
+  of the file counts. When a folder is removed, the server MUST remove the
+  findings of its directories.
 - **EDT-042:** A directory with `ainfra-template.yaml` is checked like
   `ainfra doctor template DIRECTORY`, otherwise like
   `ainfra doctor deployment DIRECTORY`. The server MUST publish exactly the
@@ -87,10 +106,13 @@ Terms: A *contract file* is an `ainfra.yaml` or `ainfra-template.yaml`. The
   outside the contract directory MUST be published for its contract file.
 - **EDT-045:** Findings that no longer apply MUST be removed with the next check
   of the same directory. When a file is saved, every directory whose last check
-  had a finding for this file MUST be checked again too.
+  had a finding for this file, and which a workspace folder still contains, MUST
+  be checked again too.
 - **EDT-046:** The server MUST check the saved files, never the text that the
   editor sends. It MUST NOT change a file, reconcile, start OpenTofu or
-  Ansible, obtain a credential, or use the network.
+  Ansible, obtain a credential, or use the network. As in the doctor command, a
+  deployment that is bound to a SOPS profile makes ainfra ask the `sops`
+  executable of the operator for its version.
 - **EDT-047:** `AINFRA_PROJECT` MUST be ignored. `--config` selects the
   configuration as for other commands.
 - **EDT-048:** A message over 16 MiB, or one that is not valid LSP framing, MUST
@@ -120,7 +142,7 @@ NOT claim support for anything in this section.
 | Data | Class | Handling and retention |
 |---|---|---|
 | Schema bundle | public | Content of the binary. The operator deletes it. |
-| Contract files and other files of a template | internal | Read during a check. Only findings leave the process. |
+| Contract files and other files of a template | internal | Read during a check. Only findings leave the process. A message can contain a name, a path, or another value that a rule refused, but no text of a credential slot except its name. |
 | Text from the editor | internal | Received because LSP sends it, never used, stored, or logged. |
 
 This version needs no secret, credential, or key and stores no other data.
@@ -130,7 +152,7 @@ This version needs no secret, credential, or key and stores no other data.
 | Boundary | Authentication and authorization |
 |---|---|
 | Editor to ainfra | The editor starts the server as its own user over standard input and output. There is no network port. |
-| Workspace to ainfra | None. Its files are untrusted input and are only read. A project file cannot select an executable, as `ainfra@v1` defines. |
+| Workspace to ainfra | None. Its files are untrusted input and are only read. A project file cannot select an executable, also not `sops`, as `ainfra@v1` defines. |
 
 Cryptography: SHA-256 for digests, allowed by the company table. Not
 applicable, because ainfra is a local program of one user without network
@@ -145,4 +167,5 @@ access here: tenant boundaries, TLS (`SDC-017`), and a key store (`SDC-021`).
 | Repudiation | Not applicable: the server changes nothing | `EDT-046` |
 | Information disclosure | A finding shows files outside the workspace | `EDT-041`; the containment rules of `ainfra@v1` |
 | Denial of service | A huge message | `EDT-048` |
+| Denial of service | A contract file with many mistakes or nested references | At most 100 field diagnostics (`EDT-013`), a limited search (`EDT-012`), and each merged mapping is checked once |
 | Elevation of privilege | Completion of a word runs a command | `EDT-032`; the script is fixed text of the binary |
