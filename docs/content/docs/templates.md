@@ -31,6 +31,12 @@ only against a simulated AWS API, never in a real account. See its
 [README](https://github.com/projectious-work/ainfra/blob/main/templates/aws-kubernetes-baseline/README.md)
 for credentials, costs, and limits.
 
+## Azure private K3s draft
+
+`templates/azure-kubernetes-baseline` builds the same cluster on Microsoft
+Azure. It has not run on real Azure yet; see
+[its page](/docs/azure-k3s-template/).
+
 ## Google Cloud private K3s draft
 
 `templates/google-cloud-kubernetes-baseline` builds the same kind of cluster on

@@ -1,7 +1,6 @@
 #!/bin/sh
-# Run the infrastructure lifecycle tests against the simulated APIs of Hetzner,
-# AWS, and Google Compute Engine, and the credential tests against a simulated
-# OpenBao and the real sops.
+# Run the infrastructure lifecycle tests against the simulated provider APIs and
+# the credential tests against a simulated OpenBao and the real sops.
 # Extra arguments go to go test, for example: scripts/test-infra -v -run Rate
 set -eu
 
@@ -15,7 +14,7 @@ for tool in tofu sops age-keygen uv; do
   fi
 done
 
-go test ./test/hcloudmock/... ./test/gcemock/...
+go test ./test/hcloudmock/... ./test/azuremock/... ./test/gcemock/...
 # Most of the time passes in tests that wait for the lifetime of a credential,
 # so more tests run at once than there are processors.
 AINFRA_TEST_INFRA=1 go test -count=1 -parallel 16 "$@" ./test/integration/... ./test/credentials/...

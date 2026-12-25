@@ -41,6 +41,7 @@ run scripts/validate-licences
 run templates/hetzner-kubernetes-baseline/tests/validate.sh
 run templates/hetzner-kubernetes-gitops/tests/validate.sh
 run templates/aws-kubernetes-baseline/tests/validate.sh
+run templates/azure-kubernetes-baseline/tests/validate.sh
 run templates/google-cloud-kubernetes-baseline/tests/validate.sh
 run scripts/validate-cli-contracts
 run scripts/test-container-gate
