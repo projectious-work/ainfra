@@ -52,6 +52,10 @@ const (
 	CommandTargetExport Command = "target.export"
 	// CommandTargetVerify identifies the verification of a target handover.
 	CommandTargetVerify Command = "target.verify"
+	// CommandCatalogBuild identifies the creation of a template catalog.
+	CommandCatalogBuild Command = "catalog.build"
+	// CommandCatalogVerify identifies the verification of a template catalog.
+	CommandCatalogVerify Command = "catalog.verify"
 	// CommandSchemaExport identifies the export of the published schemas.
 	CommandSchemaExport Command = "schema.export"
 	// CommandCompletion identifies the generation of a shell completion script.
@@ -363,6 +367,56 @@ type TargetVerification struct {
 type TargetSummary struct {
 	Name         string   `json:"name"`
 	Capabilities []string `json:"capabilities"`
+}
+
+// CatalogBuild is the semantic result of building a template catalog.
+type CatalogBuild struct {
+	Name      string `json:"name"`
+	Sequence  int    `json:"sequence"`
+	IssuedAt  string `json:"issuedAt"`
+	Directory string `json:"directory"`
+	Signed    bool   `json:"signed"`
+	Digest    string `json:"digest"`
+	Templates int    `json:"templates"`
+}
+
+// CatalogVerification is the semantic result of a successful verification. It
+// repeats what the publisher recorded.
+type CatalogVerification struct {
+	Name      string            `json:"name"`
+	Publisher string            `json:"publisher"`
+	Sequence  int               `json:"sequence"`
+	IssuedAt  string            `json:"issuedAt"`
+	Trust     string            `json:"trust"`
+	Signers   []string          `json:"signers"`
+	Templates []CatalogTemplate `json:"templates"`
+}
+
+// CatalogTemplate is one listed version with the decision of the policy.
+type CatalogTemplate struct {
+	Name         string         `json:"name"`
+	Version      string         `json:"version"`
+	Description  string         `json:"description,omitempty"`
+	Source       string         `json:"source"`
+	Ref          string         `json:"ref"`
+	Commit       string         `json:"commit"`
+	Digest       string         `json:"digest"`
+	State        string         `json:"state"`
+	Reason       string         `json:"reason,omitempty"`
+	Since        string         `json:"since,omitempty"`
+	Replacement  string         `json:"replacement,omitempty"`
+	Accepted     bool           `json:"accepted"`
+	Refusals     []string       `json:"refusals"`
+	Supported    bool           `json:"supported"`
+	Engines      CatalogEngines `json:"engines"`
+	Inventory    string         `json:"inventory"`
+	Attestations []string       `json:"attestations"`
+}
+
+// CatalogEngines holds the version ranges of a listed template.
+type CatalogEngines struct {
+	OpenTofu string `json:"opentofu"`
+	Ansible  string `json:"ansible,omitempty"`
 }
 
 // SchemaExport is the semantic result of exporting the published schemas.

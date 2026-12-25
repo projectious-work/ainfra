@@ -23,6 +23,10 @@ const SchemaCatalogName = "catalog.json"
 
 var schemaNames = []string{
 	"ainfra.schema.json",
+	"catalog-envelope.schema.json",
+	"catalog-policy.schema.json",
+	"catalog-source.schema.json",
+	"catalog.schema.json",
 	"config.schema.json",
 	"deployment-provenance.schema.json",
 	"engine-evidence-profile.schema.json",

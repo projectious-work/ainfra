@@ -33,7 +33,11 @@ schema = "schemas/machine-output.schema.json"
 [bundle]
 files = [
   "ainfra.schema.json",
+  "catalog-envelope.schema.json",
+  "catalog-policy.schema.json",
+  "catalog-source.schema.json",
   "catalog.json",
+  "catalog.schema.json",
   "config.schema.json",
   "deployment-provenance.schema.json",
   "engine-evidence-profile.schema.json",

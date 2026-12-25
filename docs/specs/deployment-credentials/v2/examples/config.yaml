@@ -1,0 +1,38 @@
+apiVersion: ainfra.projectious.work/v1
+kind: CLIConfig
+credentialProfiles:
+  operator-hcloud:
+    provider: openbao
+    address: https://bao.example.internal:8200
+    auth:
+      method: jwt
+      role: ainfra-deployer
+      jwtFile: /run/secrets/identity.jwt
+    engine: kv-v2
+    mount: infrastructure
+    path: hetzner/production
+    field: token
+  local-hcloud:
+    provider: sops
+    file: /home/operator/secrets/hetzner.enc.yaml
+    key: [hcloud, token]
+  shell-hcloud:
+    provider: environment
+    variable: HCLOUD_TOKEN
+  vault-hcloud:
+    provider: vault
+    address: https://vault.example.internal:8200
+    auth:
+      method: token-file
+      tokenFile: /run/user/1000/vault-token
+    engine: kv-v2
+    mount: infrastructure
+    path: hetzner/production
+    field: token
+  google-hcloud:
+    provider: google-secret-manager
+    project: example-infrastructure
+    secret: hetzner-token
+    identityProvider: //iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/ainfra-pool/providers/ci-provider
+    serviceAccount: ainfra-deployer@example-infrastructure.iam.gserviceaccount.com
+    jwtFile: /run/secrets/identity.jwt

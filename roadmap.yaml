@@ -237,7 +237,9 @@ groups:
           Define interoperable discovery metadata for certified Git-hosted
           templates, including compatibility, publisher identity, signatures,
           attestations, and revocation.
-        status: idea
+        status: in_progress
+        specs: [template-catalog@v1]
+        devNote: docs/dev-notes/17-template-catalog.md
       - id: "18"
         kind: phase
         title: Operational evidence export
