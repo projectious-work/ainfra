@@ -197,7 +197,7 @@ spec:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(tools.Tools) != 14 {
+	if len(tools.Tools) != 15 {
 		t.Fatalf("unexpected default tools: %+v", tools.Tools)
 	}
 	for _, tool := range tools.Tools {
@@ -209,7 +209,7 @@ spec:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(resources.Resources) != 29 {
+	if len(resources.Resources) != 33 {
 		t.Fatalf("unexpected resources: %+v", resources.Resources)
 	}
 	catalog, err := session.ReadResource(ctx,
@@ -560,7 +560,7 @@ spec:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(tools.Tools) != 19 {
+	if len(tools.Tools) != 20 {
 		t.Fatalf("planning registry: %+v", tools.Tools)
 	}
 	result, err := session.CallTool(ctx,
@@ -656,7 +656,7 @@ spec:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(tools.Tools) != 19 {
+	if len(tools.Tools) != 20 {
 		t.Fatalf("deployment registry: %+v", tools.Tools)
 	}
 	for _, tool := range tools.Tools {
@@ -776,7 +776,7 @@ func TestMCPStdioDeploymentCapabilityAcceptsTrustedSignedApproval(t *testing.T) 
 			}
 		}
 	}
-	if err != nil || len(tools.Tools) != 20 || !foundDestroy {
+	if err != nil || len(tools.Tools) != 21 || !foundDestroy {
 		t.Fatalf("destruction registry=%+v err=%v", tools, err)
 	}
 	refused, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.destroy.execute",
