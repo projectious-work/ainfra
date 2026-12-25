@@ -1,0 +1,15 @@
+{
+  "apiVersion": "ainfra.result/v1",
+  "command": "evidence.verify",
+  "ok": false,
+  "result": null,
+  "diagnostics": [
+    {
+      "code": "AINFRA-E7111",
+      "severity": "error",
+      "message": "0 of 1 required trusted signatures are valid",
+      "component": "evidence",
+      "nextAction": "Do not use this export. Obtain it from its producer again or review the policy."
+    }
+  ]
+}

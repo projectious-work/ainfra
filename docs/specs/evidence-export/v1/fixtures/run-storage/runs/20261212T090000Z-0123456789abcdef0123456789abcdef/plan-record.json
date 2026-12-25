@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "runId": "20261212T090000Z-0123456789abcdef0123456789abcdef",
+  "intent": "apply",
+  "deployment": {
+    "name": "development",
+    "digest": "sha256:05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f"
+  },
+  "template": {
+    "source": "local:../template",
+    "digest": "sha256:5cde0f1298f41f7d1c8b907a36992a7a513225a2615bd6e307bf1a9149b06b40"
+  },
+  "inputs": [],
+  "engine": {
+    "name": "opentofu",
+    "version": "1.10.6",
+    "executableDigest": "sha256:cc52e9ceb39eabd803ce34abace35a582f9869d00844af61740120b0f42bdc81"
+  },
+  "plan": {
+    "path": "plan.tfplan",
+    "digest": "sha256:950635c2a0e8a4e04c82981baa633be88fa782986ec454e0422865d104d64a6e",
+    "summaryPath": "plan.json"
+  }
+}
