@@ -58,6 +58,8 @@ temporary-bastion removal, exact destruction, and an independent leak check.
 See the
 [alpha 9 release notes](https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.9)
 for the shipped artifacts, SBOMs, checksums, and Sigstore verification bundle.
+Work toward the first beta is listed under *Unreleased* in the
+[changelog](CHANGELOG.md).
 
 ## Installation
 
@@ -179,8 +181,9 @@ the local-only quality gates, and the guarded release process.
 | Path | Purpose |
 |---|---|
 | `cmd/`, `internal/` | Go CLI and lifecycle implementation |
-| `docs/specs/` | Normative specifications, schemas, and examples |
 | `docs/` | Hugo end-user documentation and projectious.work theme |
+| `docs/specs/` | Normative specifications, schemas, and examples |
+| `roadmap.yaml` | Canonical roadmap |
 | `scripts/` | Local validation, installer, and release tooling |
 | `test/` | Black-box CLI and lifecycle fixtures |
 

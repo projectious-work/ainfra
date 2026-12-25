@@ -1,6 +1,6 @@
 module github.com/projectious-work/ainfra
 
-go 1.26.5
+go 1.26.12
 
 tool (
 	github.com/golangci/golangci-lint/v2/cmd/golangci-lint
@@ -14,7 +14,7 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.7.0-pre.3
 	go.yaml.in/yaml/v3 v3.0.4
 	golang.org/x/sys v0.47.0
-	golang.org/x/text v0.40.0
+	golang.org/x/text v0.41.0
 )
 
 require (

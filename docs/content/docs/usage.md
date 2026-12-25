@@ -3,7 +3,7 @@ title: Usage
 weight: 50
 ---
 
-The current alpha CLI validates local contracts, diagnoses deployments,
+The CLI validates local contracts, diagnoses deployments,
 resolves immutable local or Git template sources, creates and executes reviewed
 OpenTofu plans, configures hosts through Ansible, and retains sanitized
 lifecycle evidence. Static help and version inspection do not perform project
@@ -68,12 +68,10 @@ ainfra logs example-deployment --run RUN_ID
 ainfra doctor run example-deployment
 ```
 
-The published `v1.0.0-alpha.7` includes reviewed destroy, recovery, retained
-logs, and operational logging in addition to output, inventory, Ansible, and
-composed deploy commands; see
-[Output, inventory, and Ansible](output-inventory-ansible/). Phase 7 adds
-guarded MCP serving. The interface is read-only by
-default and fixes one project root for the lifetime of the process:
+[Output, inventory, and Ansible](output-inventory-ansible/) describes the
+commands that configure hosts. The [MCP server](mcp/) offers the same
+operations to agents. It is read-only by default and fixes one project root for
+the lifetime of the process:
 
 ```sh
 ainfra mcp serve --stdio --project /path/to/deployment
