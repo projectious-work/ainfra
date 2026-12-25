@@ -997,7 +997,9 @@ func stringsHasControlPrefix(argument string) bool {
 		strings.HasPrefix(argument, "--run=") ||
 		strings.HasPrefix(argument, "--to=") ||
 		strings.HasPrefix(argument, "--policy=") ||
-		strings.HasPrefix(argument, "--bind=")
+		strings.HasPrefix(argument, "--bind=") ||
+		strings.HasPrefix(argument, "--preview=") ||
+		strings.HasPrefix(argument, "--write=")
 }
 
 func runDoctorEnvironment(

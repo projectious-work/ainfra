@@ -85,35 +85,46 @@ func readDocument(root, path string) ([]byte, error) {
 }
 
 // parseVariables reads the tables of one section. It reports false when the
-// section does not follow the standard form.
+// section does not follow the standard form. Code blocks and tables with
+// another header, such as the fields of an object, do not count.
 func parseVariables(document, heading string) (map[string]variable, bool) {
-	inSection, found := false, false
+	inSection, found, standard, other, inTable := false, false, false, false, false
+	fence := ""
 	var header []string
 	result := map[string]variable{}
 	for line := range strings.SplitSeq(document, "\n") {
 		line = strings.TrimSpace(line)
+		if fence != "" {
+			if strings.HasPrefix(line, fence) && strings.Trim(line, fence[:1]) == "" {
+				fence = ""
+			}
+			continue
+		}
+		if fence = openedFence(line); fence != "" {
+			inTable = false
+			continue
+		}
 		if strings.HasPrefix(line, "# ") || strings.HasPrefix(line, "## ") {
 			inSection = line == heading
 			found = found || inSection
-			header = nil
+			inTable = false
 			continue
 		}
-		if !inSection {
-			continue
-		}
-		if !strings.HasPrefix(line, "|") {
-			header = nil
+		if !inSection || !strings.HasPrefix(line, "|") {
+			inTable = false
 			continue
 		}
 		cells := splitRow(line)
-		if header == nil {
-			if !standardHeader(cells) {
-				return nil, false
+		if !inTable {
+			inTable, header = true, nil
+			if standardHeader(cells) {
+				header, standard = cells, true
+			} else {
+				other = true
 			}
-			header = cells
 			continue
 		}
-		if delimiterRow(cells) {
+		if header == nil || delimiterRow(cells) {
 			continue
 		}
 		name, row, ok := parseRow(header, cells)
@@ -122,7 +133,17 @@ func parseVariables(document, heading string) (map[string]variable, bool) {
 		}
 		result[name] = row
 	}
-	return result, found
+	return result, found && (standard || !other)
+}
+
+func openedFence(line string) string {
+	for _, mark := range []string{"`", "~"} {
+		length := len(line) - len(strings.TrimLeft(line, mark))
+		if length >= 3 && (mark == "~" || !strings.Contains(line[length:], mark)) {
+			return line[:length]
+		}
+	}
+	return ""
 }
 
 func splitRow(line string) []string {

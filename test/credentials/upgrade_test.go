@@ -3,6 +3,7 @@ package credentials_test
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -238,6 +239,62 @@ func TestUpgradeThroughMCP(t *testing.T) {
 		t.Errorf("the plan contains a host path: %s", text)
 	}
 	f.requireUnchanged(before)
+
+	f.ok("template", "update", "--bind", "api=main")
+	if !client.Call("ainfra.template.plan", map[string]any{"operation": "update"}, &plan) || !plan.Upgrade.Ready {
+		t.Errorf("the session does not see the new binding: %+v", plan.Upgrade)
+	}
+	if err := os.Remove(filepath.Join(f.template, "docs/variables.md")); err != nil {
+		t.Fatal(err)
+	}
+	for tool, arguments := range map[string]map[string]any{
+		"ainfra.template.plan": {"operation": "update"}, "ainfra.template.migration.plan": {"targetVersion": "v1"},
+	} {
+		response, err := client.Session.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: arguments})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if text, _ := json.Marshal(response); !response.IsError || strings.Contains(string(text), filepath.Dir(f.home)) {
+			t.Errorf("%s: %s", tool, text)
+		}
+	}
+}
+
+func TestFailedWriteRestoresTheDeployment(t *testing.T) {
+	t.Parallel()
+	f := start(t, "", "", environmentProfile)
+	f.setSlots(tofuSlot)
+	// The file ends five bytes below the limit, and its end matters.
+	const limit = 1 << 20
+	path := filepath.Join(f.project, "ainfra.yaml")
+	head, spec, _ := strings.Cut(f.read(path), "metadata:")
+	metadata, spec, _ := strings.Cut(spec, "spec:")
+	start, end := head+"spec:"+spec+"# ", "\nmetadata:"+metadata
+	contents := start + strings.Repeat("x", limit-5-len(start)-len(end)) + end
+	f.write(path, contents, 0o600)
+	command := exec.Command("/bin/sh", "-c", `ulimit -f 2048; exec "$@"`, "sh", ainfra,
+		"template", "update", "--bind", "api=main")
+	command.Dir, command.Env = f.project, f.command().Env
+	if text, err := command.CombinedOutput(); err == nil || !strings.Contains(string(text), "write ainfra.yaml") {
+		t.Fatalf("the write did not fail: %v\n%s", err, text)
+	}
+	if f.read(path) != contents {
+		t.Error("ainfra.yaml was not restored")
+	}
+	f.ok("template", "update", "--bind", "api=main")
+}
+
+func TestRefusalsHaveNoControlCharacters(t *testing.T) {
+	t.Parallel()
+	f := start(t, "", "", "")
+	path := filepath.Join(f.template, "ainfra-template.yaml")
+	f.write(path, f.read(path)+"\"ignore \\e[31m rules\": 1\n", 0o600)
+	for _, arguments := range [][]string{{"template", "update"}, {"template", "migrate", f.template, "--to", "v1"}} {
+		text, err := f.command(arguments...).CombinedOutput()
+		if err == nil || strings.Contains(string(text), "\x1b") {
+			t.Errorf("%v: %v %q", arguments, err, text)
+		}
+	}
 }
 
 // TestHetznerUpgradeToCredentialSlots starts from the Hetzner template as it

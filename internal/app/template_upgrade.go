@@ -93,6 +93,9 @@ func updateTemplate(ctx context.Context, deployment project.Deployment, request 
 	}
 	if result.Changed {
 		if err := lockfile.Write(filepath.Join(deployment.Target.Root, lockfile.Filename), document); err != nil {
+			if edit != nil {
+				err = fmt.Errorf("ainfra.yaml already has the new binding, but the lock was not written; repeat the command: %w", err)
+			}
 			return output.Template{}, err
 		}
 	}
@@ -163,8 +166,7 @@ func templateIdentity(document lockfile.Document) output.TemplateIdentity {
 
 func lockedTemplate(cacheRoot, digest string) (template.Contract, error) {
 	path := filepath.Join(cacheRoot, "templates", "sha256", strings.TrimPrefix(digest, "sha256:"))
-	contract, err := template.LoadMaterialized(path)
-	if err != nil {
+	if err := source.RequirePrivateTree(path); err != nil {
 		return template.Contract{}, err
 	}
 	observed, err := source.TreeDigest(path)
@@ -174,7 +176,7 @@ func lockedTemplate(cacheRoot, digest string) (template.Contract, error) {
 	if observed != digest {
 		return template.Contract{}, errors.New("cached template differs from the lock")
 	}
-	return contract, nil
+	return template.LoadMaterialized(path)
 }
 
 func knownProfiles(credentials config.Credentials) map[string]credential.Profile {

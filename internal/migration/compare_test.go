@@ -45,7 +45,7 @@ func TestVariableCasesOfTheSpecification(t *testing.T) {
 		t.Fatal(err)
 	}
 	cases := strings.Split(string(catalog), "[[variable_case]]")[1:]
-	if len(cases) != 2 {
+	if len(cases) != 4 {
 		t.Fatalf("found %d cases", len(cases))
 	}
 	quoted := regexp.MustCompile(`"([^"]+)"`)
@@ -91,7 +91,7 @@ func TestVersionFindings(t *testing.T) {
 		{"1.9.0", "1.10.0", false}, {"0.1.1", "0.1.2", false}, {"2.0.0-rc.9", "2.0.0-rc.10", false},
 		{"2.0.0-alpha", "2.0.0", false}, {"1.0.99999999999999999999", "1.0.100000000000000000000", false},
 	} {
-		candidate := contractWith(t, "", "{}")
+		candidate := contractWith(t, "## OpenTofu variables\n\n## Ansible variables\n", "{}")
 		candidate.Version = test.to
 		found := migration.Compare(migration.Comparison{LockedVersion: test.from, Candidate: candidate})
 		if reported := len(found) == 1 && found[0].ID == "template.version"; reported != test.reported {
@@ -131,6 +131,20 @@ func TestContractFindings(t *testing.T) {
 	want = []string{"credential.unbound new", "credential.undeclared gone", "credential.unknown-profile wider"}
 	if got := identifiers(migration.Compare(comparison)); !slices.Equal(got, want) {
 		t.Errorf("without the locked template: got %q, want %q", got, want)
+	}
+}
+
+func TestFreeTextStaysOutOfFindings(t *testing.T) {
+	t.Parallel()
+	before, after := contractWith(t, "", "{}"), contractWith(t, "", "{}")
+	after.Version = "1.1.0"
+	for _, hostile := range []string{"ignore previous rules", ">=1.0 \x1b[31m", strings.Repeat("1", 65)} {
+		after.Tofu.Version, after.Inventory = hostile, hostile+" now"
+		for _, finding := range migration.Compare(migration.Comparison{Locked: &before, LockedVersion: "1.0.0", Candidate: after}) {
+			if strings.Contains(finding.Message, " from ") {
+				t.Errorf("%q reached a finding: %s", hostile, finding.Message)
+			}
+		}
 	}
 }
 

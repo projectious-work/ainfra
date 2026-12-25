@@ -99,7 +99,7 @@ func insertBindings(contents []byte, names []string, bindings map[string]string)
 		column += column - (key.Column - 1)
 	}
 	for _, name := range names {
-		text.WriteString(strings.Repeat(" ", column) + name + ": " + bindings[name] + newline)
+		text.WriteString(strings.Repeat(" ", column) + scalar(name) + ": " + scalar(bindings[name]) + newline)
 	}
 	offset := lineEnd(contents, lastLine(after))
 	insert := text.String()
@@ -107,6 +107,15 @@ func insertBindings(contents []byte, names []string, bindings map[string]string)
 		insert = newline + insert
 	}
 	return &ManifestEdit{before: contents, offset: offset, insert: []byte(insert)}, nil
+}
+
+// scalar quotes names that a YAML reader takes for a boolean or null.
+func scalar(name string) string {
+	switch name {
+	case "true", "false", "null", "yes", "no", "on", "off":
+		return `"` + name + `"`
+	}
+	return name
 }
 
 func referenced(node *yaml.Node) bool {
@@ -196,9 +205,9 @@ func withoutEmptyEnd(lines [][]byte) [][]byte {
 	return lines
 }
 
-// Write inserts the lines. It writes from the insertion on into the same file,
-// because lifecycle operations hold their lock on that file. The caller holds
-// the same lock.
+// Write inserts the lines into the same file, because lifecycle operations hold
+// their lock on that file. The caller holds the same lock. A failed write
+// restores the file.
 func (edit *ManifestEdit) Write(root string) error {
 	directory, err := os.OpenRoot(root)
 	if err != nil {
@@ -214,10 +223,26 @@ func (edit *ManifestEdit) Write(root string) error {
 		err = fmt.Errorf("%w: the file changed in the meantime", ErrUnsafeEdit)
 	}
 	if err == nil {
-		_, err = file.WriteAt(slices.Concat(edit.insert, edit.before[edit.offset:]), int64(edit.offset))
+		err = edit.writeTo(file)
+	}
+	return errors.Join(err, file.Close())
+}
+
+func (edit *ManifestEdit) writeTo(file *os.File) error {
+	size, offset := int64(len(edit.before)), int64(edit.offset)
+	tail := slices.Concat(edit.insert, edit.before[edit.offset:])
+	kept := len(tail) - len(edit.insert)
+	// Growing the file first finds a full disk before a byte is replaced.
+	_, err := file.WriteAt(tail[kept:], size)
+	if err == nil {
+		_, err = file.WriteAt(tail[:kept], offset)
 	}
 	if err == nil {
 		err = file.Sync()
 	}
-	return errors.Join(err, file.Close())
+	if err == nil {
+		return nil
+	}
+	_, restoreErr := file.WriteAt(edit.before[edit.offset:], offset)
+	return errors.Join(fmt.Errorf("write ainfra.yaml: %w", err), restoreErr, file.Truncate(size))
 }

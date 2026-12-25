@@ -7,6 +7,7 @@ import (
 	"github.com/projectious-work/ainfra/internal/credential"
 	"github.com/projectious-work/ainfra/internal/diagnostic"
 	"github.com/projectious-work/ainfra/internal/output"
+	"github.com/projectious-work/ainfra/internal/security"
 )
 
 // failExecution reports a lifecycle operation that started and has a result.
@@ -32,7 +33,7 @@ func fail(command output.Command, base diagnostic.Diagnostic, baseExit ExitCode,
 	}
 	if renderOptions.Format != output.FormatJSON {
 		for _, value := range diagnostics {
-			_, _ = fmt.Fprintln(streams.Stderr, renderOptions.Redactor.String(value.Code+": "+value.Message))
+			_, _ = fmt.Fprintln(streams.Stderr, security.Printable(renderOptions.Redactor.String(value.Code+": "+value.Message)))
 		}
 		if result == nil || baseApplies {
 			return exit

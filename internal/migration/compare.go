@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -85,6 +86,9 @@ func Compare(comparison Comparison) []Finding {
 	collected.version(comparison)
 	collected.bindings(comparison)
 	collected.deprecations(candidate)
+	if comparison.Locked == nil && !comparison.SameContent {
+		collected.unreadable(candidate)
+	}
 	if comparison.Locked != nil && !comparison.SameContent {
 		collected.contract(*comparison.Locked, comparison.Candidate)
 		collected.facts(readFacts(*comparison.Locked), candidate)
@@ -182,8 +186,24 @@ func (list *findings) contract(locked, candidate template.Contract) {
 	if locked.Inventory != candidate.Inventory {
 		list.add(findingInventory, "inventory", ActionReview,
 			"Check whether hosts are still configured the way you expect.",
-			"the inventory output changed from %q to %q", locked.Inventory, candidate.Inventory)
+			"the inventory output changed%s", change(outputPattern, locked.Inventory, candidate.Inventory))
 	}
+}
+
+var (
+	rangePattern  = regexp.MustCompile(`^[0-9A-Za-z.<>=!~^, |*+-]{1,64}$`)
+	outputPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]{0,63}$`)
+	wordPattern   = regexp.MustCompile(`[A-Za-z]{6}`)
+)
+
+// change describes two values, unless one of them could be free text.
+func change(pattern *regexp.Regexp, from, to string) string {
+	for _, value := range []string{from, to} {
+		if !pattern.MatchString(value) || pattern == rangePattern && wordPattern.MatchString(value) {
+			return ""
+		}
+	}
+	return fmt.Sprintf(" from %q to %q", from, to)
 }
 
 func ansibleVersion(contract template.Contract) string {
@@ -200,14 +220,14 @@ func (list *findings) engine(name, from, to string) {
 	const next = "Check the installed version with 'ainfra doctor environment'."
 	switch {
 	case from == "":
-		list.add(findingEngine, name, ActionReview, next, "the template now uses %s %q", name, to)
+		list.add(findingEngine, name, ActionReview, next, "the template now uses %s", name)
 	case to == "":
 		list.add(findingEngine, name, ActionReview,
 			"Remove inputs for this engine that the deployment no longer needs.",
 			"the template no longer uses %s", name)
 	default:
 		list.add(findingEngine, name, ActionReview, next,
-			"the supported versions of %s changed from %q to %q", name, from, to)
+			"the supported versions of %s changed%s", name, change(rangePattern, from, to))
 	}
 }
 
@@ -222,13 +242,25 @@ func (list *findings) facts(locked, candidate facts) {
 		before, readable := locked.variables[engine]
 		after, stillReadable := candidate.variables[engine]
 		if !readable || !stillReadable {
-			list.add(findingUnreadable, engine, ActionReview,
-				"Compare docs/variables.md of both versions by hand.",
-				"the variables of %s cannot be compared, because docs/variables.md does not have the standard form", engine)
+			list.unreadableEngine(engine)
 			continue
 		}
 		list.variables(engine, before, after)
 	}
+}
+
+func (list *findings) unreadable(candidate facts) {
+	for _, engine := range []string{engineTofu, engineAnsible} {
+		if _, readable := candidate.variables[engine]; !readable {
+			list.unreadableEngine(engine)
+		}
+	}
+}
+
+func (list *findings) unreadableEngine(engine string) {
+	list.add(findingUnreadable, engine, ActionReview,
+		"Compare docs/variables.md of both versions by hand.",
+		"the variables of %s cannot be compared, because docs/variables.md does not have the standard form", engine)
 }
 
 func (list *findings) variables(engine string, before, after map[string]variable) {

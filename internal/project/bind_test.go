@@ -82,6 +82,18 @@ func TestBindingCasesOfTheSpecification(t *testing.T) {
 	}
 }
 
+func TestNamesThatLookLikeOtherValuesAreQuoted(t *testing.T) {
+	t.Parallel()
+	before, err := os.ReadFile(filepath.Join(bindingFixtures, "no-bindings.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	edit, err := project.PlanBindings(before, map[string]string{"null": "yes"})
+	if err != nil || !strings.HasSuffix(string(edit.Contents()), "    \"null\": \"yes\"\n") {
+		t.Errorf("unexpected edit: %v %v", edit, err)
+	}
+}
+
 func TestBindingsAreNeverChanged(t *testing.T) {
 	t.Parallel()
 	const manifest = `apiVersion: ainfra.projectious.work/v1

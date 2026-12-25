@@ -10,6 +10,7 @@ The draft needs the approval of the owner before it is frozen.
 | `TUP-013`, `TUP-014` | `TestUpgradeWithoutTheLockedTemplate` |
 | `TUP-015`, `TUP-020`, `TUP-021`, `TUP-026` | `TestContractFindings`, `TestVersionFindings` |
 | `TUP-022` to `TUP-025` | `TestVariableCasesOfTheSpecification`, `TestOversizedVariableReferenceIsUnreadable` |
+| `TUP-025`, `TUP-027` | `TestFreeTextStaysOutOfFindings`, `TestRefusalsHaveNoControlCharacters` |
 | `TUP-030`, `TUP-031` | `TestRefusedBindingsChangeNothing` |
 | `TUP-032` to `TUP-035` | `TestBindingCasesOfTheSpecification`, `TestBindingsAreNeverChanged` |
 | `TUP-036`, `TUP-050` | `TestUpgradeThroughMCP` |
@@ -38,6 +39,14 @@ binding `hcloud-api` and the change from result version 1 to 2.
 
 ## 2026-12-25 Limits
 
-- The Hetzner template added the slot `hcloud-api` in a minor version. By
-  `TUP-061` this needs a major version; the owner decides about the number.
-- A crash during the single write to `ainfra.yaml` was not tested.
+- A crash of the machine while ainfra writes `ainfra.yaml` can leave it damaged.
+  An error of the write itself restores the file
+  (`TestFailedWriteRestoresTheDeployment`).
+
+## 2026-12-25 Independent review
+
+One review round by a separate agent covered the draft and the code. It found
+11 points. The main ones were a failed write that lost the end of `ainfra.yaml`,
+free template text in two findings, stale bindings in an open MCP session, and
+unclear rules for variable tables. All are corrected in the draft or the code.
+The corrections had no second review yet.
