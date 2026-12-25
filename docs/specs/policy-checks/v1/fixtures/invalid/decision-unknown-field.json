@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "decision": "deny",
+  "violations": [
+    {
+      "rule": "server-limit",
+      "message": "the plan creates 6 servers, at most 5 are allowed"
+    }
+  ],
+  "warnings": []
+}

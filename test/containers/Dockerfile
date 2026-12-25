@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Images of scripts/test-containers. The build context is the repository plus
 # test/containers/extra-ca.pem, which is empty unless a proxy inspects TLS.
-FROM golang:1.26.5-trixie@sha256:f1a132429b98724a904e9b3bdbaed399d8f923203c3e5170e6def66d0a7cc04c AS build
+FROM golang:1.26.12-trixie@sha256:b2c8c53becd3d01a624909c470eb30447fd04bbdd6785b24dfc6ec9842f73045 AS build
 WORKDIR /src
 COPY . .
 RUN cat test/containers/extra-ca.pem >> /etc/ssl/certs/ca-certificates.crt \

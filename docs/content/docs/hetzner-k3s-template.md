@@ -4,7 +4,9 @@ weight: 48
 ---
 
 Phase 9 ships the live-certified provider-backed production candidate at
-`templates/hetzner-kubernetes-baseline` in `v1.0.0-alpha.9`.
+`templates/hetzner-kubernetes-baseline` in `v1.0.0-alpha.9`. The template has
+changed since: version 1.1.0 is tested against a simulated Hetzner API and in
+containers, but not yet certified again on real servers.
 
 It combines ownership-labelled Hetzner infrastructure, private management
 addresses, initial pinned K3s bootstrap, an externally managed Cloudflare
