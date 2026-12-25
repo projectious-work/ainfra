@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/projectious-work/ainfra/internal/inventory"
+	"github.com/projectious-work/ainfra/internal/signature"
 )
 
 // Files of a handover directory.
@@ -191,7 +192,7 @@ type Files struct{ Result, Target, Provenance, Envelope []byte }
 type Content struct {
 	Target    Document
 	Statement Statement
-	envelope  *Envelope
+	envelope  *signature.Envelope
 }
 
 // Read decodes a handover and checks that its documents describe the same

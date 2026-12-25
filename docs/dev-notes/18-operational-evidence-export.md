@@ -1,6 +1,6 @@
 # Phase 18: Operational evidence export
 
-Status: draft. Baseline: `ainfra@v1` and the draft `evidence-export@v1`.
+Status: draft. Baseline: `ainfra@v2` and the draft `evidence-export@v1`.
 The owner has not approved the specification yet. `RMP-017` allows
 `in_progress` in `roadmap.yaml` only after the freeze, so the item stays `idea`
 until then.

@@ -9,10 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"time"
 
+	"github.com/projectious-work/ainfra/internal/credential"
 	"github.com/projectious-work/ainfra/internal/security"
 )
 
@@ -63,18 +63,12 @@ func LoadMCPAuthorizationTrust(path string) (MCPAuthorizationProvider, error) {
 	if err := security.RequireRegular(path); err != nil {
 		return nil, fmt.Errorf("validate MCP authorization trust store: %w", err)
 	}
-	info, err := os.Stat(path)
+	contents, err := credential.ReadTrustedFile(path, maxMCPTrustStoreBytes)
 	if err != nil {
-		return nil, fmt.Errorf("inspect MCP authorization trust store: %w", err)
+		return nil, errors.New("MCP authorization trust store must be readable, at most 1 MiB large, " +
+			"owned by the current user or root, and not writable by anyone else")
 	}
-	if info.Mode().Perm()&0o022 != 0 {
-		return nil, errors.New("MCP authorization trust store is writable by another user")
-	}
-	contents, err := os.ReadFile(path) // #nosec G304 -- validated startup-only operator path.
-	if err != nil {
-		return nil, fmt.Errorf("read MCP authorization trust store: %w", err)
-	}
-	if len(contents) == 0 || len(contents) > maxMCPTrustStoreBytes {
+	if len(contents) == 0 {
 		return nil, errors.New("MCP authorization trust store has invalid size")
 	}
 	var document mcpTrustStoreDocument

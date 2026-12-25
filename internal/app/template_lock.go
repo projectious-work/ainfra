@@ -38,6 +38,8 @@ type TemplateLockOptions struct {
 	RunDirectory     string
 	GitPath          string
 	AcquireGit       func(context.Context, source.Reference, string, string) (source.GitAcquisition, error)
+	// settings is the resolved configuration with the template catalog.
+	settings config.Settings
 }
 
 // TemplateLock resolves, validates, materializes, and locks one local source.
@@ -111,6 +113,9 @@ func planTemplateLockMutation(ctx context.Context, deployment project.Deployment
 	now := time.Now
 	if options.Now != nil {
 		now = options.Now
+	}
+	if err := requireListed(deployment, options.settings, materialized.Digest, now); err != nil {
+		return output.Template{}, lockfile.Document{}, err
 	}
 	document := lockfile.New(lockfile.Template{
 		Source: reference.Display, RequestedRef: reference.RequestedRef,
@@ -261,7 +266,11 @@ func resolveTemplateConfiguration(
 	if err != nil {
 		return TemplateLockOptions{}, err
 	}
+	if effective.Settings.Policy.Failure != nil {
+		return TemplateLockOptions{}, effective.Settings.Policy.Failure
+	}
 	options.CacheDirectory = effective.Settings.Paths.Cache
 	options.GitPath = effective.Settings.Executables.Git
+	options.settings = effective.Settings
 	return options, nil
 }

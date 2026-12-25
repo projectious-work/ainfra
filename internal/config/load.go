@@ -15,6 +15,7 @@ import (
 	"strconv"
 
 	"github.com/projectious-work/ainfra/internal/credential"
+	"github.com/projectious-work/ainfra/internal/policy"
 	"github.com/projectious-work/ainfra/internal/security"
 	"go.yaml.in/yaml/v3"
 )
@@ -105,6 +106,8 @@ type Patch struct {
 	CredentialProfiles yaml.Node `yaml:"credentialProfiles,omitempty"`
 	TargetHandover     yaml.Node `yaml:"targetHandover,omitempty"`
 	EvidenceExport     yaml.Node `yaml:"evidenceExport,omitempty"`
+	TemplateCatalog    yaml.Node `yaml:"templateCatalog,omitempty"`
+	PolicyChecks       yaml.Node `yaml:"policyChecks,omitempty"`
 }
 
 var profileName = regexp.MustCompile(`^[a-z][a-z0-9-]{1,62}$`)
@@ -127,6 +130,51 @@ func signingProfile(setting string, node *yaml.Node) (string, error) {
 		return "", fmt.Errorf("%s must contain only signingProfile with the name of a credential profile", setting)
 	}
 	return node.Content[1].Value, nil
+}
+
+// catalog reads templateCatalog. An incomplete setting is an error, because it
+// would otherwise turn a check off without a notice.
+func (patch Patch) catalog() (Catalog, error) {
+	node := &patch.TemplateCatalog
+	if node.IsZero() {
+		return Catalog{}, nil
+	}
+	refused := errors.New("templateCatalog must contain signingProfile, or directory and policy, or all three")
+	if node.Kind != yaml.MappingNode || len(node.Content) == 0 {
+		return Catalog{}, refused
+	}
+	var catalog Catalog
+	fields := map[string]*string{"signingProfile": &catalog.SigningProfile,
+		"directory": &catalog.Directory, "policy": &catalog.Policy}
+	for index := 0; index < len(node.Content); index += 2 {
+		field, value := fields[node.Content[index].Value], node.Content[index+1]
+		if field == nil || *field != "" || value.Tag != "!!str" || value.Value == "" {
+			return Catalog{}, refused
+		}
+		*field = value.Value
+	}
+	if (catalog.Directory == "") != (catalog.Policy == "") ||
+		catalog.SigningProfile != "" && !profileName.MatchString(catalog.SigningProfile) {
+		return Catalog{}, refused
+	}
+	return catalog, nil
+}
+
+// merge replaces the signing profile, and the pair of directory and policy,
+// each completely. Relative paths start at the directory of the file.
+func (catalog *Catalog) merge(higher Catalog, base string) {
+	if higher.SigningProfile != "" {
+		catalog.SigningProfile = higher.SigningProfile
+	}
+	if higher.Directory == "" {
+		return
+	}
+	for _, path := range []*string{&higher.Directory, &higher.Policy} {
+		if !filepath.IsAbs(*path) {
+			*path = filepath.Join(base, *path)
+		}
+	}
+	catalog.Directory, catalog.Policy = higher.Directory, higher.Policy
 }
 
 // UIPatch is the sparse UI portion of a configuration layer.
@@ -185,6 +233,9 @@ func Resolve(options ResolveOptions) (Effective, error) {
 				!options.DiagnosticProject {
 				return Effective{}, credential.ErrProjectSigning()
 			}
+			if slices.Contains(rejected, "policyChecks") && !options.DiagnosticProject {
+				return Effective{}, policy.ErrProject()
+			}
 			if len(rejected) > 0 && !options.DiagnosticProject {
 				return Effective{}, fmt.Errorf(
 					"project configuration contains prohibited keys: %v", rejected,
@@ -194,18 +245,30 @@ func Resolve(options ResolveOptions) (Effective, error) {
 		}
 		apply(&settings, provenanceValues, patch, file.Layer, filepath.Dir(file.Path))
 		addProfiles(&settings.Credentials, patch, file.Path)
+		if !patch.PolicyChecks.IsZero() {
+			checks, err := policy.Parse(&patch.PolicyChecks)
+			if err == nil {
+				err = settings.Policy.Add(checks, file.Path)
+			}
+			if err == nil {
+				// Checks of several files are combined, so none is overridden.
+				provenanceValues["policyChecks"] = provenance{value: settings.Policy.String(), source: file.Layer}
+			}
+			settings.Policy.Failure = errors.Join(settings.Policy.Failure, err)
+		}
 		// loadFile has already refused an invalid setting.
 		target, evidence, _ := patch.signingProfiles()
 		if target != "" {
 			settings.SigningProfile = target
+			settings.Credentials.addFile(file.Path)
 		}
 		if evidence != "" {
 			settings.EvidenceSigningProfile = evidence
+			settings.Credentials.addFile(file.Path)
 		}
-		if target != "" || evidence != "" {
-			if !slices.Contains(settings.Credentials.Files, file.Path) {
-				settings.Credentials.Files = append(settings.Credentials.Files, file.Path)
-			}
+		if catalog, _ := patch.catalog(); catalog != (Catalog{}) {
+			settings.Catalog.merge(catalog, filepath.Dir(file.Path))
+			settings.Credentials.addFile(file.Path)
 		}
 	}
 	environmentPatch, err := EnvironmentPatch(options.Environment)
@@ -221,6 +284,12 @@ func Resolve(options ResolveOptions) (Effective, error) {
 	report.Entries = sortedEntries(provenanceValues)
 	sort.Strings(report.Rejected)
 	return report, nil
+}
+
+func (credentials *Credentials) addFile(path string) {
+	if !slices.Contains(credentials.Files, path) {
+		credentials.Files = append(credentials.Files, path)
+	}
 }
 
 // addProfiles replaces profiles of lower layers completely. Fields of two
@@ -277,6 +346,9 @@ func loadFile(file File) (Patch, string, error) {
 	if _, _, err := patch.signingProfiles(); err != nil {
 		return Patch{}, "rejected", fmt.Errorf("%s config: %w", file.Layer, err)
 	}
+	if _, err := patch.catalog(); err != nil {
+		return Patch{}, "rejected", fmt.Errorf("%s config: %w", file.Layer, err)
+	}
 	return patch, "loaded", nil
 }
 
@@ -294,6 +366,12 @@ func prohibitedProjectKeys(patch Patch) []string {
 	}
 	if !patch.EvidenceExport.IsZero() {
 		rejected = append(rejected, "evidenceExport")
+	}
+	if !patch.TemplateCatalog.IsZero() {
+		rejected = append(rejected, "templateCatalog")
+	}
+	if !patch.PolicyChecks.IsZero() {
+		rejected = append(rejected, "policyChecks")
 	}
 	if patch.Logging.Destinations != nil {
 		rejected = append(rejected, "logging.destinations")
@@ -398,5 +476,7 @@ func cloneSettings(settings Settings) Settings {
 	settings.Logging.Destinations = append([]Destination(nil), settings.Logging.Destinations...)
 	settings.Credentials.Profiles = maps.Clone(settings.Credentials.Profiles)
 	settings.Credentials.Files = slices.Clone(settings.Credentials.Files)
+	settings.Policy.Definitions = maps.Clone(settings.Policy.Definitions)
+	settings.Policy.Sources = slices.Clone(settings.Policy.Sources)
 	return settings
 }

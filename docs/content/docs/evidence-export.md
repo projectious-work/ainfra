@@ -90,8 +90,8 @@ before. ainfra finds runs by the name of the deployment: after you rename it,
 earlier runs are missing without a hint, and two deployments with the same name
 appear together. ainfra ignores everything in the run storage that is not a
 directory with the name it gave a run, for example a link to a run that you
-moved elsewhere. Approved writes without a run, such as template locks, are not
-included.
+moved elsewhere. Approved writes without a run, such as template locks, and decisions
+of [policy checks](/docs/policy-checks/) are not included.
 
 ## Sign
 

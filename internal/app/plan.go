@@ -19,6 +19,7 @@ import (
 	"github.com/projectious-work/ainfra/internal/credential"
 	lockfile "github.com/projectious-work/ainfra/internal/lock"
 	"github.com/projectious-work/ainfra/internal/output"
+	"github.com/projectious-work/ainfra/internal/policy"
 	"github.com/projectious-work/ainfra/internal/project"
 	runstate "github.com/projectious-work/ainfra/internal/run"
 	"github.com/projectious-work/ainfra/internal/security"
@@ -43,6 +44,8 @@ type PlanOptions struct {
 	Destroy       bool
 	// Credentials is nil for a caller that uses no credential slots.
 	Credentials *credential.Broker
+	// Policy decides about the plan before it is published.
+	Policy policyGate
 }
 
 // CreateApplyPlan prepares immutable inputs, invokes OpenTofu, sanitizes its
@@ -93,13 +96,14 @@ func CreateApplyPlan(ctx context.Context, options PlanOptions) (runstate.PlanRec
 		return runstate.PlanRecord{}, err
 	}
 	var summary tofu.Summary
+	var changes []tofu.ResourceChange
 	planned, completed, cleanupErr := planningPhase(ctx, broker, options.Adapter, credential.PhasePlan,
 		func(ctx context.Context, adapter tofu.Adapter) error {
 			if _, err := adapter.Plan(ctx, prepared.Root, engineDirectory, planPath, variables, options.Destroy); err != nil {
 				return fmt.Errorf("create saved OpenTofu plan: %w", err)
 			}
 			var err error
-			if summary, _, err = adapter.ShowSummary(ctx, prepared.Root, engineDirectory, planPath); err != nil {
+			if summary, changes, _, err = adapter.ShowChanges(ctx, prepared.Root, engineDirectory, planPath); err != nil {
 				return fmt.Errorf("summarize saved OpenTofu plan: %w", err)
 			}
 			if options.Destroy && summary.Delete == 0 {
@@ -121,6 +125,15 @@ func CreateApplyPlan(ctx context.Context, options PlanOptions) (runstate.PlanRec
 			return runstate.PlanRecord{}, errors.Join(err, cleanupErr)
 		}
 		bindings = &merged
+	}
+	draft, err := runstate.NewPlanRecord(prepared, options.Prepare.Deployment.Metadata.Name,
+		options.EngineVersion, intent, bindings)
+	if err != nil {
+		return runstate.PlanRecord{}, errors.Join(err, cleanupErr)
+	}
+	if err := options.Policy.decide(ctx, policy.GatePlan, prepared.Root, draft, options.Template,
+		func() (tofu.Summary, []tofu.ResourceChange, error) { return summary, changes, nil }); err != nil {
+		return runstate.PlanRecord{}, errors.Join(err, cleanupErr)
 	}
 	record, err := runstate.PublishPlanCredentials(prepared, options.Prepare.Deployment.Metadata.Name,
 		options.EngineVersion, intent, options.CreatedAt, summary, bindings)
@@ -171,6 +184,8 @@ type PlanHostOptions struct {
 	// leave no evidence about their tools.
 	AinfraVersion string
 	deploy        *deployStages
+	// approvedPlan is the digest that an MCP approval binds.
+	approvedPlan string
 }
 
 // Plan resolves trusted inputs and creates a saved, never-applied plan.
@@ -197,6 +212,11 @@ func planForDeployment(ctx context.Context, deployment project.Deployment,
 	lock, err := lockfile.Read(filepath.Join(deployment.Target.Root, lockfile.Filename))
 	if err != nil {
 		return output.Plan{}, fmt.Errorf("read template lock: %w", err)
+	}
+	if !destroy {
+		if err := requireListed(deployment, settings, lock.Template.Digest, options.Now); err != nil {
+			return output.Plan{}, err
+		}
 	}
 	cachePath := filepath.Join(settings.Paths.Cache, "templates", "sha256",
 		strings.TrimPrefix(lock.Template.Digest, "sha256:"))
@@ -242,7 +262,8 @@ func planForDeployment(ctx context.Context, deployment project.Deployment,
 	record, err := CreateApplyPlan(ctx, PlanOptions{Prepare: runstate.Options{ID: id,
 		RunsRoot: settings.Paths.Runs, CacheRoot: settings.Paths.Cache,
 		Deployment: deployment, Lock: lock, Executable: executable}, Template: contract,
-		Adapter: adapter, EngineVersion: version, CreatedAt: now(), Destroy: destroy, Credentials: broker})
+		Adapter: adapter, EngineVersion: version, CreatedAt: now(), Destroy: destroy, Credentials: broker,
+		Policy: newPolicyGate(deployment, settings, options)})
 	cleanupErr := err
 	if err != nil && (record.RunID == "" || !credential.CleanupOnly(err)) {
 		return output.Plan{}, err
@@ -313,7 +334,7 @@ func resolvePlanConfiguration(request PlanRequest, root string, options PlanHost
 	if err != nil {
 		return config.Settings{}, err
 	}
-	return effective.Settings, nil
+	return effective.Settings, effective.Settings.Policy.Failure
 }
 
 func newRunID(now time.Time, read func([]byte) (int, error)) (string, error) {

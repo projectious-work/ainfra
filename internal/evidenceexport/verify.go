@@ -12,6 +12,7 @@ import (
 	"github.com/projectious-work/ainfra/internal/handover"
 	"github.com/projectious-work/ainfra/internal/inventory"
 	runstate "github.com/projectious-work/ainfra/internal/run"
+	"github.com/projectious-work/ainfra/internal/signature"
 )
 
 const (
@@ -63,7 +64,7 @@ func Verify(files Files, policy handover.Policy, now time.Time) (Verdict, error)
 	if err != nil {
 		return Verdict{}, Fail(CodeInvalid, "%s is invalid: %s", EvidenceFile, err)
 	}
-	var envelope *handover.Envelope
+	var envelope *signature.Envelope
 	if files.Envelope != nil {
 		if envelope, err = handover.ReadEnvelope(files.Envelope); err != nil {
 			return Verdict{}, Fail(CodeInvalid, "%s is invalid: %s", EnvelopeFile, err)

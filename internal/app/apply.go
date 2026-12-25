@@ -14,6 +14,7 @@ import (
 	childexec "github.com/projectious-work/ainfra/internal/exec"
 	lockfile "github.com/projectious-work/ainfra/internal/lock"
 	"github.com/projectious-work/ainfra/internal/output"
+	"github.com/projectious-work/ainfra/internal/policy"
 	"github.com/projectious-work/ainfra/internal/project"
 	"github.com/projectious-work/ainfra/internal/reconcile"
 	runstate "github.com/projectious-work/ainfra/internal/run"
@@ -78,8 +79,11 @@ func applyForDeploymentWithHook(ctx context.Context, deployment project.Deployme
 	settings config.Settings, planID string, options PlanHostOptions,
 	beforeExecute func() error,
 ) (output.Execution, error) {
+	listed, err := requireListedLock(deployment, settings, options.Now)
+	if err != nil {
+		return output.Execution{}, err
+	}
 	tofuPath := settings.Executables.Tofu
-	var err error
 	if tofuPath == "" {
 		tofuPath, err = exec.LookPath("tofu")
 		if err != nil {
@@ -107,6 +111,9 @@ func applyForDeploymentWithHook(ctx context.Context, deployment project.Deployme
 	if err != nil {
 		return output.Execution{}, fmt.Errorf("read template lock: %w", err)
 	}
+	if listed != "" && lock.Template.Digest != listed {
+		return output.Execution{}, errors.New("the template lock changed during the operation")
+	}
 	ainfra, err := runningProgram(options.AinfraVersion)
 	if err != nil {
 		return output.Execution{}, err
@@ -114,7 +121,7 @@ func applyForDeploymentWithHook(ctx context.Context, deployment project.Deployme
 	reviewed, err := runstate.LoadReviewed(runstate.ReviewOptions{ID: planID,
 		RunsRoot: settings.Paths.Runs, CacheRoot: settings.Paths.Cache,
 		Deployment: deployment, Lock: lock, Executable: executable, EngineVersion: version,
-		Ainfra: ainfra})
+		Ainfra: ainfra, PlanDigest: options.approvedPlan})
 	if err != nil {
 		return output.Execution{}, fmt.Errorf("reverify reviewed plan: %w", err)
 	}
@@ -133,6 +140,10 @@ func applyForDeploymentWithHook(ctx context.Context, deployment project.Deployme
 		return output.Execution{}, fmt.Errorf("build OpenTofu environment: %w", err)
 	}
 	if err := runstate.RequireNotStarted(reviewed, "apply"); err != nil {
+		return output.Execution{}, err
+	}
+	if err := newPolicyGate(deployment, settings, options).decideReviewed(ctx, policy.GateApply,
+		reviewed, contract, adapter); err != nil {
 		return output.Execution{}, err
 	}
 	var later []string

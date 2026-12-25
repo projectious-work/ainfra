@@ -123,6 +123,16 @@ func Render(writer io.Writer, envelope Envelope, options RenderOptions) error {
 		}
 		_, err := fmt.Fprintf(writer, "exported %s\ndirectory %s\n%s\n", result.URI, result.Directory, state)
 		return err
+	case CatalogBuild:
+		state := "not signed"
+		if result.Signed {
+			state = "signed"
+		}
+		_, err := fmt.Fprintf(writer, "built catalog %s, sequence %d, with %d template versions\ndirectory %s\n%s\n",
+			result.Name, result.Sequence, result.Templates, result.Directory, state)
+		return err
+	case CatalogVerification:
+		return renderCatalog(writer, result)
 	case TargetVerification:
 		trust := result.Trust
 		if len(result.Signers) > 0 {
@@ -277,4 +287,31 @@ func evidenceRuns(runs EvidenceRuns) string {
 	return fmt.Sprintf("runs: %d planned, %d succeeded, %d failed, %d with unknown outcome, %d unreadable\n"+
 		"Succeeded covers the stages that ran, which can be fewer than a complete deployment has.\n",
 		runs.Planned, runs.Succeeded, runs.Failed, runs.Unknown, runs.Unreadable)
+}
+
+func renderCatalog(writer io.Writer, result CatalogVerification) error {
+	trust := result.Trust
+	if len(result.Signers) > 0 {
+		trust += " by " + strings.Join(result.Signers, ", ")
+	}
+	text := fmt.Sprintf("catalog %s, sequence %d, issued %s\n%s\n", result.Name, result.Sequence, result.IssuedAt, trust)
+	for _, entry := range result.Templates {
+		text += fmt.Sprintf("%s %s: %s", entry.Name, entry.Version, entry.State)
+		if len(entry.Refusals) > 0 {
+			text += ", refused (" + strings.Join(entry.Refusals, ", ") + ")"
+		}
+		if !entry.Supported {
+			text += ", not supported by this ainfra version"
+		}
+		text += fmt.Sprintf("\n  source %s\n  ref %s\n", entry.Source, entry.Ref)
+		if entry.Reason != "" {
+			text += "  reason: " + entry.Reason + "\n"
+		}
+		if entry.Replacement != "" {
+			text += "  replacement: " + entry.Replacement + "\n"
+		}
+	}
+	text += "The publisher recorded this list. A signature does not prove that a template is free of errors.\n"
+	_, err := io.WriteString(writer, text)
+	return err
 }

@@ -70,6 +70,10 @@ Without any capability, `ainfra_evidence_export` returns what ainfra recorded
 about one exact run, without a signature; see
 [Evidence Export](/docs/evidence-export/#agents).
 
+The default tool `ainfra_catalog_inspect` lists the
+[template catalog](/docs/template-catalog/#agents) that the operator
+configured.
+
 `planning` also offers `ainfra.target.export` for one exact infrastructure run.
 It returns the targets for a workload tool without a signature. Keep the order
 deploy, export, verify, and then the plan of the workload tool; see
@@ -133,7 +137,8 @@ ainfra mcp serve --stdio \
   --authorization-trust path/to/mcp-trust.json
 ```
 
-The trust file must be a private, non-symlink JSON file:
+The trust file must be a JSON file of the current user or root that nobody else
+can write, and not a symbolic link:
 
 ```json
 {

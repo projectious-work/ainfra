@@ -368,7 +368,7 @@ func resolveArtifactContextForDeployment(ctx context.Context, deployment project
 	}
 	reviewed, err := runstate.LoadReviewed(runstate.ReviewOptions{ID: runID,
 		RunsRoot: settings.Paths.Runs, CacheRoot: settings.Paths.Cache, Deployment: deployment,
-		Lock: lock, Executable: executable, EngineVersion: version, Ainfra: ainfra})
+		Lock: lock, Executable: executable, EngineVersion: version, Ainfra: ainfra, PlanDigest: options.approvedPlan})
 	if err != nil {
 		return artifactContext{}, fmt.Errorf("reverify applied run: %w", err)
 	}

@@ -327,10 +327,10 @@ result.
 ## Not supported in this version
 
 A filter by time; exports over several deployments; approved writes that have no
-run, such as template locks and reconciliation; the account that used the
-command line; engine events and error messages; signing through MCP; detecting
-that a run was deleted. Documentation MUST NOT claim support for anything in
-this section.
+run, such as template locks and reconciliation; decisions of policy checks; the
+account that used the command line; engine events and error messages; signing
+through MCP; detecting that a run was deleted. Documentation MUST NOT claim
+support for anything in this section.
 
 ## Security and data
 

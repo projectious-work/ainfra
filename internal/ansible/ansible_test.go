@@ -2,6 +2,7 @@ package ansible
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -162,5 +163,49 @@ func TestAdapterPropagatesCancellation(t *testing.T) {
 	}}
 	if _, err := adapter.execute(context.Background(), root, ".", []string{"run"}, childexec.IOPolicy{}); err == nil || !strings.Contains(err.Error(), "canceled") {
 		t.Fatalf("cancellation error=%v", err)
+	}
+}
+
+func TestConfigureRemovesEnvironmentCopies(t *testing.T) {
+	t.Parallel()
+	for name, failure := range map[string]error{"failed": errors.New("wait failed"), "cancelled": nil} {
+		root := t.TempDir()
+		job := filepath.Join(root, "artifacts", "identifier")
+		for _, directory := range []string{"private", "project"} {
+			if err := os.Mkdir(filepath.Join(root, directory), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.MkdirAll(job, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range []string{"inventory.yaml", "project/site.yml", "ansible-runner"} {
+			if err := os.WriteFile(filepath.Join(root, path), []byte("#!/bin/sh\n"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		executable, err := security.ResolveExecutable(filepath.Join(root, "ansible-runner"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		adapter := Adapter{Executable: executable, Run: func(context.Context, childexec.Request) (childexec.Result, error) {
+			for _, file := range []string{"command", "stdout"} {
+				if err := os.WriteFile(filepath.Join(job, file), []byte(`{"env": {"TOKEN": "credential-1"}}`), 0o600); err != nil {
+					t.Error(err)
+				}
+			}
+			return childexec.Result{Started: true, Cancelled: failure == nil}, failure
+		}}
+		_, err = adapter.Configure(context.Background(), root, "private", "project", "inventory.yaml",
+			"site.yml", "artifacts", nil, false)
+		if err == nil || failure == nil && !errors.Is(err, context.Canceled) {
+			t.Errorf("%s: %v", name, err)
+		}
+		if _, err := os.Stat(filepath.Join(job, "command")); !os.IsNotExist(err) {
+			t.Errorf("%s: the copy of the environment remains: %v", name, err)
+		}
+		if _, err := os.Stat(filepath.Join(job, "stdout")); err != nil {
+			t.Errorf("%s: other evidence is gone: %v", name, err)
+		}
 	}
 }

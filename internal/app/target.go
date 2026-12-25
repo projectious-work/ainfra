@@ -5,14 +5,13 @@ import (
 	"crypto/ed25519"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/projectious-work/ainfra/internal/config"
@@ -26,11 +25,6 @@ import (
 	runstate "github.com/projectious-work/ainfra/internal/run"
 	"github.com/projectious-work/ainfra/internal/security"
 	"github.com/projectious-work/ainfra/internal/template"
-)
-
-const (
-	exportFileLimit = 16 << 20
-	policyFileLimit = 1 << 20
 )
 
 // TargetExportRequest selects one exact run and a new directory.
@@ -100,7 +94,7 @@ func ExportTarget(ctx context.Context, request TargetExportRequest, options Plan
 	if err := draft.retain(); err != nil {
 		return output.TargetExport{}, err
 	}
-	if err := writeExport(destination, handoverFiles(&draft.files), nil); err != nil {
+	if err := writeHandover(destination, draft.files); err != nil {
 		return output.TargetExport{}, err
 	}
 	signed := key != nil
@@ -113,7 +107,7 @@ func targetDocuments(files handover.Files) []output.TargetDocument {
 	return exportedDocuments(handoverFiles(&files))
 }
 
-func exportedDocuments(files []exportFile) []output.TargetDocument {
+func exportedDocuments(files []documentFile) []output.TargetDocument {
 	documents := []output.TargetDocument{}
 	for _, file := range files {
 		if *file.contents != nil {
@@ -123,15 +117,8 @@ func exportedDocuments(files []exportFile) []output.TargetDocument {
 	return documents
 }
 
-// exportFile is one file of an export directory with its exact bytes.
-type exportFile struct {
-	name     string
-	contents *[]byte
-	optional bool
-}
-
-func handoverFiles(files *handover.Files) []exportFile {
-	return []exportFile{{handover.ResultFile, &files.Result, false}, {handover.TargetFile, &files.Target, false},
+func handoverFiles(files *handover.Files) []documentFile {
+	return []documentFile{{handover.ResultFile, &files.Result, false}, {handover.TargetFile, &files.Target, false},
 		{handover.ProvenanceFile, &files.Provenance, false}, {handover.EnvelopeFile, &files.Envelope, true}}
 }
 
@@ -171,12 +158,12 @@ func prepareHandover(deployment project.Deployment, settings config.Settings, ru
 	if contract.Inventory == "none" {
 		return handoverDraft{reason: "template declares inventory mode none"}, unlock, nil
 	}
-	stages, err := handoverStages(reviewed.Root, contract.Ansible != nil)
+	history, err := handoverStages(reviewed.Root, contract.Ansible != nil)
 	if err != nil {
 		return handoverDraft{}, unlock, err
 	}
 	draft = handoverDraft{root: reviewed.Root}
-	if draft.files.Result, err = readPrivateArtifact(reviewed.Root, "output.json", exportFileLimit); err != nil {
+	if draft.files.Result, err = readPrivateArtifact(reviewed.Root, "output.json", documentFileLimit); err != nil {
 		return handoverDraft{}, unlock, fmt.Errorf("read validated output: %w", err)
 	}
 	standard, err := inventory.Parse(draft.files.Result)
@@ -191,12 +178,12 @@ func prepareHandover(deployment project.Deployment, settings config.Settings, ru
 	if err != nil {
 		return handoverDraft{}, unlock, handover.Fail(handover.CodeReplaced, "%s", err)
 	}
-	predicate, err := recordedPredicate(reviewed, lockPath, stages)
+	predicate, err := recordedPredicate(reviewed, lockPath, latestStages(history))
 	if err != nil {
 		return handoverDraft{}, unlock, err
 	}
 	if retained != nil {
-		err = draft.reuse(retained, predicate)
+		err = draft.reuse(retained, predicate, history)
 	} else {
 		err = draft.create(standard.Targets, predicate)
 	}
@@ -227,8 +214,8 @@ func reviewWithoutExecution(deployment project.Deployment, settings config.Setti
 	return reviewed, nil
 }
 
-// handoverStages returns the evidence of every stage, in order, and refuses a
-// run whose stages did not all succeed.
+// handoverStages returns the evidence of every execution of a stage, in order,
+// and refuses a run whose stages did not all succeed.
 func handoverStages(root string, playbook bool) ([]handover.Stage, error) {
 	events, err := runstate.ReadEvents(root)
 	if err != nil {
@@ -256,16 +243,15 @@ func handoverStages(root string, playbook bool) ([]handover.Stage, error) {
 	if err != nil {
 		return nil, handover.Fail(handover.CodeEvidence, "%s", err)
 	}
-	// Collecting output again repeats a stage. Its last execution counts.
-	var stages []handover.Stage
+	var history []handover.Stage
 	for _, record := range records {
 		stage, err := convertStage(record)
 		if err != nil {
 			return nil, handover.Fail(handover.CodeEvidence, "the evidence of the stage %s is invalid", record.Operation)
 		}
-		stages = slices.DeleteFunc(stages, func(other handover.Stage) bool { return other.Operation == stage.Operation })
-		stages = append(stages, stage)
+		history = append(history, stage)
 	}
+	stages := latestStages(history)
 	for operation := range outcomes {
 		if !slices.ContainsFunc(stages, func(stage handover.Stage) bool {
 			return stage.Operation == operation && stage.State == "succeeded"
@@ -274,7 +260,18 @@ func handoverStages(root string, playbook bool) ([]handover.Stage, error) {
 				"the run has no evidence of the tools of the stage %s; an older ainfra version may have executed it", operation)
 		}
 	}
-	return stages, nil
+	return history, nil
+}
+
+// latestStages keeps the last execution of every stage. Collecting output
+// again repeats a stage.
+func latestStages(history []handover.Stage) []handover.Stage {
+	var stages []handover.Stage
+	for _, stage := range history {
+		stages = slices.DeleteFunc(stages, func(other handover.Stage) bool { return other.Operation == stage.Operation })
+		stages = append(stages, stage)
+	}
+	return stages
 }
 
 func convertStage(record runstate.StageRecord) (handover.Stage, error) {
@@ -361,7 +358,7 @@ func recordedPredicate(reviewed runstate.Reviewed, lockPath string, stages []han
 	}
 	predicate := handover.Predicate{Deployment: handover.Named(record.Deployment),
 		Lock: handover.Digest{Digest: handover.Hash(lock)}, Template: handover.Template(record.Template),
-		Inputs: make([]handover.Input, len(record.Inputs)), Stages: stages,
+		Inputs: make([]handover.Input, len(record.Inputs)),
 		Plan: handover.Plan{ID: record.RunID, Intent: record.Intent, Digest: record.Plan.Digest,
 			RecordDigest: handover.Hash(planRecord)},
 		Run: handover.Run{ID: record.RunID, Operation: "apply", State: "succeeded",
@@ -369,13 +366,19 @@ func recordedPredicate(reviewed runstate.Reviewed, lockPath string, stages []han
 	for index, input := range record.Inputs {
 		predicate.Inputs[index] = handover.Input(input)
 	}
+	setStages(&predicate, stages)
+	return predicate, nil
+}
+
+// setStages also derives the times of the run from its stages.
+func setStages(predicate *handover.Predicate, stages []handover.Stage) {
+	predicate.Stages = stages
 	for _, stage := range stages {
 		if stage.Operation == "apply" {
 			predicate.Run.AppliedAt = stage.FinishedAt
 		}
 		predicate.Run.CompletedAt = stage.FinishedAt
 	}
-	return predicate, nil
 }
 
 // create builds the documents of the first export.
@@ -402,16 +405,24 @@ func (draft *handoverDraft) create(targets map[string]inventory.Target, predicat
 }
 
 // reuse accepts the documents of the first export only when they still
-// describe this run.
-func (draft *handoverDraft) reuse(retained map[string][]byte, current handover.Predicate) error {
+// describe this run. Stages that were repeated after the first export do not
+// change it, so its stages must be those of an earlier point of the history.
+func (draft *handoverDraft) reuse(retained map[string][]byte, current handover.Predicate,
+	history []handover.Stage,
+) error {
 	draft.files.Target, draft.files.Provenance = retained[handover.TargetFile], retained[handover.ProvenanceFile]
 	content, err := draft.files.Read()
 	if err != nil {
 		return handover.Fail(handover.CodeReplaced, "the retained handover changed: %s", err)
 	}
 	recorded, manifest := content.Statement.Predicate, retained[runstate.EvidenceManifest]
-	if recorded.Deployment != current.Deployment || recorded.Template != current.Template ||
-		recorded.Plan != current.Plan || recorded.Run.ID != current.Run.ID ||
+	known := false
+	for end := len(history); end > 0 && !known; end-- {
+		setStages(&current, latestStages(history[:end]))
+		known = recorded.Run == current.Run && reflect.DeepEqual(recorded.Stages, current.Stages)
+	}
+	if !known || recorded.Deployment != current.Deployment || recorded.Template != current.Template ||
+		recorded.Plan != current.Plan ||
 		!slices.Equal(recorded.Inputs, current.Inputs) ||
 		recorded.Evidence.Digest != handover.Hash(manifest) ||
 		recorded.Evidence.Files != strings.Count(string(manifest), "\n") {
@@ -444,9 +455,7 @@ func signingKey(ctx context.Context, profile string, deployment project.Deployme
 	if err := checkCredentialConfiguration(deployment, settings.Credentials); err != nil {
 		return nil, err
 	}
-	value, err := credential.Value(ctx, profile, settings.Credentials.Profiles,
-		credential.Host{Parent: options.ParentEnvironment, SOPSPath: settings.Executables.SOPS,
-			RunsRoot: settings.Paths.Runs, DeploymentRoot: deployment.Target.Root, Redactor: options.Redactor})
+	value, err := signingValue(ctx, profile, deployment.Target.Root, settings, options)
 	if errors.Is(err, credential.ErrDynamic) {
 		return nil, handover.Fail(handover.CodeKey, "the signing profile must not use a dynamic secret")
 	}
@@ -454,6 +463,15 @@ func signingKey(ctx context.Context, profile string, deployment project.Deployme
 		return nil, err
 	}
 	return handover.ParseSigningKey(value)
+}
+
+// signingValue obtains the text of a signing key and no other program gets it.
+func signingValue(ctx context.Context, profile, root string, settings config.Settings,
+	options PlanHostOptions,
+) (string, error) {
+	return credential.Value(ctx, profile, settings.Credentials.Profiles,
+		credential.Host{Parent: options.ParentEnvironment, SOPSPath: settings.Executables.SOPS,
+			RunsRoot: settings.Paths.Runs, DeploymentRoot: root, Redactor: options.Redactor})
 }
 
 func absolutePath(path, working string) string {
@@ -464,53 +482,26 @@ func absolutePath(path, working string) string {
 }
 
 func exportDestination(directory, working string, forbidden ...string) (string, error) {
-	path := absolutePath(directory, working)
-	parent, err := filepath.EvalSymlinks(filepath.Dir(path))
+	destination, err := newDirectory(directory, working)
 	if err != nil {
-		return "", handover.Fail(handover.CodeDestination, "the parent of the destination does not exist")
+		return "", handover.Fail(handover.CodeDestination, "%s", err)
 	}
-	destination := filepath.Join(parent, filepath.Base(path))
 	for _, root := range forbidden {
 		if credential.Within(root, destination) {
 			return "", handover.Fail(handover.CodeDestination,
 				"the destination must be outside the deployment and the run storage")
 		}
 	}
-	if _, err := os.Lstat(destination); !errors.Is(err, os.ErrNotExist) {
-		return "", handover.Fail(handover.CodeDestination, "the destination already exists or cannot be inspected")
-	}
 	return destination, nil
 }
 
-// writeExport makes the complete directory visible in one step. It calls
-// prepare, which can still set contents, once the parent proved to be writable.
-func writeExport(destination string, files []exportFile, prepare func() error) (err error) {
-	staging, err := os.MkdirTemp(filepath.Dir(destination), ".ainfra-export-")
-	if err != nil {
-		return handover.Fail(handover.CodeDestination, "the parent of the destination is not a writable directory")
+// writeHandover makes the complete directory visible in one step.
+func writeHandover(destination string, files handover.Files) error {
+	err := writeDirectory(destination, ".ainfra-handover-", handoverFiles(&files), nil)
+	if errors.Is(err, errDestination) {
+		return handover.Fail(handover.CodeDestination, "%s", err)
 	}
-	defer func() {
-		if err != nil {
-			err = errors.Join(err, os.RemoveAll(staging))
-		}
-	}()
-	if prepare != nil {
-		if err := prepare(); err != nil {
-			return err
-		}
-	}
-	for _, file := range files {
-		if *file.contents == nil {
-			continue
-		}
-		if err := runstate.WritePrivateFile(staging, file.name, *file.contents); err != nil {
-			return fmt.Errorf("write %s: %w", file.name, err)
-		}
-	}
-	if err := os.Rename(staging, destination); err != nil {
-		return handover.Fail(handover.CodeDestination, "the destination cannot be created")
-	}
-	return nil
+	return err
 }
 
 // VerifyTarget checks a handover against the policy of its consumer. It needs
@@ -548,23 +539,15 @@ func VerifyTarget(request TargetVerifyRequest, options PlanHostOptions) (output.
 }
 
 func readPolicy(path, directory string) (handover.Policy, error) {
-	canonical, err := filepath.EvalSymlinks(path)
+	contents, err := readTrustedPolicy(path, directory)
 	if err != nil {
-		return handover.Policy{}, handover.Fail(handover.CodeInvalid, "the policy file does not exist")
-	}
-	if credential.Within(directory, canonical) || credential.Within(directory, path) {
-		return handover.Policy{}, handover.Fail(handover.CodeInvalid, "the policy must not come from the directory that it judges")
-	}
-	contents, err := credential.ReadTrustedFile(canonical, policyFileLimit)
-	if err != nil {
-		return handover.Policy{}, handover.Fail(handover.CodeInvalid,
-			"the policy must be a readable regular file of the current user or root that nobody else can write")
+		return handover.Policy{}, handover.Fail(handover.CodeInvalid, "%s", err)
 	}
 	return handover.ParsePolicy(contents)
 }
 
-// readExport reads exactly the expected files of an export directory.
-func readExport(directory string, expected []exportFile) error {
+// readExport reads a directory that contains exactly the expected files.
+func readExport(directory string, expected []documentFile) error {
 	invalid := func(format string, arguments ...any) error {
 		return handover.Fail(handover.CodeInvalid, format, arguments...)
 	}
@@ -578,7 +561,7 @@ func readExport(directory string, expected []exportFile) error {
 	}
 	defer func() { _ = root.Close() }()
 	for _, entry := range entries {
-		if !slices.ContainsFunc(expected, func(file exportFile) bool { return file.name == entry.Name() }) {
+		if !slices.ContainsFunc(expected, func(file documentFile) bool { return file.name == entry.Name() }) {
 			return invalid("the directory contains an unexpected file")
 		}
 	}
@@ -586,31 +569,9 @@ func readExport(directory string, expected []exportFile) error {
 		if file.optional && !slices.ContainsFunc(entries, func(entry os.DirEntry) bool { return entry.Name() == file.name }) {
 			continue
 		}
-		if *file.contents, err = readExportFile(root, file.name); err != nil {
+		if *file.contents, err = readDocument(root, file.name); err != nil {
 			return invalid("%s is missing, not a regular file, or too large", file.name)
 		}
 	}
 	return nil
-}
-
-func readExportFile(root *os.Root, name string) ([]byte, error) {
-	listed, err := root.Lstat(name)
-	if err != nil {
-		return nil, err
-	}
-	if !listed.Mode().IsRegular() || listed.Size() > exportFileLimit {
-		return nil, errors.New("unsupported file")
-	}
-	// The mode keeps a pipe that replaced the file from blocking.
-	file, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		return nil, err
-	}
-	opened, err := file.Stat()
-	if err != nil || !os.SameFile(listed, opened) {
-		return nil, errors.Join(errors.New("the file changed"), file.Close())
-	}
-	contents := make([]byte, opened.Size())
-	_, readErr := io.ReadFull(file, contents)
-	return contents, errors.Join(readErr, file.Close())
 }

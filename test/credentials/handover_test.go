@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -332,7 +333,7 @@ func TestEveryExportOfARunIsEqual(t *testing.T) {
 	}
 
 	other := f.path("other")
-	refuse := func(codes string, exit int, path string, change func(string) string) {
+	refuse := func(codes string, exit int, path string, change func(string) string, restore ...func()) {
 		t.Helper()
 		before := f.read(path)
 		f.write(path, change(before), 0o600)
@@ -342,6 +343,9 @@ func TestEveryExportOfARunIsEqual(t *testing.T) {
 		}
 		f.requireMissing(other)
 		f.write(path, before, 0o600)
+		for _, undo := range restore {
+			undo()
+		}
 		f.ok("target", "export", "--run", run, "--to", other)
 		if err := os.RemoveAll(other); err != nil {
 			t.Fatal(err)
@@ -359,6 +363,28 @@ func TestEveryExportOfARunIsEqual(t *testing.T) {
 	refuse("E7002", 5, f.evidence(run, "handover/provenance.json"), replace("sha256:", "sha256:0"))
 	refuse("E7002", 5, f.evidence(run, "handover/evidence.sha256"), replace("  ", "  x"))
 	refuse("E7002", 5, f.evidence(run, "output.json"), replace("10.0.0.2", "10.0.0.3"))
+	targetPath, provenancePath := f.evidence(run, "handover/target.json"), f.evidence(run, "handover/provenance.json")
+	target, provenance := f.read(targetPath), f.read(provenancePath)
+	completed := regexp.MustCompile(`"completedAt": "([^"]+)"`).FindStringSubmatch(target)
+	for name, old := range map[string]string{"run": completed[0], "run and stages": completed[1]} {
+		later := func(text string) string {
+			return strings.ReplaceAll(text, old, strings.Replace(old, completed[1], "2099-01-01T00:00:00Z", 1))
+		}
+		f.write(targetPath, later(target), 0o600)
+		refuse("E7002", 5, provenancePath, func(text string) string {
+			return strings.ReplaceAll(later(text), strings.TrimPrefix(digest(target), "sha256:"),
+				strings.TrimPrefix(digest(later(target)), "sha256:"))
+		}, func() { f.write(targetPath, target, 0o600) })
+		if f.read(provenancePath) != provenance {
+			t.Fatalf("%s: the provenance was not restored", name)
+		}
+	}
+	// Collecting output again repeats a stage but keeps the first handover.
+	f.ok("output", "--run", run)
+	f.ok("target", "export", "--run", run, "--to", f.path("repeated"))
+	if f.read(f.path("repeated/provenance.json")) != provenance {
+		t.Error("the provenance changed after collecting output again")
+	}
 	refuse("E4101", 1, filepath.Join(f.project, "ainfra.yaml"), replace("name: fixture", "name: changed"))
 	refuse("E4101", 1, filepath.Join(f.project, "ainfra.lock"), replace("sha256:", "sha256:0"))
 	f.refused("E0001", 2, "target", "export", "--to", other)

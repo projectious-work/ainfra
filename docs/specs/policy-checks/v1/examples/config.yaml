@@ -1,0 +1,16 @@
+apiVersion: ainfra.projectious.work/v1
+kind: CLIConfig
+policyChecks:
+  company-rules:
+    executable: /usr/local/bin/opa
+    arguments:
+      - eval
+      - --stdin-input
+      - --format=raw
+      - --data
+      - /etc/ainfra/policies/limits.rego
+      - data.ainfra.decision
+    files:
+      - /etc/ainfra/policies/limits.rego
+    gates: [plan, apply]
+    timeout: 20s

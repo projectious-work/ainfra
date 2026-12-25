@@ -15,6 +15,10 @@ var CredentialCapabilities string
 
 var schemaNames = []string{
 	"ainfra.schema.json",
+	"catalog-envelope.schema.json",
+	"catalog-policy.schema.json",
+	"catalog-source.schema.json",
+	"catalog.schema.json",
 	"config.schema.json",
 	"deployment-provenance.schema.json",
 	"engine-evidence-profile.schema.json",
@@ -22,6 +26,9 @@ var schemaNames = []string{
 	"machine-output.schema.json",
 	"operational-evidence.schema.json",
 	"plan-record.schema.json",
+	"policy-decision.schema.json",
+	"policy-evidence.schema.json",
+	"policy-input.schema.json",
 	"provenance-envelope.schema.json",
 	"run-record.schema.json",
 	"standard-output.schema.json",

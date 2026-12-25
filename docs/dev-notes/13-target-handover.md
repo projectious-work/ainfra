@@ -45,10 +45,29 @@ The frozen text contains three mistakes. The next version should correct them.
   mode `none` for such a template, so its export is not applicable. This is
   tested instead.
 
+The independent security review found three more open points:
+
+- `THO-033` permits a template source such as `local:../template`, which is a
+  local path. `THO-036` permits only the paths of the inputs.
+- `THO-026` does not say whether a changed `ainfra.lock` prevents a later
+  export. ainfra refuses changed template bindings, but not other changes.
+- `plan.id` and `run.id` of the statement are equal, but verification does not
+  require it.
+
+The independent reader of aibox (projectious-work/aibox#623) found four more:
+
+- The patterns for secret-shaped text (`THO-013`) exist only in the source of
+  ainfra, so a consumer cannot apply `THO-052` in the same way.
+- The text does not say which check refuses a contradictory `uri` in
+  `target.json`. ainfra reports `AINFRA-E7010`.
+- The text does not say whether a stage may occur twice. ainfra refuses it.
+- The pattern of `inputs[].path` uses a look-ahead, which validators based on
+  RE2, such as those of Go, cannot compile.
+
 ## 2026-12-25 Limits
 
 - aibox does not read a handover yet.
 - The tests use a recording stand-in for Ansible Runner and a simulated OpenBao.
 - An interrupted export was not tested by killing the process. The directory
   appears through one rename; a crash can leave a private directory with the
-  name `.ainfra-export-*`.
+  name `.ainfra-handover-*`.

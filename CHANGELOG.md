@@ -44,8 +44,21 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   plans, engine output, addresses, or credentials. `ainfra evidence verify`
   checks an export against a policy.
 - Added private evidence of the exact tools of every stage.
+- Added template catalogs: `ainfra catalog build` publishes a signed list of
+  recommended and revoked template versions, and `ainfra catalog verify` checks
+  it. With `templateCatalog` in the configuration, ainfra refuses templates that
+  the catalog does not accept. MCP clients read it with
+  `ainfra_catalog_inspect`.
+- Added the draft template `google-cloud-kubernetes-baseline`: K3s on private
+  Compute Engine servers behind Cloud NAT, with the variables, target, and
+  lifecycle of the Hetzner baseline. It was tested only against a simulated API,
+  never in a real project.
 - Added `scripts/test-containers`, which deploys the Hetzner template with real
   Ansible, K3s, and OpenBao to containers on the own computer.
+
+- Added policy checks. A program of the operator, for example Open Policy
+  Agent, decides before ainfra publishes a plan, applies it, or destroys a
+  deployment. It receives names, types, counts, and digests, but no values.
 
 ### Changed
 
@@ -68,6 +81,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- `ainfra template lock` and `template update` no longer crash for a Git source.
 - An MCP approval for an authoring, template, or reconciliation change now
   works only once even if the server restarts.
 - `ainfra plan --destroy` now refuses a plan that deletes nothing. Previously,
@@ -86,6 +100,36 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   looked below the deployment, where ainfra stores no runs, and always
   reported that nothing was retained. It also warns when the latest run has no
   conclusive outcome.
+- `ainfra template lock` and `ainfra template update` no longer crash for Git
+  sources when `git init` prints a message.
+- The release checks scan all commits since the previous release for secrets.
+  A specification tag had shortened the range.
+- Release binaries are built with the Go version of `go.mod`, also where a newer
+  Go is installed.
+- ainfra now deletes the copy of the environment that Ansible Runner writes to
+  its artifacts. It contained the delivered credentials in plain text.
+- An MCP approval now covers the exact plan that runs. Previously, a plan whose
+  files were replaced after the approval check could run.
+- A cancelled MCP apply or destroy no longer consumes its approval.
+- The MCP approval trust store must now belong to the current user or root.
+- `ainfra.deployment.inspect` no longer returns credentials that are part of
+  the URL of a template source.
+- `ainfra target export` now refuses a retained handover whose times or stages
+  were changed.
+- `ainfra target verify` now refuses deeply nested documents instead of
+  crashing.
+- An OpenBao server that hangs no longer delays the interruption of an engine
+  until its credential has ended.
+- A tool that prints to both of its output streams at once no longer crashes
+  ainfra or damages the reported text, for example in
+  `ainfra doctor environment`.
+- Redaction now also covers JSON with ASCII-only escapes and two more forms of
+  percent-encoding. A refused short value no longer blanks out other text.
+
+### Security
+
+- Update Go to 1.26.12, which fixes 20 known vulnerabilities in the standard
+  library that ainfra could reach, and `golang.org/x/text` to 0.41.0.
 
 ## [1.0.0-alpha.9] - 2026-08-22
 

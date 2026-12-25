@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 
+	"github.com/projectious-work/ainfra/internal/catalog"
 	"github.com/projectious-work/ainfra/internal/config"
 	"github.com/projectious-work/ainfra/internal/credential"
 	"github.com/projectious-work/ainfra/internal/diagnostic"
 	"github.com/projectious-work/ainfra/internal/doctor"
 	childexec "github.com/projectious-work/ainfra/internal/exec"
 	"github.com/projectious-work/ainfra/internal/output"
+	"github.com/projectious-work/ainfra/internal/policy"
 	"github.com/projectious-work/ainfra/internal/project"
 	runstate "github.com/projectious-work/ainfra/internal/run"
 	"github.com/projectious-work/ainfra/internal/security"
@@ -54,7 +56,8 @@ func checkCredentialConfiguration(deployment project.Deployment, credentials con
 	return credentials.Failure
 }
 
-func checkCredentialSources(deployment project.Deployment, credentials config.Credentials) error {
+// untrustedRoots returns the directories that a project controls.
+func untrustedRoots(deployment project.Deployment) []string {
 	untrusted := []string{deployment.Target.Root}
 	reference, err := source.Parse(deployment.Template.Source, deployment.Template.Ref)
 	if err == nil && reference.Kind == source.KindLocal {
@@ -62,6 +65,11 @@ func checkCredentialSources(deployment project.Deployment, credentials config.Cr
 			untrusted = append(untrusted, resolved.Path)
 		}
 	}
+	return untrusted
+}
+
+func checkCredentialSources(deployment project.Deployment, credentials config.Credentials) error {
+	untrusted := untrustedRoots(deployment)
 	for _, path := range credentials.Files {
 		if err := credential.CheckProfileSource(path, untrusted...); err != nil {
 			return err
@@ -144,7 +152,15 @@ func FailureDiagnostics(err error, base diagnostic.Diagnostic) ([]diagnostic.Dia
 		base.Code, base.Message, base.NextAction = refused.DiagnosticCode(), refused.Error(), refused.Next()
 		return []diagnostic.Diagnostic{base}, refused.ExitCode(), false
 	}
+	var listed *catalog.Failure
+	if errors.As(err, &listed) {
+		base.Code, base.Message, base.NextAction = listed.Code, listed.Message, listed.Next()
+		return []diagnostic.Diagnostic{base}, listed.ExitCode(), false
+	}
 	failures, other := credential.Failures(err)
+	if refusals := policy.Failures(err); len(refusals) > 0 {
+		return policyDiagnostics(refusals, failures, base.Component)
+	}
 	diagnostics := make([]diagnostic.Diagnostic, 0, len(failures)+1)
 	if other || len(failures) == 0 {
 		diagnostics = append(diagnostics, base)

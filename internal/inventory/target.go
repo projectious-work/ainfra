@@ -121,7 +121,7 @@ func DecodeClosed(contents []byte, target any) error {
 func refuseDuplicates(contents []byte) error {
 	decoder := json.NewDecoder(bytes.NewReader(contents))
 	decoder.UseNumber()
-	if err := scanValue(decoder); err != nil {
+	if err := scanValue(decoder, 0); err != nil {
 		return err
 	}
 	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
@@ -130,7 +130,14 @@ func refuseDuplicates(contents []byte) error {
 	return nil
 }
 
-func scanValue(decoder *json.Decoder) error {
+// maximumDepth is far above every document of ainfra. Untrusted documents must
+// not exhaust the stack.
+const maximumDepth = 100
+
+func scanValue(decoder *json.Decoder, depth int) error {
+	if depth > maximumDepth {
+		return errors.New("the document is nested too deeply")
+	}
 	token, err := decoder.Token()
 	if err != nil {
 		return err
@@ -155,7 +162,7 @@ func scanValue(decoder *json.Decoder) error {
 			}
 			seen[text] = true
 		}
-		if err := scanValue(decoder); err != nil {
+		if err := scanValue(decoder, depth+1); err != nil {
 			return err
 		}
 	}

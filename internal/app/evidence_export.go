@@ -31,7 +31,7 @@ type EvidenceExportRequest struct {
 type EvidenceVerifyRequest struct{ Directory, Policy string }
 
 // Limits of evidence.json. A signature stores it in Base64, and an envelope
-// must stay below exportFileLimit even with signatures of other tools.
+// must stay below documentFileLimit even with signatures of other tools.
 const (
 	evidenceLimit    = 12_000_000
 	mcpEvidenceLimit = 1 << 20
@@ -60,7 +60,7 @@ func ExportEvidence(ctx context.Context, request EvidenceExportRequest, options 
 		return output.EvidenceExport{}, err
 	}
 	// The key is the last thing to obtain, after every check that can refuse.
-	err = writeExport(destination, evidenceFiles(&files), func() error {
+	err = writeDirectory(destination, ".ainfra-export-", evidenceFiles(&files), func() error {
 		key, err := signingKey(ctx, settings.EvidenceSigningProfile, deployment, settings, options)
 		if err != nil || key == nil {
 			return err
@@ -68,6 +68,9 @@ func ExportEvidence(ctx context.Context, request EvidenceExportRequest, options 
 		files.Envelope, err = handover.Sign(files.Evidence, key)
 		return errors.Join(err, ctx.Err())
 	})
+	if errors.Is(err, errDestination) {
+		return output.EvidenceExport{}, evidenceexport.Fail(evidenceexport.CodeDestination, "%s", err)
+	}
 	if err != nil {
 		return output.EvidenceExport{}, evidenceFailure(evidenceexport.CodeStorage, evidenceexport.Translate(err))
 	}
@@ -115,8 +118,8 @@ func encodeEvidence(statement evidenceexport.Statement, limit int) ([]byte, erro
 	return contents, nil
 }
 
-func evidenceFiles(files *evidenceexport.Files) []exportFile {
-	return []exportFile{{evidenceexport.EvidenceFile, &files.Evidence, false},
+func evidenceFiles(files *evidenceexport.Files) []documentFile {
+	return []documentFile{{evidenceexport.EvidenceFile, &files.Evidence, false},
 		{evidenceexport.EnvelopeFile, &files.Envelope, true}}
 }
 

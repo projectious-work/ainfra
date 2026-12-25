@@ -12,6 +12,7 @@ import (
 	"github.com/projectious-work/ainfra/internal/credential"
 	lockfile "github.com/projectious-work/ainfra/internal/lock"
 	"github.com/projectious-work/ainfra/internal/output"
+	"github.com/projectious-work/ainfra/internal/policy"
 	"github.com/projectious-work/ainfra/internal/project"
 	"github.com/projectious-work/ainfra/internal/reconcile"
 	runstate "github.com/projectious-work/ainfra/internal/run"
@@ -99,7 +100,7 @@ func destroyForDeploymentWithHook(ctx context.Context, deployment project.Deploy
 	reviewed, err := runstate.LoadReviewedIntent(runstate.ReviewOptions{ID: planID,
 		RunsRoot: settings.Paths.Runs, CacheRoot: settings.Paths.Cache,
 		Deployment: deployment, Lock: lock, Executable: executable, EngineVersion: version,
-		Ainfra: ainfra}, "destroy")
+		Ainfra: ainfra, PlanDigest: options.approvedPlan}, "destroy")
 	if err != nil {
 		return output.Execution{}, fmt.Errorf("reverify reviewed destroy plan: %w", err)
 	}
@@ -118,6 +119,10 @@ func destroyForDeploymentWithHook(ctx context.Context, deployment project.Deploy
 		return output.Execution{}, fmt.Errorf("build OpenTofu environment: %w", err)
 	}
 	if err := runstate.RequireNotStarted(reviewed, "destroy"); err != nil {
+		return output.Execution{}, err
+	}
+	if err := newPolicyGate(deployment, settings, options).decideReviewed(ctx, policy.GateDestroy,
+		reviewed, contract, adapter); err != nil {
 		return output.Execution{}, err
 	}
 	lease, err := acquireReviewed(ctx, broker, reviewed.Record, credential.PhaseDestroy, nil)
