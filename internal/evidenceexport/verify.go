@@ -7,31 +7,37 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/projectious-work/ainfra/internal/handover"
 	"github.com/projectious-work/ainfra/internal/inventory"
 	runstate "github.com/projectious-work/ainfra/internal/run"
 )
 
-const maxText = 4096
+const (
+	maxText = 4096
+	// maxCount is the largest integer that every JSON implementation represents.
+	maxCount = 1<<53 - 1
+)
 
 var (
 	namePattern   = regexp.MustCompile(`^[a-z][a-z0-9-]{1,62}$`)
 	runPattern    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{15,127}$`)
 	digestPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 	commitPattern = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
-	sourcePattern = regexp.MustCompile(`^(?:local|git::(?:https|ssh)://.+)$`)
+	sourcePattern = regexp.MustCompile(`^(?:local|<redacted>|git::(?:https|ssh)://[^/?#@]+(?:/[^?#]*)?)$`)
 	timePattern   = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$`)
 
 	operations         = []string{"apply", "destroy", "output", "inventory", "configure", "configure-check"}
 	approvedOperations = []string{"apply", "configure", "deploy", "destroy"}
 	states             = []string{"started", "succeeded", "failed", "cancelled", "inspection-required"}
-	reasons            = []string{runstate.UnreadableNoPlan, runstate.UnreadableRecord,
+	reasons            = []string{runstate.UnreadablePlan, runstate.UnreadableRecord,
 		runstate.UnreadableEvents, runstate.UnreadableEvidence}
 )
 
-// ValidRunID reports whether a directory name can be a run.
-func ValidRunID(id string) bool { return runPattern.MatchString(id) }
+// ValidRunID reports whether a directory name can be a run. A name with the
+// shape of a secret is none, because IDs are exported unchanged.
+func ValidRunID(id string) bool { return runPattern.MatchString(id) && !secretPattern.MatchString(id) }
 
 // Files holds the exact documents of an export. Envelope is nil when the
 // export is not signed.
@@ -101,7 +107,7 @@ func (statement Statement) validate() error {
 		ids = append(ids, run.ID)
 	}
 	for _, run := range predicate.UnreadableRuns {
-		if !ValidRunID(run.ID) || !slices.Contains(reasons, run.Reason) || slices.Contains(ids, run.ID) {
+		if !runPattern.MatchString(run.ID) || !slices.Contains(reasons, run.Reason) || slices.Contains(ids, run.ID) {
 			return errors.New("an unreadable run is invalid")
 		}
 		unreadable = append(unreadable, run.ID)
@@ -120,20 +126,28 @@ func ascending(values []string) bool {
 }
 
 func (run Run) validate() error {
-	if !ValidRunID(run.ID) || run.Intent != "apply" && run.Intent != "destroy" || !times(run.PlannedAt) ||
-		run.Outcome != outcome(run.Stages) ||
-		!digests(run.DeploymentDigest, run.Template.Digest, run.Plan.Digest, run.Plan.RecordDigest, run.Evidence.Digest) ||
+	if run.Evidence.Files < 1 || run.Evidence.Files > maxCount || !digests(run.Evidence.Digest) ||
+		run.Outcome != outcome(run.Stages) {
+		return errors.New("a run is invalid")
+	}
+	return errors.Join(run.validateRecord(), run.validateStages())
+}
+
+func (run Run) validateRecord() error {
+	if !runPattern.MatchString(run.ID) || run.Intent != "apply" && run.Intent != "destroy" || !times(run.PlannedAt) ||
+		!digests(run.DeploymentDigest, run.Template.Digest, run.Plan.Digest, run.Plan.RecordDigest) ||
 		!texts(run.Template.Source) || !sourcePattern.MatchString(run.Template.Source) ||
 		run.Template.Commit != "" && !commitPattern.MatchString(run.Template.Commit) ||
-		run.Plan.Engine.Name == "" || !validTool(&run.Plan.Engine) || run.Evidence.Files < 1 {
+		run.Plan.Engine.Name != "opentofu" || !validTool(&run.Plan.Engine) {
 		return errors.New("a run is invalid")
 	}
 	changes := run.Plan.Changes
-	if min(changes.Create, changes.Update, changes.Delete, changes.Replace, changes.Read, changes.NoOp) < 0 {
+	counts := []int{changes.Create, changes.Update, changes.Delete, changes.Replace, changes.Read, changes.NoOp}
+	if slices.Min(counts) < 0 || slices.Max(counts) > maxCount {
 		return errors.New("the changes of a run are invalid")
 	}
 	for _, input := range run.Inputs {
-		if !texts(input.Path) || path.IsAbs(input.Path) || strings.ContainsAny(input.Path, "\r\n") ||
+		if !texts(input.Path) || path.IsAbs(input.Path) || strings.Contains(input.Path, `\`) ||
 			slices.Contains(strings.Split(input.Path, "/"), "..") || !digests(input.Digest) {
 			return errors.New("an input is invalid")
 		}
@@ -144,9 +158,16 @@ func (run Run) validate() error {
 			return errors.New("an approval is invalid")
 		}
 	}
+	return nil
+}
+
+func (run Run) validateStages() error {
 	for _, stage := range run.Stages {
 		if !slices.Contains(operations, stage.Operation) || !slices.Contains(states, stage.State) ||
 			stage.StartedAt != "" && !times(stage.StartedAt) || stage.FinishedAt != "" && !times(stage.FinishedAt) ||
+			stage.ExitCode != nil && (*stage.ExitCode < -1 || *stage.ExitCode > 255) ||
+			stage.State == "started" && (stage.StartedAt == "" || stage.FinishedAt != "" || stage.ExitCode != nil ||
+				stage.Ainfra != nil || stage.Engine != nil) ||
 			stage.Ainfra != nil && (stage.Ainfra.Name != "" || !validTool(stage.Ainfra)) ||
 			stage.Engine != nil && (stage.Engine.Name == "" || !validTool(stage.Engine)) {
 			return errors.New("a stage is invalid")
@@ -161,7 +182,9 @@ func validTool(tool *handover.Tool) bool {
 }
 
 func texts(values ...string) bool {
-	return !slices.ContainsFunc(values, func(value string) bool { return value == "" || len([]rune(value)) > maxText })
+	return !slices.ContainsFunc(values, func(value string) bool {
+		return value == "" || utf8.RuneCountInString(value) > maxText || strings.ContainsFunc(value, isControl)
+	})
 }
 
 func digests(values ...string) bool {
@@ -174,3 +197,6 @@ func times(values ...string) bool {
 		return err != nil || !timePattern.MatchString(value)
 	})
 }
+
+// isControl covers exactly the characters that the specification names.
+func isControl(character rune) bool { return character < 0x20 || character == 0x7f }

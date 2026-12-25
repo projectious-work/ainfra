@@ -11,30 +11,134 @@ import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import yaml
 from handover_verifier_test import read_policy, trusted_signers
 from jsonschema import Draft202012Validator
 
 SPEC = (Path(__file__).resolve().parents[1]
         / "docs/specs/evidence-export/v1")
 NOW = datetime(2026, 12, 25, 12, tzinfo=UTC)
-SCHEMA = Draft202012Validator(json.loads(
-    (SPEC / "schemas/operational-evidence.schema.json").read_text()))
+FILES = {"evidence.json", "evidence.dsse.json"}
+LIMIT = 16 * 1024 * 1024
 
 
-def verify(directory, policy, now):
-    """Return the trust and its signers, or the diagnostic code."""
-    contents = (directory / "evidence.json").read_bytes()
-    statement = json.loads(contents)
-    if "capabilities" in policy or not SCHEMA.is_valid(statement):
-        return "AINFRA-E7110"
+def validator(name):
+    """The validator for one schema of the specification."""
+    return Draft202012Validator(json.loads(
+        (SPEC / f"schemas/{name}.schema.json").read_text()))
+
+
+STATEMENT = validator("operational-evidence")
+ENVELOPE = validator("provenance-envelope")
+POLICY = validator("target-policy")
+
+
+def closed(pairs):
+    """Refuse an object with a duplicate member (EVX-053, rule 1)."""
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate member")
+    return result
+
+
+def whole(text):
+    """Refuse a fraction or an exponent (EVX-053, rule 2)."""
+    raise ValueError(f"unsupported number {text}")
+
+
+def read(path):
+    """Decode one document strictly."""
+    return json.loads(path.read_bytes(), object_pairs_hook=closed,
+                      parse_float=whole, parse_constant=whole)
+
+
+def texts(value):
+    """Every text of a document."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, list | dict):
+        for item in value if isinstance(value, list) else value.values():
+            yield from texts(item)
+
+
+def outcome(stages):
+    """The outcome that EVX-024 derives from the stages."""
+    states = {stage["operation"]: stage["state"] for stage in stages}.values()
+    if not states:
+        return "planned"
+    if set(states) & {"started", "cancelled", "inspection-required"}:
+        return "unknown"
+    return "failed" if "failed" in states else "succeeded"
+
+
+def consistent(statement):
+    """Check the rules 3 to 8 of EVX-053."""
     predicate = statement["predicate"]
+    runs = predicate["runs"]
+    for run in runs:
+        for item in [run, *run["approvals"], *run["stages"]]:
+            for name, value in item.items():
+                if name.endswith("At"):
+                    datetime.fromisoformat(value)
+    datetime.fromisoformat(predicate["exportedAt"])
+    described = [run["id"] for run in runs]
+    unreadable = [run["id"] for run in predicate["unreadableRuns"]]
     subjects = [
         {"name": f"runs/{run['id']}/evidence.sha256",
          "digest": {"sha256": run["evidence"]["digest"][len("sha256:"):]}}
-        for run in predicate["runs"]]
-    if statement["subject"] != subjects:
-        return "AINFRA-E7110"
+        for run in runs]
+    return (not any(character < " " or character == "\x7f"
+                    for text in texts(statement) for character in text)
+            and described == sorted(described)
+            and unreadable == sorted(unreadable)
+            and len({*described, *unreadable})
+            == len(described) + len(unreadable)
+            and not (predicate["selection"] == "selected" and unreadable)
+            and statement["subject"] == subjects
+            and all(run["outcome"] == outcome(run["stages"]) for run in runs))
 
+
+def valid_policy(path, policy):
+    """Check EVX-051 and the content rules of EVX-055."""
+    signers = policy.get("signers", [])
+    return (POLICY.is_valid(yaml.safe_load(
+                path.read_text().replace("Z\n", "Z'\n")
+                .replace("notBefore: ", "notBefore: '")
+                .replace("notAfter: ", "notAfter: '")))
+            and "capabilities" not in policy
+            and len({signer["name"] for signer in signers}) == len(signers)
+            and len({signer["publicKey"] for signer in signers})
+            == len(signers)
+            and (not signers or policy["threshold"] <= len(signers))
+            and all(signer.get("notBefore", "") < signer["notAfter"]
+                    for signer in signers if "notAfter" in signer))
+
+
+def valid_export(directory):
+    """Check the files of an export (EVX-052, checks 2 and 3)."""
+    entries = list(directory.iterdir())
+    if ("evidence.json" not in {entry.name for entry in entries}
+            or any(entry.name not in FILES or entry.is_symlink()
+                   or not entry.is_file() or entry.stat().st_size > LIMIT
+                   for entry in entries)):
+        return False
+    try:
+        statement = read(directory / "evidence.json")
+        envelope = directory / "evidence.dsse.json"
+        return (STATEMENT.is_valid(statement) and consistent(statement)
+                and (not envelope.exists()
+                     or ENVELOPE.is_valid(read(envelope))))
+    except ValueError:
+        return False
+
+
+def verify(directory, policy_path, now):
+    """Return the trust and its signers, or the diagnostic code."""
+    policy = read_policy(policy_path)
+    if not valid_policy(policy_path, policy) or not valid_export(directory):
+        return "AINFRA-E7110"
+    contents = (directory / "evidence.json").read_bytes()
+    predicate = json.loads(contents)["predicate"]
     names = trusted_signers(directory, policy, contents, now,
                             "evidence.dsse.json")
     if names is None and policy.get("unsigned") != "allow":
@@ -52,20 +156,33 @@ def verify(directory, policy, now):
 
 
 class EvidenceVerifierTest(unittest.TestCase):
+    def setUp(self):
+        self.catalog = tomllib.loads((SPEC / "interfaces.toml").read_text())
+
     def test_cases_of_the_specification(self):
-        cases = tomllib.loads((SPEC / "interfaces.toml").read_text())["case"]
-        self.assertEqual(len(cases), 12)
-        for case in cases:
+        self.assertEqual(len(self.catalog["case"]), 27)
+        for case in self.catalog["case"]:
             with self.subTest(case):
                 directory = (SPEC / "examples/export"
                              if case["export"] == "examples"
                              else SPEC / "fixtures/export" / case["export"])
-                policy = read_policy(SPEC / "fixtures/policies"
-                                     / f"{case['policy']}.yaml")
                 expected = case["expect"]
                 if not expected.startswith("AINFRA-"):
                     expected = (expected, case.get("signers", []))
+                policy = SPEC / "fixtures/policies" / f"{case['policy']}.yaml"
                 self.assertEqual(verify(directory, policy, NOW), expected)
+
+    def test_schemas_refuse_invalid_files(self):
+        directory = SPEC / "fixtures/invalid"
+        listed = {entry["file"]: entry for entry in self.catalog["invalid"]}
+        self.assertEqual(set(listed),
+                         {path.name for path in directory.iterdir()})
+        for name, entry in listed.items():
+            with self.subTest(name):
+                schema = Draft202012Validator(
+                    json.loads((SPEC / entry["schema"]).read_text()))
+                document = yaml.safe_load((directory / name).read_text())
+                self.assertFalse(schema.is_valid(document))
 
 
 if __name__ == "__main__":

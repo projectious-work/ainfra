@@ -7,9 +7,7 @@ import (
 	"time"
 
 	"github.com/projectious-work/ainfra/internal/handover"
-	"github.com/projectious-work/ainfra/internal/inventory"
 	runstate "github.com/projectious-work/ainfra/internal/run"
-	"github.com/projectious-work/ainfra/internal/security"
 	"github.com/projectious-work/ainfra/internal/source"
 	"github.com/projectious-work/ainfra/internal/tofu"
 )
@@ -125,36 +123,11 @@ func (run Run) subject() handover.Subject {
 
 // Describe selects the publishable facts of one run. Every free text passes
 // the redaction, so that a record cannot carry a secret out of the storage.
+// The first reason why a run cannot be described counts.
 func Describe(recorded runstate.Recorded) (Run, error) {
-	record := recorded.Record
-	template, err := source.Public(record.Template.Source)
-	if err != nil {
-		return Run{}, err
-	}
-	run := Run{ID: record.RunID, Intent: record.Intent, PlannedAt: handover.Timestamp(recorded.PlannedAt),
-		DeploymentDigest: record.Deployment.Digest,
-		Template: handover.Template{Source: sanitize(template), Commit: record.Template.Commit,
-			Digest: record.Template.Digest},
-		Inputs: make([]handover.Input, len(record.Inputs)),
-		Plan: Plan{Digest: record.Plan.Digest, RecordDigest: recorded.RecordDigest,
-			Unchanged: recorded.PlanUnchanged, Changes: recorded.Summary,
-			Engine: handover.Tool{Name: record.Engine.Name, Version: sanitize(record.Engine.Version),
-				ExecutableDigest: record.Engine.ExecutableDigest}},
-		Approvals: make([]Approval, len(recorded.Authorizations)),
-		Stages:    make([]Stage, len(recorded.Stages)),
-		Evidence:  handover.Evidence{Files: recorded.EvidenceFiles, Digest: recorded.EvidenceDigest}}
-	for index, input := range record.Inputs {
-		run.Inputs[index] = handover.Input{Path: sanitize(input.Path), Digest: input.Digest}
-	}
-	for index, approval := range recorded.Authorizations {
-		recordedAt, recordedErr := time.Parse(time.RFC3339Nano, approval.RecordedAt)
-		expiresAt, expiresErr := time.Parse(time.RFC3339Nano, approval.ExpiresAt)
-		if recordedErr != nil || expiresErr != nil {
-			return Run{}, fmt.Errorf("the times of an approval are invalid")
-		}
-		run.Approvals[index] = Approval{ID: sanitize(approval.AuthorizationID), Operation: approval.Operation,
-			Caller: sanitize(approval.Caller), Issuer: sanitize(approval.Issuer),
-			RecordedAt: handover.Timestamp(recordedAt), ExpiresAt: handover.Timestamp(expiresAt)}
+	run, err := describeRecord(recorded)
+	if err != nil || run.validateRecord() != nil {
+		return Run{}, &runstate.UnreadableError{Reason: runstate.UnreadableRecord}
 	}
 	for index, stage := range recorded.Stages {
 		run.Stages[index] = Stage{Operation: stage.Operation, State: stage.State,
@@ -162,11 +135,47 @@ func Describe(recorded runstate.Recorded) (Run, error) {
 			ExitCode: stage.ExitCode, Ainfra: tool(stage.Ainfra), Engine: tool(stage.Engine)}
 	}
 	run.Outcome = outcome(run.Stages)
-	return run, run.validate()
+	if recorded.StagesError != nil || run.validateStages() != nil {
+		return Run{}, &runstate.UnreadableError{Reason: runstate.UnreadableEvents}
+	}
+	if recorded.EvidenceError != nil {
+		return Run{}, &runstate.UnreadableError{Reason: runstate.UnreadableEvidence}
+	}
+	return run, nil
 }
 
-func sanitize(text string) string {
-	return security.RedactString(inventory.RedactSecrets(text), nil)
+func describeRecord(recorded runstate.Recorded) (Run, error) {
+	record := recorded.Record
+	template, err := source.Public(record.Template.Source)
+	if err != nil {
+		return Run{}, err
+	}
+	run := Run{ID: record.RunID, Intent: record.Intent, PlannedAt: handover.Timestamp(recorded.PlannedAt),
+		DeploymentDigest: record.Deployment.Digest,
+		Template: handover.Template{Source: redact(template), Commit: record.Template.Commit,
+			Digest: record.Template.Digest},
+		Inputs: make([]handover.Input, len(record.Inputs)),
+		Plan: Plan{Digest: record.Plan.Digest, RecordDigest: recorded.RecordDigest,
+			Unchanged: recorded.PlanUnchanged, Changes: recorded.Summary,
+			Engine: handover.Tool{Name: record.Engine.Name, Version: redact(record.Engine.Version),
+				ExecutableDigest: record.Engine.ExecutableDigest}},
+		Approvals: make([]Approval, len(recorded.Authorizations)),
+		Stages:    make([]Stage, len(recorded.Stages)),
+		Evidence:  handover.Evidence{Files: recorded.EvidenceFiles, Digest: recorded.EvidenceDigest}}
+	for index, input := range record.Inputs {
+		run.Inputs[index] = handover.Input{Path: redactPath(input.Path), Digest: input.Digest}
+	}
+	for index, approval := range recorded.Authorizations {
+		recordedAt, recordedErr := time.Parse(time.RFC3339Nano, approval.RecordedAt)
+		expiresAt, expiresErr := time.Parse(time.RFC3339Nano, approval.ExpiresAt)
+		if recordedErr != nil || expiresErr != nil {
+			return Run{}, fmt.Errorf("the times of an approval are invalid")
+		}
+		run.Approvals[index] = Approval{ID: redact(approval.AuthorizationID), Operation: approval.Operation,
+			Caller: redact(approval.Caller), Issuer: redact(approval.Issuer),
+			RecordedAt: handover.Timestamp(recordedAt), ExpiresAt: handover.Timestamp(expiresAt)}
+	}
+	return run, nil
 }
 
 func timestamp(value time.Time) string {
@@ -180,7 +189,7 @@ func tool(identity *runstate.ToolIdentity) *handover.Tool {
 	if identity == nil {
 		return nil
 	}
-	return &handover.Tool{Name: identity.Name, Version: sanitize(identity.Version),
+	return &handover.Tool{Name: identity.Name, Version: redact(identity.Version),
 		ExecutableDigest: identity.ExecutableDigest}
 }
 

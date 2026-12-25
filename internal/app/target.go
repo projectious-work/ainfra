@@ -100,7 +100,7 @@ func ExportTarget(ctx context.Context, request TargetExportRequest, options Plan
 	if err := draft.retain(); err != nil {
 		return output.TargetExport{}, err
 	}
-	if err := writeExport(destination, handoverFiles(&draft.files)); err != nil {
+	if err := writeExport(destination, handoverFiles(&draft.files), nil); err != nil {
 		return output.TargetExport{}, err
 	}
 	signed := key != nil
@@ -482,8 +482,9 @@ func exportDestination(directory, working string, forbidden ...string) (string, 
 	return destination, nil
 }
 
-// writeExport makes the complete directory visible in one step.
-func writeExport(destination string, files []exportFile) (err error) {
+// writeExport makes the complete directory visible in one step. It calls
+// prepare, which can still set contents, once the parent proved to be writable.
+func writeExport(destination string, files []exportFile, prepare func() error) (err error) {
 	staging, err := os.MkdirTemp(filepath.Dir(destination), ".ainfra-export-")
 	if err != nil {
 		return handover.Fail(handover.CodeDestination, "the parent of the destination is not a writable directory")
@@ -493,6 +494,11 @@ func writeExport(destination string, files []exportFile) (err error) {
 			err = errors.Join(err, os.RemoveAll(staging))
 		}
 	}()
+	if prepare != nil {
+		if err := prepare(); err != nil {
+			return err
+		}
+	}
 	for _, file := range files {
 		if *file.contents == nil {
 			continue

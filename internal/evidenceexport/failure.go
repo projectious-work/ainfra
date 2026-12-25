@@ -14,6 +14,10 @@ const (
 	CodeRun         = "AINFRA-E7101"
 	CodeDestination = "AINFRA-E7102"
 	CodeKey         = "AINFRA-E7103"
+	CodeContract    = "AINFRA-E7104"
+	CodeBusy        = "AINFRA-E7105"
+	CodeSize        = "AINFRA-E7106"
+	CodeStorage     = "AINFRA-E7107"
 	CodeInvalid     = "AINFRA-E7110"
 	CodeUntrusted   = "AINFRA-E7111"
 	CodeAge         = "AINFRA-E7112"
@@ -52,7 +56,7 @@ func Translate(err error) error {
 // ExitCode returns the process exit code the interface catalog assigns.
 func (failure *Failure) ExitCode() int {
 	switch failure.Code {
-	case CodeDestination, CodeInvalid:
+	case CodeDestination, CodeContract, CodeInvalid:
 		return 2
 	case CodeKey, CodeUntrusted, CodeDeployment:
 		return 4
@@ -72,6 +76,14 @@ func (failure *Failure) Next() string {
 		return "Choose a new directory outside the deployment and the run storage."
 	case CodeKey:
 		return "Provide an Ed25519 key as PEM PKCS #8 through the signing profile."
+	case CodeContract:
+		return "Correct ainfra.yaml, the configuration, or the selection of the deployment."
+	case CodeBusy:
+		return "Wait until the running operation of this deployment ends, then export again."
+	case CodeSize:
+		return "Select fewer runs with --run, and create several exports."
+	case CodeStorage:
+		return "Check the run storage, the free space, and their permissions, then export again."
 	case CodeInvalid:
 		return "Correct the policy, or obtain the complete export from its producer again."
 	case CodeAge:

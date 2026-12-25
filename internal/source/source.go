@@ -157,8 +157,9 @@ func Public(recorded string) (string, error) {
 	if err != nil {
 		return "", errors.New("the recorded template source is invalid")
 	}
-	repository.User = nil
-	public := "git::" + redactURL(repository)
+	// Any part of a query can be a credential, whatever its name is.
+	repository.User, repository.RawQuery, repository.Fragment = nil, "", ""
+	public := "git::" + repository.String()
 	if reference.Subdirectory != "" {
 		public += "//" + reference.Subdirectory
 	}

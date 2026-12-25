@@ -7,6 +7,7 @@ import (
 
 	"github.com/projectious-work/ainfra/internal/app"
 	"github.com/projectious-work/ainfra/internal/diagnostic"
+	"github.com/projectious-work/ainfra/internal/evidenceexport"
 	"github.com/projectious-work/ainfra/internal/output"
 )
 
@@ -43,9 +44,9 @@ func runEvidenceExport(arguments, controlArguments, targets []string, renderOpti
 	}
 	result, err := options.EvidenceExport(request)
 	if err != nil {
-		return fail(output.CommandEvidenceExport, diagnostic.Diagnostic{Code: "AINFRA-E7101",
+		return fail(output.CommandEvidenceExport, diagnostic.Diagnostic{Code: evidenceexport.CodeStorage,
 			Severity: diagnostic.SeverityError, Message: err.Error(), Component: "evidence",
-			NextAction: "Correct the deployment selection or its configuration, then export again."},
+			NextAction: "Check the run storage of this deployment, then export again."},
 			ExitOperationFailed, nil, err, renderOptions, options.IO)
 	}
 	if output.Render(options.IO.Stdout, output.Success(output.CommandEvidenceExport, result), renderOptions) != nil {
@@ -71,7 +72,7 @@ func runEvidenceVerify(arguments, controlArguments, directories []string, render
 	}
 	result, err := options.EvidenceVerify(app.EvidenceVerifyRequest{Directory: directories[0], Policy: *policy})
 	if err != nil {
-		return fail(output.CommandEvidenceVerify, diagnostic.Diagnostic{Code: "AINFRA-E7110",
+		return fail(output.CommandEvidenceVerify, diagnostic.Diagnostic{Code: evidenceexport.CodeInvalid,
 			Severity: diagnostic.SeverityError, Message: err.Error(), Component: "evidence",
 			NextAction: "Correct the policy, or obtain the complete export from its producer again."},
 			ExitInvalidInput, nil, err, renderOptions, options.IO)

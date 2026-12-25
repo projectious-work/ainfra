@@ -16,6 +16,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/projectious-work/ainfra/internal/reconcile"
 	"github.com/projectious-work/ainfra/test/mcptest"
 )
 
@@ -238,6 +239,7 @@ func TestEvidenceCoversRunsInEveryState(t *testing.T) {
 	f.refused("E7101", 1, "evidence", "export", "--to", to, "--run", strings.Replace(failed, "2", "1", 1))
 	f.refused("E0001", 2, "evidence", "export", "--to", to, "--run", "")
 	f.refused("E0001", 2, "evidence", "export")
+	f.refused("E7104", 2, "evidence", "export", f.path("no-deployment"), "--to", to)
 	f.requireMissing(to)
 
 	human, err := f.command("evidence", "export", "--to", f.path("text")).Output()
@@ -263,7 +265,12 @@ func TestEvidenceListsUnreadableRuns(t *testing.T) {
 	if err := os.Remove(f.evidence(bare, "plan-record.json")); err != nil {
 		t.Fatal(err)
 	}
-	want[bare] = "no-plan-record"
+	want[bare] = "incomplete-plan"
+	running := f.plan()
+	if err := os.Remove(f.evidence(running, "run.json")); err != nil {
+		t.Fatal(err)
+	}
+	want[running] = "incomplete-plan"
 	record := f.plan()
 	f.write(f.evidence(record, "run.json"), "{}", 0o600)
 	want[record] = "invalid-record"
@@ -277,7 +284,7 @@ func TestEvidenceListsUnreadableRuns(t *testing.T) {
 	want[linked] = "invalid-evidence"
 	other := f.plan()
 	f.write(f.evidence(other, "plan-record.json"), strings.Replace(f.read(f.evidence(other, "plan-record.json")),
-		`"name": "fixture"`, `"name": "another"`, 1), 0o600)
+		`"name": "fixture"`, `"future": true, "name": "another"`, 1), 0o600)
 	refuse(other)
 	changed := f.plan()
 	f.write(f.evidence(changed, "plan.tfplan"), "changed", 0o600)
@@ -369,7 +376,25 @@ func TestEvidenceNamesApprovals(t *testing.T) {
 		fmt.Sprint(single.Statement.Predicate.Runs[0].Approvals) != fmt.Sprint(approvals) {
 		t.Errorf("MCP: %+v", single)
 	}
+	release, err := (reconcile.FileLocker{}).Lock(f.project, "ainfra.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
 	response, err := client.Session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.evidence.export",
+		Arguments: map[string]any{"runId": identity.RunID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if refused, err := json.Marshal(response.StructuredContent); err != nil || !response.IsError ||
+		!strings.Contains(string(refused), "AINFRA-E7105") {
+		t.Errorf("a busy deployment over MCP: %v %s", err, refused)
+	}
+	f.refused("E7105", 1, "evidence", "export", "--to", f.path("busy"))
+	f.requireMissing(f.path("busy"))
+	if err := release(); err != nil {
+		t.Fatal(err)
+	}
+	response, err = client.Session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.evidence.export",
 		Arguments: map[string]any{"runId": identity.RunID, "to": f.path("mcp")}})
 	if err == nil && !response.IsError {
 		t.Error("the tool accepted a destination")
@@ -459,7 +484,8 @@ func TestSignedEvidence(t *testing.T) {
 	f.write(configured, configuration(profile)+evidenceSetup, 0o600)
 	refuse("E7103", 4)
 	f.write(configured, f.read(filepath.Join(evidenceSpec, "fixtures/invalid/config-inline-key.yaml")), 0o600)
-	if contents, err := f.command("evidence", "export", "--to", to).CombinedOutput(); err == nil {
+	if contents, err := f.command("evidence", "export", "--to", to).CombinedOutput(); err == nil ||
+		!strings.Contains(string(contents), "AINFRA-E0003") {
 		t.Errorf("inline key: %s", contents)
 	}
 	f.requireMissing(to)

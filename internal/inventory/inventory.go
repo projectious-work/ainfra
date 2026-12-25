@@ -185,6 +185,3 @@ func appendScalar(node *yaml.Node, key, value string) {
 func appendInt(node *yaml.Node, key string, value int) {
 	node.Content = append(node.Content, scalar(key), &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: fmt.Sprint(value)})
 }
-
-// RedactSecrets replaces secret-shaped material in a text for publication.
-func RedactSecrets(text string) string { return secretPattern.ReplaceAllString(text, "<redacted>") }

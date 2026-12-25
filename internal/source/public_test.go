@@ -9,7 +9,7 @@ func TestPublicSourceHasNoPathOrCredential(t *testing.T) {
 		"git::https://git.example.com/a/b.git//cluster":                    "git::https://git.example.com/a/b.git//cluster",
 		"git::https://user:s3cret@git.example.com/a/b.git//cluster":        "git::https://git.example.com/a/b.git//cluster",
 		"git::ssh://git@git.example.com/a/b.git":                           "git::ssh://git.example.com/a/b.git",
-		"git::https://git.example.com/a/b.git?access_token=s3cret&depth=1": "git::https://git.example.com/a/b.git?access_token=redacted&depth=1",
+		"git::https://git.example.com/a/b.git?access_token=s3cret&depth=1": "git::https://git.example.com/a/b.git",
 	} {
 		if got, err := Public(recorded); err != nil || got != want {
 			t.Errorf("%s: %q %v", recorded, got, err)

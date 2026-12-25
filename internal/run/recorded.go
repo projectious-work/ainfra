@@ -3,9 +3,11 @@ package run
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,14 +17,19 @@ import (
 
 // Reasons why a run cannot be described.
 const (
-	UnreadableNoPlan   = "no-plan-record"
+	UnreadablePlan     = "incomplete-plan"
 	UnreadableRecord   = "invalid-record"
 	UnreadableEvents   = "invalid-events"
 	UnreadableEvidence = "invalid-evidence"
 )
 
-// ErrOtherDeployment states that a run belongs to another deployment.
-var ErrOtherDeployment = errors.New("the run belongs to another deployment")
+var (
+	// ErrOtherDeployment states that a run belongs to another deployment.
+	ErrOtherDeployment = errors.New("the run belongs to another deployment")
+	// ErrNoRun states that the run storage has no run with this ID. A run whose
+	// planning fails disappears while others are read.
+	ErrNoRun = errors.New("no retained run has this ID")
+)
 
 // UnreadableError states why a run cannot be described.
 type UnreadableError struct{ Reason string }
@@ -49,55 +56,94 @@ type Recorded struct {
 	Stages         []RecordedStage
 	EvidenceFiles  int
 	EvidenceDigest string
+	// StagesError and EvidenceError state why the stages or the files of the
+	// run cannot be read. The rest of the record is complete.
+	StagesError, EvidenceError error
 }
 
 // LoadRecorded reads one run without changing it and without comparing it with
 // the current deployment.
 func LoadRecorded(runsRoot, id, deploymentName string) (Recorded, error) {
 	if !validID(id) || strings.HasPrefix(id, ".") {
-		return Recorded{}, errors.New("invalid run ID")
+		return Recorded{}, ErrNoRun
 	}
+	recorded, err := loadRecorded(runsRoot, id, deploymentName)
+	if err == nil && recorded.StagesError == nil && recorded.EvidenceError == nil {
+		return recorded, nil
+	}
+	if _, missing := os.Lstat(filepath.Join(runsRoot, id)); errors.Is(missing, os.ErrNotExist) {
+		return Recorded{}, ErrNoRun
+	}
+	return recorded, err
+}
+
+func loadRecorded(runsRoot, id, deploymentName string) (Recorded, error) {
 	root, err := security.ResolveContained(runsRoot, id)
 	if err != nil {
-		return Recorded{}, errors.New("no retained run has this ID")
+		return Recorded{}, ErrNoRun
 	}
-	var recorded Recorded
-	err = readStrictJSON(root, "plan-record.json", &recorded.Record)
-	if errors.Is(err, os.ErrNotExist) {
-		return Recorded{}, &UnreadableError{UnreadableNoPlan}
-	}
+	name, err := recordedDeployment(root)
 	if err != nil {
-		return Recorded{}, &UnreadableError{UnreadableRecord}
+		return Recorded{}, err
 	}
-	record := recorded.Record
-	if record.Deployment.Name != "" && record.Deployment.Name != deploymentName {
+	if name != "" && name != deploymentName {
 		return Recorded{}, ErrOtherDeployment
 	}
+	if _, err := os.Lstat(filepath.Join(root, "run.json")); errors.Is(err, os.ErrNotExist) {
+		return Recorded{}, &UnreadableError{UnreadablePlan}
+	}
+	var recorded Recorded
 	if err := recorded.readRecords(root, id); err != nil {
 		return Recorded{}, &UnreadableError{UnreadableRecord}
 	}
-	if recorded.Stages, err = recordedStages(root); err != nil {
-		return Recorded{}, &UnreadableError{UnreadableEvents}
-	}
+	recorded.Stages, recorded.StagesError = recordedStages(root)
 	manifest, files, err := BuildEvidenceManifest(root)
-	if err != nil {
-		return Recorded{}, &UnreadableError{UnreadableEvidence}
-	}
 	sum := sha256.Sum256(manifest)
 	recorded.EvidenceFiles, recorded.EvidenceDigest = files, "sha256:"+hex.EncodeToString(sum[:])
+	recorded.EvidenceError = err
 	return recorded, nil
 }
 
+// recordedDeployment reads only the name, also from a record that a newer
+// ainfra version wrote. The name is empty when the record does not reveal it.
+func recordedDeployment(root string) (string, error) {
+	directory, err := os.OpenRoot(root)
+	if err != nil {
+		return "", ErrNoRun
+	}
+	contents, readErr := directory.ReadFile("plan-record.json")
+	if err := errors.Join(readErr, directory.Close()); errors.Is(err, os.ErrNotExist) {
+		return "", &UnreadableError{UnreadablePlan}
+	} else if err != nil {
+		return "", &UnreadableError{UnreadableRecord}
+	}
+	var record struct {
+		Deployment struct{ Name string }
+	}
+	if json.Unmarshal(contents, &record) != nil {
+		return "", nil
+	}
+	return record.Deployment.Name, nil
+}
+
 func (recorded *Recorded) readRecords(root, id string) error {
+	if err := readStrictJSON(root, "plan-record.json", &recorded.Record); err != nil {
+		return err
+	}
 	record := recorded.Record
 	if record.SchemaVersion != 1 || record.RunID != id || record.Deployment.Name == "" ||
-		record.Intent != "apply" && record.Intent != "destroy" ||
+		record.Intent != "apply" && record.Intent != "destroy" || record.Engine.Name != "opentofu" ||
 		record.Plan.Path != "plan.tfplan" || record.Plan.SummaryPath != "plan.json" {
 		return errors.New("the plan record is not supported")
 	}
 	var run RunRecord
-	if err := errors.Join(readStrictJSON(root, "run.json", &run),
-		readStrictJSON(root, record.Plan.SummaryPath, &recorded.Summary)); err != nil {
+	if err := readStrictJSON(root, "run.json", &run); err != nil {
+		return err
+	}
+	if run.SchemaVersion != 1 || run.RunID != id || run.Operation != "plan" || run.State != "succeeded" {
+		return errors.New("the run record is not supported")
+	}
+	if err := readStrictJSON(root, record.Plan.SummaryPath, &recorded.Summary); err != nil {
 		return err
 	}
 	var err error
@@ -110,9 +156,23 @@ func (recorded *Recorded) readRecords(root, id string) error {
 	// A missing or changed plan is a fact worth reporting, not an error.
 	digest, err := digestFile(filepath.Join(root, record.Plan.Path))
 	recorded.PlanUnchanged = err == nil && digest == record.Plan.Digest
-	recorded.Authorizations, err = readAuthorizations(root)
-	return err
+	if recorded.Authorizations, err = readAuthorizations(root); err != nil {
+		return err
+	}
+	for _, approval := range recorded.Authorizations {
+		destroys := approval.Operation == "destroy"
+		if approval.SchemaVersion != 1 || approval.PlanID != id || approval.PlanDigest != record.Plan.Digest ||
+			destroys != (record.Intent == "destroy") {
+			return errors.New("an approval belongs to another plan")
+		}
+	}
+	return nil
 }
+
+var (
+	recordedOperations = []string{"apply", "destroy", "output", "inventory", "configure", "configure-check"}
+	recordedStates     = []string{"started", "succeeded", "failed", "cancelled", "inspection-required"}
+)
 
 // recordedStages joins the events of each execution with its tools.
 func recordedStages(root string) ([]RecordedStage, error) {
@@ -130,6 +190,9 @@ func recordedStages(root string) ([]RecordedStage, error) {
 		at, err := time.Parse(time.RFC3339Nano, event.OccurredAt)
 		if err != nil {
 			return nil, err
+		}
+		if !slices.Contains(recordedOperations, event.Operation) || !slices.Contains(recordedStates, event.State) {
+			return nil, errors.New("an event has an unsupported value")
 		}
 		index, seen := last[event.Operation]
 		if event.State == "started" {

@@ -25,8 +25,10 @@ ainfra evidence export ./deployments/production --to ./evidence \
 ```
 
 The directory must not exist, and it must be outside the deployment and the run
-storage. The export starts no engine, contacts no provider, and changes no run.
-It also works when the template or the inputs changed since the run.
+storage. The export starts no engine, contacts no infrastructure provider, and
+changes no run. It also works when the template or the inputs changed since the
+run. While another operation of this deployment runs, the export does not wait:
+it fails with `AINFRA-E7105`.
 
 | File | Content |
 |---|---|
@@ -38,21 +40,33 @@ It also works when the template or the inputs changed since the run.
 | For each run | Not in the export |
 |---|---|
 | Intent, time of the plan, outcome | The plan, the state, and the names of resources |
-| Digests of deployment, template, inputs, and plan | Content of inputs and local paths |
-| Number of planned changes | Addresses, hosts, and users |
+| Host and path of a Git template | User, query, and fragment of its URL, or the path of a local template |
+| Digests of deployment, template, inputs, and plan; relative paths of inputs | Content of inputs and local paths |
+| Number of planned changes | Addresses, hosts, and users of the infrastructure |
 | Every stage with times, state, and exit code | Output and error messages of the engines |
 | Versions and digests of ainfra, OpenTofu, and Ansible Runner | Credentials and their sources |
 | Recorded approvals: who asked, who approved, and when | The correlation ID of the caller |
 
-The **names in approvals can be personal data**. Give an export only to people
-who need it. Check your own names of input files, because their relative paths
-are in the export.
+**Treat an export as confidential.** The names in approvals can be personal
+data. ainfra creates the files with access only for you, but does not encrypt
+them. Store them on an encrypted disk, send them over an encrypted channel only
+to people who need them, and delete them when the audit or the support case ends.
+
+Some texts are yours, and the export contains them as you wrote them: the name
+of the deployment, the address of a Git template, the paths of inputs, and the
+caller, issuer, and ID of an approval. Check them before you hand over an export.
+ainfra replaces a text with `<redacted>` when it has the shape of a known secret,
+such as a private key, a GitHub token, or a password in a URL. It does not
+recognize other shapes.
+
+The digest of an input lets a reader test guesses about its content. This
+matters for small files with few possible values.
 
 `outcome` has one of these values:
 
 | Outcome | Meaning |
 |---|---|
-| `planned` | No stage started. |
+| `planned` | No stage started. With an approval, it was an approved attempt that ended before its first stage. |
 | `succeeded` | Every stage that ran succeeded. These can be fewer stages than a complete deployment has; see `stages`. |
 | `failed` | At least one stage failed. |
 | `unknown` | A stage has no known result. Inspect the infrastructure. |
@@ -61,13 +75,20 @@ An empty list of approvals means that none was recorded. ainfra records
 approvals only for operations over MCP. It does not record who used the command
 line.
 
-`unreadableRuns` lists runs that ainfra found but cannot describe. With the
-reason `no-plan-record`, planning did not finish, and the run could belong to
-another deployment.
+`unreadableRuns` lists runs that ainfra found but cannot describe:
+
+| Reason | Meaning |
+|---|---|
+| `incomplete-plan` | Planning failed, was interrupted, or still runs. The run could belong to another deployment. |
+| `invalid-record` | A record is damaged, or another ainfra version wrote it. |
+| `invalid-events` | The record of the stages is damaged. |
+| `invalid-evidence` | The files cannot be listed, for example because of a symbolic link. |
 
 **Limits:** an export shows what ainfra recorded in its own run storage. Runs on
 other machines are missing. Nobody can see in an export that a run was deleted
-before. Approved writes without a run, such as template locks, are not included.
+before. ainfra finds runs by the name of the deployment: after you rename it,
+earlier runs are missing without a hint, and two deployments with the same name
+appear together. Approved writes without a run, such as template locks, are not included.
 
 ## Sign
 
@@ -87,7 +108,8 @@ but both can name the same profile.
 ## Verify with ainfra
 
 The recipient writes a policy in the same format as for a target handover,
-without `capabilities`:
+without `capabilities`. A policy trusts its signers for both kinds of documents.
+To separate them, use different keys and different policies.
 
 ```yaml
 # evidence-policy.yaml
@@ -116,7 +138,9 @@ the archive.
 
 1. Validate `evidence.json` against its schema
    (`ainfra://schemas/v1/operational-evidence.schema.json`).
-2. Compare each entry in `subject` with `evidence.digest` of the run.
+2. Check the rules that a schema cannot express, such as duplicate members, the
+   order of the runs, and that each entry in `subject` equals `evidence.digest`
+   of its run. The specification lists them in `EVX-053`.
 3. Verify the signature as described for the
    [target handover](/docs/target-handover/#verify-without-ainfra), with
    `evidence.json` in place of `provenance.json`.
@@ -137,14 +161,15 @@ find . -type f -not -path './workspace/*' -not -path './handover/*' \
   | xargs -d '\n' sha256sum | sha256sum
 ```
 
-The digest also changes when you run a later stage of the same run, for example
+An input whose name starts with a dot is not part of this digest; its own digest
+is in `inputs`. The digest also changes when you run a later stage of the same run, for example
 `ainfra output`.
 
 ## Agents
 
 An MCP client can call `ainfra.evidence.export` with one exact `runId`. The tool
 only reads and needs no capability. It returns the statement, creates no
-directory, and never signs.
+directory, and never signs. The result also names who approved the run.
 
 ## Diagnostics
 
@@ -153,6 +178,10 @@ directory, and never signs.
 | `AINFRA-E7101` | A selected run cannot be described, or there is none | Check the run ID with `ainfra status`. |
 | `AINFRA-E7102` | The destination is not allowed | Choose a new directory. |
 | `AINFRA-E7103` | The signing key cannot be used | Provide an Ed25519 key in PKCS #8 format. |
+| `AINFRA-E7104` | The deployment or its settings are invalid | Correct `ainfra.yaml` or the selection. |
+| `AINFRA-E7105` | Another operation of the deployment is running | Export again when it has ended. |
+| `AINFRA-E7106` | The evidence is larger than 12 MB, or 1 MiB over MCP | Export fewer runs with `--run`. |
+| `AINFRA-E7107` | Files cannot be read or written, or the export was interrupted | Check the run storage and the free space. A hidden directory `.ainfra-export-…` that a crash left behind can be deleted. |
 | `AINFRA-E7110` | The policy or a document is invalid | Correct the policy or obtain the export again. |
 | `AINFRA-E7111` | The signatures do not satisfy the policy | Do not use the export. |
 | `AINFRA-E7112` | The export is too old or lies in the future | Ask for a current export. |
