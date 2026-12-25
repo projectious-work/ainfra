@@ -304,7 +304,7 @@ result.
 
 ## MCP
 
-- **EVX-060:** The tool `ainfra.evidence.export` MUST return the statement for
+- **EVX-060:** The tool `ainfra_evidence_export` MUST return the statement for
   one exact run of the bound deployment under `EVX-011` to `013` and `015` to
   `033`. A statement above 1 MiB, encoded as in `evidence.json`, MUST be refused
   with `AINFRA-E7106`. It MUST NOT accept a destination, obtain a key, sign, or

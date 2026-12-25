@@ -65,7 +65,7 @@ schema = "schemas/machine-output.schema.json"
 
 # statement is the content of evidence.json for one run.
 [[mcp_tool]]
-name = "ainfra.evidence.export"
+name = "ainfra_evidence_export"
 capability = "none"
 approval = false
 effect = "none"
