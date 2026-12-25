@@ -179,7 +179,7 @@ the local-only quality gates, and the guarded release process.
 | Path | Purpose |
 |---|---|
 | `cmd/`, `internal/` | Go CLI and lifecycle implementation |
-| `spec/` | Normative v1 specification, schemas, examples, and roadmap |
+| `docs/specs/` | Normative specifications, schemas, and examples |
 | `docs/` | Hugo end-user documentation and projectious.work theme |
 | `scripts/` | Local validation, installer, and release tooling |
 | `test/` | Black-box CLI and lifecycle fixtures |
