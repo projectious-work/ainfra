@@ -1,0 +1,30 @@
+apiVersion: ainfra.projectious.work/v1
+kind: Template
+metadata:
+  name: hetzner-kubernetes-gitops
+  version: 0.1.0
+  description: Private Hetzner K3s cluster that Flux fills from a Git repository
+spec:
+  engines:
+    tofu:
+      directory: tofu
+      version: ">=1.10.0 <2.0.0"
+    ansible:
+      directory: ansible
+      playbook: site.yml
+      version: ">=2.18.0 <3.0.0"
+  credentials:
+    - name: hcloud-api
+      description: Hetzner Cloud API token with read and write access to one project
+      phases: [plan, apply, destroy]
+      engine: tofu
+      delivery:
+        environment: HCLOUD_TOKEN
+    - name: gitops-repository-key
+      description: SSH private key with read-only access to the cluster repository
+      phases: [configure]
+      engine: ansible
+      delivery:
+        file: GITOPS_REPOSITORY_KEY_FILE
+  outputs:
+    inventory: ainfra_inventory

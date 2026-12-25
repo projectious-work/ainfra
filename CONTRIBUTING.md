@@ -82,6 +82,12 @@ it removes its containers and writes an archive with the report and the logs to
 `tmp/test-containers/`. Known credentials are redacted in it. The images stay in
 Docker, so that the next run is faster.
 
+With `--flux`, the script tests `templates/hetzner-kubernetes-gitops` instead:
+it adds a local Git server and checks the first sync, a changed Flux, a new
+repository key, refused inputs, and the teardown. This template shares most
+files with the baseline. Change those in the baseline and run
+`scripts/sync-gitops-template`.
+
 - The servers are privileged containers. K3s loads kernel modules and changes
   network settings of the host kernel, so use a computer that you trust with
   that. The script does not change the clock or the audit rules of the host.
@@ -90,6 +96,11 @@ Docker, so that the next run is faster.
   `AINFRA_TEST_CA` to its certificate file.
 - Not covered: the real Hetzner API, cloud-init, a connected Cloudflare Tunnel,
   the audit service, and dynamic OpenBao credentials.
+
+`scripts/test-infra` also runs the Azure template against a simulated API in
+`test/azuremock/`. The first run downloads the Azure provider from GitHub, about
+60 MB, and needs about 220 MB of disk space. With this template the script takes
+about 3 minutes. `scripts/test-infra -short` skips the longest test.
 
 To explore by hand, start the API with `go run ./test/hcloudmock/cmd/hcloud-mock`
 and set its address as the `endpoint` of the `hcloud` provider block in a copy

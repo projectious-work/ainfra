@@ -348,10 +348,10 @@ func TestEvidenceNamesApprovals(t *testing.T) {
 	}
 	operator, ctx := f.serveTrusted(approver.TrustPath, "planning", "deployment")
 	var identity mcptest.Identity
-	operator.Must("ainfra.plan.create", map[string]any{"intent": "apply"}, &identity)
+	operator.Must("ainfra_plan_create", map[string]any{"intent": "apply"}, &identity)
 	arguments := approver.Approve(f.project, "deploy", identity.RunID, identity.PlanDigest)
 	arguments["correlationId"] = "ticket-4711"
-	operator.Must("ainfra.deploy.execute", arguments, nil)
+	operator.Must("ainfra_deploy_execute", arguments, nil)
 	if !strings.Contains(f.read(f.evidence(identity.RunID, "authorization-deploy.json")), "ticket-4711") {
 		t.Fatal("the correlation ID was not recorded")
 	}

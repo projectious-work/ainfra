@@ -315,8 +315,8 @@ func TestCatalogIsEnforced(t *testing.T) {
 	if err == nil && !response.IsError {
 		t.Error("the tool accepted a directory")
 	}
-	for name, arguments := range map[string]map[string]any{"ainfra.plan.create": {"intent": "apply"},
-		"ainfra.template.plan": {"operation": "update"}} {
+	for name, arguments := range map[string]map[string]any{"ainfra_plan_create": {"intent": "apply"},
+		"ainfra_template_plan": {"operation": "update"}} {
 		response, err = client.Session.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: arguments})
 		if err != nil {
 			t.Fatal(err)

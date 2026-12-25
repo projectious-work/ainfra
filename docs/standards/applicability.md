@@ -83,7 +83,6 @@ end-user documentation.
 
 | Rule | Gap |
 |---|---|
-| `ANI-054` | **Owner.** Tool names contain dots, such as `ainfra.plan.create`. A change breaks clients and needs a new specification version. |
 | `ANI-055`, `ANI-056` | Descriptions do not say when not to use a tool. The fields `intent`, `operation`, and `topic` do not list their values in the schema. |
 | `ANI-060` | Long operations send no progress notifications. |
 | `ANI-052`, `ANI-068` | There is no corpus of injected instructions and no evaluation with an agent. |

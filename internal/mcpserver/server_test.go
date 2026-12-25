@@ -113,15 +113,15 @@ spec:
 		&mcp.ReadResourceParams{URI: "ainfra://schemas/v1/../go.mod"}); err == nil {
 		t.Fatal("unknown resource URI succeeded")
 	}
-	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.version"})
+	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_version"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	value, ok := result.StructuredContent.(map[string]any)
-	if !ok || value["apiVersion"] != "ainfra.result/v1" || value["tool"] != "ainfra.version" {
+	if !ok || value["apiVersion"] != "ainfra.result/v1" || value["tool"] != "ainfra_version" {
 		t.Fatalf("unexpected structured result: %#v", result.StructuredContent)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.project.inspect"})
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_project_inspect"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ spec:
 	if !ok || !projectOK || project["name"] != "example" || project["root"] != projectRoot {
 		t.Fatalf("unexpected project result: %#v", result.StructuredContent)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.deployment.inspect"})
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_deployment_inspect"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ spec:
 	if result.IsError || !ok || !deploymentOK || deployment["name"] != "example" {
 		t.Fatalf("unexpected deployment contract: %#v", result.StructuredContent)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.template.inspect"})
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_template_inspect"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,19 +148,19 @@ spec:
 	if !result.IsError || !ok || value["ok"] != false || !diagnosticsOK || len(diagnostics) != 1 {
 		t.Fatalf("unexpected typed template inspection failure: %#v", result.StructuredContent)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.status"})
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_status"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	value, ok = result.StructuredContent.(map[string]any)
 	diagnostics, diagnosticsOK = value["diagnostics"].([]any)
 	if !result.IsError || !ok || value["apiVersion"] != "ainfra.result/v1" ||
-		value["tool"] != "ainfra.status" || value["ok"] != false ||
+		value["tool"] != "ainfra_status" || value["ok"] != false ||
 		!diagnosticsOK || len(diagnostics) != 1 {
 		t.Fatalf("unexpected typed status failure: %#v", result)
 	}
 	result, err = session.CallTool(ctx,
-		&mcp.CallToolParams{Name: "ainfra.doctor.deployment"})
+		&mcp.CallToolParams{Name: "ainfra_doctor_deployment"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ spec:
 	if !ok || !doctorOK || doctor["scope"] != "deployment" {
 		t.Fatalf("unexpected deployment doctor result: %#v", result)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.doctor.run"})
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_doctor_run"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ spec:
 	if !result.IsError || !ok || !runDoctorOK || runDoctor["scope"] != "run" {
 		t.Fatalf("unexpected run doctor result: %#v", result)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.doctor.template"})
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_doctor_template"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ spec:
 	if result.IsError || !ok || !templateDoctorOK || templateDoctor["scope"] != "template" {
 		t.Fatalf("unexpected template doctor result: %#v", result)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.doctor.environment"})
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_doctor_environment"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ spec:
 	if inspections.Load() != 4 {
 		t.Fatalf("environment snapshot was recomputed: %d inspections", inspections.Load())
 	}
-	for _, name := range []string{"ainfra.output.read", "ainfra.inventory.read"} {
+	for _, name := range []string{"ainfra_output_read", "ainfra_inventory_read"} {
 		result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: name,
 			Arguments: map[string]any{"runId": "20260816T120000Z-0123456789abcdef0123456789abcdef"}})
 		if err != nil {
@@ -269,7 +269,7 @@ spec:
 	}
 	var createPlan *mcp.Tool
 	for _, tool := range tools.Tools {
-		if tool.Name == "ainfra.plan.create" {
+		if tool.Name == "ainfra_plan_create" {
 			createPlan = tool
 			break
 		}
@@ -281,7 +281,7 @@ spec:
 		t.Fatalf("unexpected plan annotations: %+v", createPlan)
 	}
 	result, err := session.CallTool(ctx,
-		&mcp.CallToolParams{Name: "ainfra.reconciliation.plan"})
+		&mcp.CallToolParams{Name: "ainfra_reconciliation_plan"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,13 +298,13 @@ spec:
 	if _, err := os.Stat(filepath.Join(projectRoot, ".ainfra")); !os.IsNotExist(err) {
 		t.Fatalf("planning tool applied reconciliation: %v", err)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.template.plan",
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_template_plan",
 		Arguments: map[string]any{"operation": "replace"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	structured, ok = result.StructuredContent.(map[string]any)
-	if !result.IsError || !ok || structured["tool"] != "ainfra.template.plan" ||
+	if !result.IsError || !ok || structured["tool"] != "ainfra_template_plan" ||
 		structured["ok"] != false {
 		t.Fatalf("unexpected invalid template plan result: %#v", result)
 	}
@@ -312,23 +312,23 @@ spec:
 		t.Fatalf("template planning published a lock: %v", err)
 	}
 	result, err = session.CallTool(ctx, &mcp.CallToolParams{
-		Name:      "ainfra.template.migration.plan",
+		Name:      "ainfra_template_migration_plan",
 		Arguments: map[string]any{"targetVersion": "v2"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	structured, ok = result.StructuredContent.(map[string]any)
-	if !result.IsError || !ok || structured["tool"] != "ainfra.template.migration.plan" ||
+	if !result.IsError || !ok || structured["tool"] != "ainfra_template_migration_plan" ||
 		structured["ok"] != false {
 		t.Fatalf("unexpected migration plan failure: %#v", result)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.plan.create",
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_plan_create",
 		Arguments: map[string]any{"intent": "invalid"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	structured, ok = result.StructuredContent.(map[string]any)
-	if !result.IsError || !ok || structured["tool"] != "ainfra.plan.create" ||
+	if !result.IsError || !ok || structured["tool"] != "ainfra_plan_create" ||
 		structured["ok"] != false {
 		t.Fatalf("unexpected invalid plan result: %#v", result)
 	}
@@ -388,23 +388,23 @@ spec:
 	foundApply, foundConfigure, foundDeploy, foundReconcile, foundTemplate :=
 		false, false, false, false, false
 	for _, tool := range tools.Tools {
-		if tool.Name == "ainfra.apply.execute" {
+		if tool.Name == "ainfra_apply_execute" {
 			foundApply = tool.Annotations != nil && !tool.Annotations.ReadOnlyHint &&
 				tool.Annotations.DestructiveHint != nil && *tool.Annotations.DestructiveHint
 		}
-		if tool.Name == "ainfra.reconciliation.execute" {
+		if tool.Name == "ainfra_reconciliation_execute" {
 			foundReconcile = tool.Annotations != nil && !tool.Annotations.ReadOnlyHint &&
 				tool.Annotations.DestructiveHint != nil && *tool.Annotations.DestructiveHint
 		}
-		if tool.Name == "ainfra.configure.execute" {
+		if tool.Name == "ainfra_configure_execute" {
 			foundConfigure = tool.Annotations != nil && !tool.Annotations.ReadOnlyHint &&
 				tool.Annotations.DestructiveHint != nil && *tool.Annotations.DestructiveHint
 		}
-		if tool.Name == "ainfra.deploy.execute" {
+		if tool.Name == "ainfra_deploy_execute" {
 			foundDeploy = tool.Annotations != nil && !tool.Annotations.ReadOnlyHint &&
 				tool.Annotations.DestructiveHint != nil && *tool.Annotations.DestructiveHint
 		}
-		if tool.Name == "ainfra.template.write" {
+		if tool.Name == "ainfra_template_write" {
 			foundTemplate = tool.Annotations != nil && !tool.Annotations.ReadOnlyHint &&
 				tool.Annotations.DestructiveHint != nil && *tool.Annotations.DestructiveHint
 		}
@@ -414,7 +414,7 @@ spec:
 		t.Fatalf("deployment registry: %+v", tools.Tools)
 	}
 	result, err := clientConnection.CallTool(context.Background(), &mcp.CallToolParams{
-		Name: "ainfra.apply.execute", Arguments: map[string]any{
+		Name: "ainfra_apply_execute", Arguments: map[string]any{
 			"planId": "20260816T120000Z-0123456789abcdef", "caller": "agent-1",
 			"approval": "conversational-claim"}})
 	if err != nil {
@@ -424,28 +424,28 @@ spec:
 		t.Fatalf("apply without independently verified plan succeeded: %#v", result)
 	}
 	result, err = clientConnection.CallTool(context.Background(), &mcp.CallToolParams{
-		Name: "ainfra.configure.execute", Arguments: map[string]any{
+		Name: "ainfra_configure_execute", Arguments: map[string]any{
 			"planId": "20260816T120000Z-0123456789abcdef", "caller": "agent-1",
 			"approval": "conversational-claim"}})
 	if err != nil || !result.IsError {
 		t.Fatalf("configure without independent approval: result=%#v err=%v", result, err)
 	}
 	result, err = clientConnection.CallTool(context.Background(), &mcp.CallToolParams{
-		Name: "ainfra.deploy.execute", Arguments: map[string]any{
+		Name: "ainfra_deploy_execute", Arguments: map[string]any{
 			"planId": "20260816T120000Z-0123456789abcdef", "caller": "agent-1",
 			"approval": "conversational-claim"}})
 	if err != nil || !result.IsError {
 		t.Fatalf("deploy without independent approval: result=%#v err=%v", result, err)
 	}
 	result, err = clientConnection.CallTool(context.Background(), &mcp.CallToolParams{
-		Name: "ainfra.template.write", Arguments: map[string]any{
+		Name: "ainfra_template_write", Arguments: map[string]any{
 			"operation": "lock", "planId": "template-unreviewed", "caller": "agent-1",
 			"approval": "conversational-claim"}})
 	if err != nil || !result.IsError {
 		t.Fatalf("template write without reviewed approval: result=%#v err=%v", result, err)
 	}
 	result, err = clientConnection.CallTool(context.Background(), &mcp.CallToolParams{
-		Name: "ainfra.reconciliation.execute", Arguments: map[string]any{
+		Name: "ainfra_reconciliation_execute", Arguments: map[string]any{
 			"planId": "reconcile-unreviewed", "caller": "agent-1",
 			"approval": "conversational-claim"}})
 	if err != nil || !result.IsError {

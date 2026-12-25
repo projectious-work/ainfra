@@ -363,7 +363,7 @@ func TestMCPKeepsTheApprovalWhenTheSourceFails(t *testing.T) {
 	plan := func(intent string) mcptest.Identity {
 		t.Helper()
 		var identity mcptest.Identity
-		client.Must("ainfra.plan.create", map[string]any{"intent": intent}, &identity)
+		client.Must("ainfra_plan_create", map[string]any{"intent": intent}, &identity)
 		return identity
 	}
 	fail := func(fail bool) {
@@ -381,14 +381,14 @@ func TestMCPKeepsTheApprovalWhenTheSourceFails(t *testing.T) {
 		approved := approver.Approve(f.project, operation, identity.RunID, identity.PlanDigest)
 		f.forget()
 		fail(true)
-		if contents := call("ainfra."+operation+".execute", approved); !strings.Contains(contents, "AINFRA-E6005") {
+		if contents := call("ainfra_"+operation+"_execute", approved); !strings.Contains(contents, "AINFRA-E6005") {
 			t.Errorf("%s: %s", operation, contents)
 		}
 		if f.engines() != "" {
 			t.Errorf("%s started engines: %s", operation, f.engines())
 		}
 		fail(false)
-		if contents := call("ainfra."+operation+".execute", approved); !strings.Contains(contents, `"ok":true`) {
+		if contents := call("ainfra_"+operation+"_execute", approved); !strings.Contains(contents, `"ok":true`) {
 			t.Errorf("%s with the same approval: %s", operation, contents)
 		}
 	}
@@ -400,11 +400,11 @@ func TestMCPKeepsTheApprovalWhenTheSourceFails(t *testing.T) {
 	f.returns(versionTwo)
 	deployed := plan("apply")
 	execute("deploy", deployed)
-	if contents := call("ainfra.target.export", map[string]any{"runId": deployed.RunID}); !strings.Contains(contents, `"address":"10.0.0.2"`) {
+	if contents := call("ainfra_target_export", map[string]any{"runId": deployed.RunID}); !strings.Contains(contents, `"address":"10.0.0.2"`) {
 		t.Errorf("target export: %s", contents)
 	}
 	execute("destroy", plan("destroy"))
-	call("ainfra.deployment.inspect", map[string]any{})
+	call("ainfra_deployment_inspect", map[string]any{})
 
 	resource, err := client.Session.ReadResource(ctx, &mcp.ReadResourceParams{URI: "ainfra://credentials/v1"})
 	if err != nil {

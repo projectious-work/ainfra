@@ -369,7 +369,8 @@ groups:
           Teardown reports provider resources created from inside the cluster
           before servers are destroyed. ainfra neither hosts Git nor
           reconciles workloads.
-        status: idea
+        status: in_progress
+        specs: [gitops-bootstrap@v1]
         dependencies: ["12"]
       - id: "28"
         kind: phase

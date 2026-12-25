@@ -230,16 +230,16 @@ spec:
 		!strings.Contains(schema.Contents[0].Text, `"$schema"`) {
 		t.Fatalf("unexpected schema resource: %+v", schema)
 	}
-	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.version"})
+	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_version"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	structured, ok := result.StructuredContent.(map[string]any)
 	if !ok || structured["apiVersion"] != "ainfra.result/v1" ||
-		structured["tool"] != "ainfra.version" {
+		structured["tool"] != "ainfra_version" {
 		t.Fatalf("unexpected structured result: %#v", result.StructuredContent)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.project.inspect"})
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_project_inspect"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +248,7 @@ spec:
 	if !ok || !projectOK || project["name"] != "mcp-test" || project["root"] != projectRoot {
 		t.Fatalf("unexpected project result: %#v", result.StructuredContent)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.deployment.inspect"})
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_deployment_inspect"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +257,7 @@ spec:
 	if result.IsError || !ok || !deploymentOK || deployment["name"] != "mcp-test" {
 		t.Fatalf("unexpected deployment contract: %#v", result.StructuredContent)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.template.inspect"})
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_template_inspect"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +267,7 @@ spec:
 		!templateDiagnosticsOK || len(templateDiagnostics) != 1 {
 		t.Fatalf("unexpected typed template inspection failure: %#v", result.StructuredContent)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.status"})
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_status"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ spec:
 		t.Fatalf("unexpected recovery result: %#v", runs[0])
 	}
 	result, err = session.CallTool(ctx,
-		&mcp.CallToolParams{Name: "ainfra.doctor.deployment"})
+		&mcp.CallToolParams{Name: "ainfra_doctor_deployment"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -302,12 +302,12 @@ spec:
 		t.Fatalf("unexpected deployment diagnostic: %#v", diagnostics[0])
 	}
 	unexpected, unexpectedErr := session.CallTool(ctx, &mcp.CallToolParams{
-		Name: "ainfra.doctor.deployment", Arguments: map[string]any{"reconcile": true},
+		Name: "ainfra_doctor_deployment", Arguments: map[string]any{"reconcile": true},
 	})
 	if unexpectedErr == nil && !unexpected.IsError {
 		t.Fatalf("doctor reconciliation input succeeded: %#v", unexpected)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.doctor.run"})
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_doctor_run"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,12 +318,12 @@ spec:
 		t.Fatalf("unexpected run doctor result: %#v", result)
 	}
 	unexpected, unexpectedErr = session.CallTool(ctx, &mcp.CallToolParams{
-		Name: "ainfra.doctor.run", Arguments: map[string]any{"runId": runID},
+		Name: "ainfra_doctor_run", Arguments: map[string]any{"runId": runID},
 	})
 	if unexpectedErr == nil && !unexpected.IsError {
 		t.Fatalf("run doctor override input succeeded: %#v", unexpected)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.doctor.template"})
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_doctor_template"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -335,12 +335,12 @@ spec:
 		t.Fatalf("unexpected template doctor result: %#v", result)
 	}
 	unexpected, unexpectedErr = session.CallTool(ctx, &mcp.CallToolParams{
-		Name: "ainfra.doctor.template", Arguments: map[string]any{"path": "/tmp/other"},
+		Name: "ainfra_doctor_template", Arguments: map[string]any{"path": "/tmp/other"},
 	})
 	if unexpectedErr == nil && !unexpected.IsError {
 		t.Fatalf("template doctor path override succeeded: %#v", unexpected)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.doctor.environment"})
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_doctor_environment"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,12 +350,12 @@ spec:
 		t.Fatalf("unexpected environment doctor result: %#v", result)
 	}
 	unexpected, unexpectedErr = session.CallTool(ctx, &mcp.CallToolParams{
-		Name: "ainfra.doctor.environment", Arguments: map[string]any{"config": "/tmp/other"},
+		Name: "ainfra_doctor_environment", Arguments: map[string]any{"config": "/tmp/other"},
 	})
 	if unexpectedErr == nil && !unexpected.IsError {
 		t.Fatalf("environment doctor config override succeeded: %#v", unexpected)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.output.read",
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_output_read",
 		Arguments: map[string]any{"runId": runID}})
 	if err != nil {
 		t.Fatal(err)
@@ -368,7 +368,7 @@ spec:
 		retainedOutput["runId"] != runID || hosts["node"] == nil {
 		t.Fatalf("unexpected retained output result: %#v", result)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.inventory.read",
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_inventory_read",
 		Arguments: map[string]any{"runId": runID}})
 	if err != nil {
 		t.Fatal(err)
@@ -381,22 +381,22 @@ spec:
 		t.Fatalf("unexpected retained inventory result: %#v", result)
 	}
 	unexpected, unexpectedErr = session.CallTool(ctx, &mcp.CallToolParams{
-		Name: "ainfra.output.read", Arguments: map[string]any{"runId": runID, "path": "/tmp/other"},
+		Name: "ainfra_output_read", Arguments: map[string]any{"runId": runID, "path": "/tmp/other"},
 	})
 	if unexpectedErr == nil && !unexpected.IsError {
 		t.Fatalf("retained output path override succeeded: %#v", unexpected)
 	}
-	if _, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.apply"}); err == nil {
+	if _, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_apply"}); err == nil {
 		t.Fatal("undisclosed mutation tool call succeeded")
 	}
 	if _, err := session.CallTool(ctx,
-		&mcp.CallToolParams{Name: "ainfra.reconciliation.plan"}); err == nil {
+		&mcp.CallToolParams{Name: "ainfra_reconciliation_plan"}); err == nil {
 		t.Fatal("undisclosed planning tool call succeeded")
 	}
 	concurrent := make(chan error, 32)
 	for range 32 {
 		go func() {
-			response, callErr := session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.version"})
+			response, callErr := session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_version"})
 			if callErr == nil && response.IsError {
 				callErr = errors.New("version returned an error result")
 			}
@@ -431,7 +431,7 @@ spec:
 		if event.Message == "request started" {
 			requestIDs[event.RequestID] = true
 		}
-		if event.Command == "ainfra.output.read" && event.RunID == runID &&
+		if event.Command == "ainfra_output_read" && event.RunID == runID &&
 			event.Deployment == "mcp-test" {
 			foundBoundRun = true
 		}
@@ -520,7 +520,7 @@ spec:
 	if err != nil {
 		t.Fatalf("connect: %v, stderr: %s", err, stderr.String())
 	}
-	if _, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.version"}); err != nil {
+	if _, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_version"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := session.Close(); err != nil {
@@ -564,7 +564,7 @@ spec:
 		t.Fatalf("planning registry: %+v", tools.Tools)
 	}
 	result, err := session.CallTool(ctx,
-		&mcp.CallToolParams{Name: "ainfra.reconciliation.plan"})
+		&mcp.CallToolParams{Name: "ainfra_reconciliation_plan"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -577,7 +577,7 @@ spec:
 	if _, err := os.Stat(filepath.Join(projectRoot, ".ainfra")); !os.IsNotExist(err) {
 		t.Fatalf("planning capability applied a repair: %v", err)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.plan.create",
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_plan_create",
 		Arguments: map[string]any{"intent": "invalid"}})
 	if err != nil || !result.IsError {
 		t.Fatalf("invalid plan intent result=%#v err=%v", result, err)
@@ -660,17 +660,17 @@ spec:
 		t.Fatalf("deployment registry: %+v", tools.Tools)
 	}
 	for _, tool := range tools.Tools {
-		if tool.Name == "ainfra.destroy.execute" {
+		if tool.Name == "ainfra_destroy_execute" {
 			t.Fatal("destroy tool disclosed without destruction capability")
 		}
 	}
 	if result, callErr := session.CallTool(ctx, &mcp.CallToolParams{
-		Name: "ainfra.destroy.execute", Arguments: map[string]any{"planId": runID,
+		Name: "ainfra_destroy_execute", Arguments: map[string]any{"planId": runID,
 			"caller": "agent-1", "approval": "approval-canary-secret"},
 	}); callErr == nil && !result.IsError {
 		t.Fatalf("destroy without capability result=%#v err=%v", result, callErr)
 	}
-	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.apply.execute",
+	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_apply_execute",
 		Arguments: map[string]any{"planId": runID, "caller": "agent-1",
 			"approval": "approval-canary-secret"}})
 	if err != nil || !result.IsError {
@@ -679,7 +679,7 @@ spec:
 	if _, err := os.Stat(filepath.Join(runRoot, "authorization.json")); !os.IsNotExist(err) {
 		t.Fatalf("unverified authorization retained evidence: %v", err)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.configure.execute",
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_configure_execute",
 		Arguments: map[string]any{"planId": runID, "caller": "agent-1",
 			"approval": "approval-canary-secret"}})
 	if err != nil || !result.IsError {
@@ -688,7 +688,7 @@ spec:
 	if _, err := os.Stat(filepath.Join(runRoot, "authorization-configure.json")); !os.IsNotExist(err) {
 		t.Fatalf("unverified configure retained evidence: %v", err)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.deploy.execute",
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_deploy_execute",
 		Arguments: map[string]any{"planId": runID, "caller": "agent-1",
 			"approval": "approval-canary-secret"}})
 	if err != nil || !result.IsError {
@@ -697,7 +697,7 @@ spec:
 	if _, err := os.Stat(filepath.Join(runRoot, "authorization-deploy.json")); !os.IsNotExist(err) {
 		t.Fatalf("unverified deploy retained evidence: %v", err)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.template.write",
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_template_write",
 		Arguments: map[string]any{"operation": "lock", "planId": "template-unreviewed",
 			"caller": "agent-1", "approval": "approval-canary-secret"}})
 	if err != nil || !result.IsError {
@@ -706,7 +706,7 @@ spec:
 	if _, err := os.Stat(filepath.Join(projectRoot, "ainfra.lock")); !os.IsNotExist(err) {
 		t.Fatalf("unreviewed template write published lock: %v", err)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.reconciliation.execute",
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_reconciliation_execute",
 		Arguments: map[string]any{"planId": "reconcile-unreviewed", "caller": "agent-1",
 			"approval": "approval-canary-secret"}})
 	if err != nil || !result.IsError {
@@ -770,7 +770,7 @@ func TestMCPStdioDeploymentCapabilityAcceptsTrustedSignedApproval(t *testing.T) 
 	foundDestroy := false
 	if err == nil {
 		for _, tool := range tools.Tools {
-			if tool.Name == "ainfra.destroy.execute" && tool.Annotations != nil &&
+			if tool.Name == "ainfra_destroy_execute" && tool.Annotations != nil &&
 				tool.Annotations.DestructiveHint != nil && *tool.Annotations.DestructiveHint {
 				foundDestroy = true
 			}
@@ -779,13 +779,13 @@ func TestMCPStdioDeploymentCapabilityAcceptsTrustedSignedApproval(t *testing.T) 
 	if err != nil || len(tools.Tools) != 22 || !foundDestroy {
 		t.Fatalf("destruction registry=%+v err=%v", tools, err)
 	}
-	refused, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.destroy.execute",
+	refused, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_destroy_execute",
 		Arguments: map[string]any{"planId": runID, "caller": "agent-1",
 			"approval": string(approvalBytes)}})
 	if err != nil || !refused.IsError {
 		t.Fatalf("apply plan destruction result=%#v err=%v", refused, err)
 	}
-	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.apply.execute",
+	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_apply_execute",
 		Arguments: map[string]any{"planId": runID, "caller": "agent-1",
 			"approval": string(approvalBytes)}})
 	if err != nil || !result.IsError {
@@ -811,7 +811,7 @@ func TestMCPStdioDeploymentCapabilityAcceptsTrustedSignedApproval(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.configure.execute",
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_configure_execute",
 		Arguments: map[string]any{"planId": runID, "caller": "agent-1",
 			"approval": string(approvalBytes)}})
 	if err != nil || !result.IsError {
@@ -836,7 +836,7 @@ func TestMCPStdioDeploymentCapabilityAcceptsTrustedSignedApproval(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.deploy.execute",
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_deploy_execute",
 		Arguments: map[string]any{"planId": runID, "caller": "agent-1",
 			"approval": string(approvalBytes)}})
 	if err != nil || !result.IsError {
@@ -914,7 +914,7 @@ func TestMCPStdioRejectsMismatchedSignedApprovalsBeforeChildInvocation(t *testin
 			if err != nil {
 				t.Fatalf("connect: %v, stderr: %s", err, stderr.String())
 			}
-			result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.apply.execute",
+			result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_apply_execute",
 				Arguments: map[string]any{"planId": runID, "caller": "agent-1",
 					"approval": approval}})
 			if err != nil || !result.IsError {

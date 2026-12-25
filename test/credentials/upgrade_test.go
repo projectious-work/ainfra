@@ -218,7 +218,7 @@ func TestUpgradeThroughMCP(t *testing.T) {
 	command := f.upgrade(f.ok("template", "update", "--preview"))
 	before := f.snapshot()
 	client, ctx := f.serve("planning")
-	refused, err := client.Session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.template.plan",
+	refused, err := client.Session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_template_plan",
 		Arguments: map[string]any{"operation": "update", "bind": "api=main"}})
 	if err == nil && !refused.IsError {
 		t.Error("an MCP client can request a binding")
@@ -227,7 +227,7 @@ func TestUpgradeThroughMCP(t *testing.T) {
 		PlanDigest string                 `json:"planDigest"`
 		Upgrade    output.TemplateUpgrade `json:"upgrade"`
 	}
-	if !client.Call("ainfra.template.plan", map[string]any{"operation": "update"}, &plan) {
+	if !client.Call("ainfra_template_plan", map[string]any{"operation": "update"}, &plan) {
 		t.Fatal("the plan was refused")
 	}
 	got, _ := json.Marshal(plan.Upgrade.Findings)
@@ -241,14 +241,14 @@ func TestUpgradeThroughMCP(t *testing.T) {
 	f.requireUnchanged(before)
 
 	f.ok("template", "update", "--bind", "api=main")
-	if !client.Call("ainfra.template.plan", map[string]any{"operation": "update"}, &plan) || !plan.Upgrade.Ready {
+	if !client.Call("ainfra_template_plan", map[string]any{"operation": "update"}, &plan) || !plan.Upgrade.Ready {
 		t.Errorf("the session does not see the new binding: %+v", plan.Upgrade)
 	}
 	if err := os.Remove(filepath.Join(f.template, "docs/variables.md")); err != nil {
 		t.Fatal(err)
 	}
 	for tool, arguments := range map[string]map[string]any{
-		"ainfra.template.plan": {"operation": "update"}, "ainfra.template.migration.plan": {"targetVersion": "v1"},
+		"ainfra_template_plan": {"operation": "update"}, "ainfra_template_migration_plan": {"targetVersion": "v1"},
 	} {
 		response, err := client.Session.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: arguments})
 		if err != nil {
