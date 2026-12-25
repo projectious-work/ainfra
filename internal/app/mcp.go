@@ -525,7 +525,7 @@ func (session MCPServeSession) templateLockPlan(ctx context.Context,
 			errors.New("template operation must be lock or update")
 	}
 	options := session.templateOptions
-	options.CacheDirectory = session.cacheRoot
+	options.CacheDirectory, options.settings = session.cacheRoot, session.settings
 	// The source stays fixed for the session, but the operator can enter a
 	// missing binding in the meantime.
 	deployment := session.project
@@ -534,7 +534,6 @@ func (session MCPServeSession) templateLockPlan(ctx context.Context,
 		return MCPTemplatePlan{}, lockfile.Document{}, session.withoutPaths(err)
 	}
 	deployment.CredentialBindings = current.CredentialBindings
-	options.profiles = knownProfiles(session.settings.Credentials)
 	candidate, document, upgrade, err := planTemplateLockMutation(ctx, deployment, options, allowUpdate)
 	if err != nil {
 		return MCPTemplatePlan{}, lockfile.Document{}, session.withoutPaths(err)
@@ -646,6 +645,9 @@ func (session MCPServeSession) ConfigureAuthorized(ctx context.Context,
 	now := session.now
 	if now == nil {
 		now = time.Now
+	}
+	if _, err := requireListedLock(session.project, session.settings, session.planOptions.Now); err != nil {
+		return MCPExecutionResult{}, err
 	}
 	recorded := false
 	execution, err := configureForDeployment(ctx, session.project, session.settings,

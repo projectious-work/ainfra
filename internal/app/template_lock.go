@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/projectious-work/ainfra/internal/config"
-	"github.com/projectious-work/ainfra/internal/credential"
 	lockfile "github.com/projectious-work/ainfra/internal/lock"
 	"github.com/projectious-work/ainfra/internal/output"
 	"github.com/projectious-work/ainfra/internal/project"
@@ -43,8 +42,8 @@ type TemplateLockOptions struct {
 	RunDirectory     string
 	GitPath          string
 	AcquireGit       func(context.Context, source.Reference, string, string) (source.GitAcquisition, error)
-	// profiles are the credential profiles of the resolved configuration.
-	profiles map[string]credential.Profile
+	// settings is the resolved configuration with the template catalog.
+	settings config.Settings
 }
 
 // TemplateLock resolves, validates, materializes, and locks one local source.
@@ -108,6 +107,9 @@ func planTemplateLockMutation(ctx context.Context, deployment project.Deployment
 	now := time.Now
 	if options.Now != nil {
 		now = options.Now
+	}
+	if err := requireListed(deployment, options.settings, materialized.Digest, now); err != nil {
+		return output.Template{}, lockfile.Document{}, nil, err
 	}
 	document := lockfile.New(lockfile.Template{
 		Source: reference.Display, RequestedRef: reference.RequestedRef,
@@ -268,6 +270,6 @@ func resolveTemplateConfiguration(
 	}
 	options.CacheDirectory = effective.Settings.Paths.Cache
 	options.GitPath = effective.Settings.Executables.Git
-	options.profiles = knownProfiles(effective.Settings.Credentials)
+	options.settings = effective.Settings
 	return options, nil
 }

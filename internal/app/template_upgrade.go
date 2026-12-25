@@ -147,7 +147,7 @@ func compareTemplates(deployment project.Deployment, existing, document lockfile
 	upgrade.To.Name = candidate.Name
 	comparison := migration.Comparison{LockedVersion: existing.Template.Version, Candidate: candidate,
 		SameContent: existing.Template.Digest == document.Template.Digest,
-		Bindings:    deployment.CredentialBindings, Profiles: options.profiles}
+		Bindings:    deployment.CredentialBindings, Profiles: knownProfiles(options.settings.Credentials)}
 	if locked, err := lockedTemplate(options.CacheDirectory, existing.Template.Digest); err == nil {
 		upgrade.Comparison, upgrade.From.Name = "complete", locked.Name
 		comparison.Locked = &locked
