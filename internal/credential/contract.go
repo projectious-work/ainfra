@@ -536,6 +536,9 @@ func PlanPhases(destroy, hasInventory bool) []string {
 	return phases
 }
 
+// minimumValue is the least length of a credential in bytes.
+const minimumValue = 8
+
 // checkValue applies the value rules and returns the text to deliver.
 func checkValue(value string, delivery Delivery) (string, error) {
 	if strings.ContainsRune(value, 0) {
@@ -549,7 +552,7 @@ func checkValue(value string, delivery Delivery) (string, error) {
 			return "", errors.New("the value contains a line break and cannot be delivered in a variable")
 		}
 	}
-	if len(value) < 8 || len(value) > 64<<10 {
+	if len(value) < minimumValue || len(value) > 64<<10 {
 		return "", errors.New("the value must have between 8 bytes and 64 KiB")
 	}
 	return value, nil

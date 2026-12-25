@@ -93,10 +93,15 @@ func AcquireGit(ctx context.Context, reference Reference, options GitOptions) (G
 			Executable: options.Executable.Path(), Arguments: displayArguments,
 			WorkingRoot: staging, WorkingDir: ".",
 		})
+		// A nil *bytes.Buffer in the interface would not count as absent.
+		var streams childexec.IOPolicy
+		if stdout != nil {
+			streams.Stdout = stdout
+		}
 		result, runErr := run(ctx, childexec.Request{
 			Executable: options.Executable, Args: arguments,
 			WorkingRoot: staging, WorkingDir: ".", Environment: options.Environment,
-			IO:              childexec.IOPolicy{Stdout: stdout},
+			IO:              streams,
 			SensitiveValues: []string{reference.Repository},
 		})
 		if runErr != nil {

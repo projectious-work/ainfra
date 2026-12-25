@@ -9,6 +9,9 @@ tailwind_bin="$docs_dir/node_modules/.bin/tailwindcss"
   exit 1
 }
 
+# Tailwind resolves its packages from the working directory.
+cd "$docs_dir"
+
 build_site() {
   PATH="$docs_dir/node_modules/.bin:$PATH" hugo \
     --source "$docs_dir" \
