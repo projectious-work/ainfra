@@ -45,7 +45,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - Added `ainfra template update --preview`, which shows before an update what a
   newer template changes and what the deployment still needs. The update and the
-  MCP tool `ainfra.template.plan` report the same.
+  MCP tool `ainfra_template_plan` report the same.
 - Added `--bind SLOT=PROFILE` to `ainfra template update`. It enters a missing
   credential binding into `ainfra.yaml` and changes nothing else.
 - Added the command `ainfra template migrate`, which the help already named. It

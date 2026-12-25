@@ -125,12 +125,12 @@ introduced these three, and `target-handover@v1` the result version 2.
 
 ## MCP
 
-- **TUP-050:** `ainfra.template.plan` with the operation `update` MUST return
+- **TUP-050:** `ainfra_template_plan` with the operation `update` MUST return
   `upgrade`, without paths of the host. `planId` and `planDigest` MUST NOT
   depend on it, because the approval covers only the change of the lock. Bindings
   MUST be read again for each plan. A refusal of this tool or of
-  `ainfra.template.migration.plan` MUST NOT contain a path of the host either.
-- **TUP-051:** `ainfra.template.migration.plan` MUST return the same findings as
+  `ainfra_template_migration_plan` MUST NOT contain a path of the host either.
+- **TUP-051:** `ainfra_template_migration_plan` MUST return the same findings as
   the command line in `plan.findings`. Its refusals keep the code
   `AINFRA-E3002`.
 

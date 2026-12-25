@@ -21,13 +21,13 @@ result_command = "template.migrate"
 schema = "schemas/machine-output.schema.json"
 
 [[mcp_tool]]
-name = "ainfra.template.plan"
+name = "ainfra_template_plan"
 capability = "planning"
 approval = false
 added_result = ["upgrade"]
 
 [[mcp_tool]]
-name = "ainfra.template.migration.plan"
+name = "ainfra_template_migration_plan"
 capability = "planning"
 approval = false
 added_result = ["plan.findings"]

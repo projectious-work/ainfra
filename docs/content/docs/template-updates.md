@@ -76,7 +76,7 @@ spec:
     hcloud-api: hetzner-operator
 ```
 
-An agent sees the same findings through `ainfra.template.plan`, but it cannot
+An agent sees the same findings through `ainfra_template_plan`, but it cannot
 request a binding there. The operator decides which credential a template gets.
 
 ## For template authors
