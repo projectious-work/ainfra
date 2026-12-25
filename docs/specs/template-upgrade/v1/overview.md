@@ -21,7 +21,7 @@ missing binding.
 4. `--bind hcloud-api=hetzner-operator` enters a missing binding.
 5. `ainfra template update` updates the lock and repeats the findings.
 
-`ainfra template migrate`, which `ainfra@v1` describes and which was missing on
+`ainfra template migrate`, which `ainfra@v2` describes and which was missing on
 the command line, reports for template authors which newer parts of the
 contract a template does not use yet.
 
@@ -33,7 +33,7 @@ contract a template does not use yet.
 2. **ainfra may edit `ainfra.yaml`, but only for `--bind`.** It only adds
    lines and never changes or removes a binding. The alternative is to
    print the lines for the operator to copy.
-3. **Changes to input variables come from `docs/variables.md`.** `ainfra@v1`
+3. **Changes to input variables come from `docs/variables.md`.** `ainfra@v2`
    requires this table in every template. ainfra does not read OpenTofu code and
    does not see whether the deployment sets a variable.
 4. **Nothing is deprecated yet.** Result version 1 and templates without

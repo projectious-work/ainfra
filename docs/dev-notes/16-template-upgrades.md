@@ -1,6 +1,6 @@
 # Phase 16: Compatibility and migration experience
 
-Status: in progress. Baseline: `ainfra@v1` and the draft `template-upgrade@v1`.
+Status: in progress. Baseline: `ainfra@v2` and the draft `template-upgrade@v1`.
 The draft needs the approval of the owner before it is frozen.
 
 | Requirement | Evidence |

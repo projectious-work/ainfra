@@ -172,4 +172,4 @@ a profile.
 | Elevation of privilege | An agent connects a slot to a stronger credential | `TUP-031`, `TUP-036` |
 
 Not applicable: tenant boundaries, passwords for test access (`SDC-005`), and
-cryptography beyond the SHA-256 digests of `ainfra@v1`.
+cryptography beyond the SHA-256 digests of `ainfra@v2`.
