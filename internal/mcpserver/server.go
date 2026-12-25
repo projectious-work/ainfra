@@ -749,7 +749,7 @@ func contractCatalog() string {
 			{Name: "documentation", URI: "https://projectious-work.github.io/ainfra/docs/"},
 			{Name: "roadmap", URI: "https://projectious-work.github.io/ainfra/docs/roadmap/"},
 			{Name: "v1 specification", URI: "https://github.com/projectious-work/ainfra/tree/main/docs/specs/ainfra/v1"},
-			{Name: "deployment credentials specification", URI: "https://github.com/projectious-work/ainfra/tree/main/docs/specs/deployment-credentials/v1"},
+			{Name: "deployment credentials specification", URI: "https://github.com/projectious-work/ainfra/tree/main/docs/specs/deployment-credentials/v2"},
 		},
 	}
 	contents, err := json.Marshal(value)

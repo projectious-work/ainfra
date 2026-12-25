@@ -32,6 +32,14 @@ FEATURE_INVALID = [
     ("ainfra", f"{FEATURE}/fixtures/invalid/deployment-*.yaml"),
     ("template-manifest", f"{FEATURE}/fixtures/invalid/template-*.yaml"),
 ]
+# The latest version replaces the schemas of every feature before it.
+EXTENDED = "docs/specs/deployment-credentials/v2"
+EXTENDED_VALID = [
+    (name, [pattern.replace(FEATURE, EXTENDED) for pattern in patterns])
+    for name, patterns in FEATURE_VALID
+]
+EXTENDED_INVALID = [(name, pattern.replace(FEATURE, EXTENDED))
+                    for name, pattern in FEATURE_INVALID]
 HANDOVER = "docs/specs/target-handover/v1"
 HANDOVER_VALID = [
     ("config", [f"{HANDOVER}/examples/config.yaml"]),
@@ -156,11 +164,11 @@ def main():
     expect(0, "embedded metaschema", "--check-metaschema",
            *expand([f"{EMBEDDED}/*.json"]))
     for name, patterns in (VALID + FEATURE_VALID + HANDOVER_VALID
-                           + POLICY_VALID):
+                           + POLICY_VALID + EXTENDED_VALID):
         expect(0, f"embedded {name}", "--schemafile",
                f"{EMBEDDED}/{name}.schema.json", *expand(patterns))
     for name, pattern in (INVALID + FEATURE_INVALID + HANDOVER_INVALID
-                          + POLICY_INVALID):
+                          + POLICY_INVALID + EXTENDED_INVALID):
         for fixture in expand([pattern]):
             expect(1, f"must be rejected: {fixture}", "--schemafile",
                    f"{EMBEDDED}/{name}.schema.json", fixture)
@@ -170,9 +178,10 @@ def main():
                  for p in expand([f"{SCHEMAS}/*.json",
                                   f"{FEATURE}/schemas/*.json"])
                  + expand([f"{HANDOVER}/schemas/*.json"])
-                 + expand([f"{POLICY}/schemas/*.json"])}
+                 + expand([f"{POLICY}/schemas/*.json"])
+                 + expand([f"{EXTENDED}/schemas/*.json"])}
     published["credential-capabilities.json"] = (
-        ROOT / FEATURE / "examples/credential-capabilities.json").read_bytes()
+        ROOT / EXTENDED / "examples/credential-capabilities.json").read_bytes()
     embedded = {Path(p).name: (ROOT / p).read_bytes()
                 for p in expand([f"{EMBEDDED}/*.json",
                                  "internal/contracts/*.json"])}
