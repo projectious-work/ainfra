@@ -8,8 +8,6 @@ ainfra records every run in its private run storage. An *evidence export*
 contains the facts that an auditor or a supporter needs, and leaves the
 sensitive rest where it is.
 
-> The contract of this feature is a draft. Files and codes can still change.
-
 ## Export
 
 ```sh

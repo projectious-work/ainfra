@@ -20,7 +20,7 @@ import (
 	"github.com/projectious-work/ainfra/test/mcptest"
 )
 
-// These tests run the acceptance journeys of the draft evidence-export@v1
+// These tests run the acceptance journeys of evidence-export@v1
 // with the stand-ins of this package.
 
 const (

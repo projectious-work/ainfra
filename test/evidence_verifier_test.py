@@ -1,6 +1,6 @@
 """Verify evidence exports without ainfra.
 
-`verify` is a complete recipient of the draft evidence-export@v1. It shares no
+`verify` is a complete recipient of evidence-export@v1. It shares no
 code with ainfra. The test compares its decisions with every case of the
 specification.
 """

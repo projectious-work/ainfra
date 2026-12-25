@@ -1,9 +1,7 @@
 # Phase 18: Operational evidence export
 
-Status: draft. Baseline: `ainfra@v2` and the draft `evidence-export@v1`.
-The owner has not approved the specification yet. `RMP-017` allows
-`in_progress` in `roadmap.yaml` only after the freeze, so the item stays `idea`
-until then.
+Status: in progress. Baseline: `ainfra@v2` and `evidence-export@v1`, which the
+owner approved on 2026-12-25, with the names of caller and issuer.
 
 | Requirement | Evidence |
 |---|---|
@@ -21,8 +19,9 @@ until then.
 
 ## 2026-12-25 Decisions
 
-- Envelope, policy, signing key, and the handling of export directories are
-  shared with the target handover. Only the codes differ.
+- Policy and signing key are shared with the target handover, envelope and
+  export directories also with the template catalog. Only the codes differ.
+- Decisions of policy checks (phase 21) are not part of an export yet.
 - The export reads runs without the checks that authorize an operation. An
   audit must also describe runs that ainfra would refuse to continue.
 - Documents with a member `null` are refused, also in a target handover. The

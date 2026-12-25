@@ -1,5 +1,5 @@
 // Package evidenceexport describes, signs, and verifies what ainfra recorded
-// about the runs of a deployment. It implements the draft evidence-export@v1.
+// about the runs of a deployment. It implements evidence-export@v1.
 package evidenceexport
 
 import (
