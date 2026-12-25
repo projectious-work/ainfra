@@ -175,7 +175,7 @@ The *policy* belongs to the consumer of a catalog.
 
 ## MCP
 
-- **TCA-050:** The tool `ainfra.catalog.inspect` MUST return the result of
+- **TCA-050:** The tool `ainfra_catalog_inspect` MUST return the result of
   `TCA-035` for the configured catalog and policy. It is read-only, belongs to
   the default registry, and needs no approval. Without a configured catalog it
   MUST fail with `AINFRA-E7801`.

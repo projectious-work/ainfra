@@ -46,7 +46,7 @@ schema = "schemas/machine-output.schema.json"
 
 # The result is that of "ainfra catalog verify".
 [[mcp_tool]]
-name = "ainfra.catalog.inspect"
+name = "ainfra_catalog_inspect"
 capability = "default"
 approval = false
 effect = "none"

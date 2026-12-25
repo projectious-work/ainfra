@@ -66,7 +66,7 @@ requires `deployment`, and accepts only an approval with destroy intent.
 Enabling a capability makes tools discoverable; it does not approve a
 mutation.
 
-The default tool `ainfra.catalog.inspect` lists the
+The default tool `ainfra_catalog_inspect` lists the
 [template catalog](/docs/template-catalog/#agents) that the operator
 configured.
 

@@ -305,12 +305,12 @@ func TestCatalogIsEnforced(t *testing.T) {
 		Trust     string
 		Templates []catalogEntry
 	}
-	client.Must("ainfra.catalog.inspect", map[string]any{}, &listed)
+	client.Must("ainfra_catalog_inspect", map[string]any{}, &listed)
 	if listed.Trust != "signed" || len(listed.Templates) != 2 || listed.Templates[1].State != "revoked" ||
 		listed.Templates[1].Replacement != "1.1.0" {
 		t.Errorf("MCP result: %+v", listed)
 	}
-	response, err := client.Session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra.catalog.inspect",
+	response, err := client.Session.CallTool(ctx, &mcp.CallToolParams{Name: "ainfra_catalog_inspect",
 		Arguments: map[string]any{"directory": p.path("one")}})
 	if err == nil && !response.IsError {
 		t.Error("the tool accepted a directory")

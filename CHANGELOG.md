@@ -44,7 +44,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   recommended and revoked template versions, and `ainfra catalog verify` checks
   it. With `templateCatalog` in the configuration, ainfra refuses templates that
   the catalog does not accept. MCP clients read it with
-  `ainfra.catalog.inspect`.
+  `ainfra_catalog_inspect`.
 - Added `scripts/test-containers`, which deploys the Hetzner template with real
   Ansible, K3s, and OpenBao to containers on the own computer.
 

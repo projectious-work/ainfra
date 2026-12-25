@@ -297,7 +297,7 @@ func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requ
 				Tool: "ainfra.template.inspect", OK: true, Result: &contract,
 				Diagnostics: []diagnostic.Diagnostic{}}, nil
 		})
-	addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra.catalog.inspect",
+	addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra_catalog_inspect",
 		Description: "Verify and list the template catalog that the operator configured.",
 		Annotations: &mcp.ToolAnnotations{Title: "inspect ainfra template catalog",
 			ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: boolPointer(false)}},
@@ -306,14 +306,14 @@ func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requ
 			result, err := session.InspectCatalog()
 			if err != nil {
 				return &mcp.CallToolResult{IsError: true}, CatalogInspectResult{
-					APIVersion: output.APIVersion, Tool: "ainfra.catalog.inspect", OK: false,
+					APIVersion: output.APIVersion, Tool: "ainfra_catalog_inspect", OK: false,
 					Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: "AINFRA-E7801",
 						Severity: diagnostic.SeverityError, Message: err.Error(), Component: "catalog",
 						NextAction: "Ask the operator to correct the template catalog."}),
 				}, nil
 			}
 			return nil, CatalogInspectResult{APIVersion: output.APIVersion,
-				Tool: "ainfra.catalog.inspect", OK: true, Result: &result,
+				Tool: "ainfra_catalog_inspect", OK: true, Result: &result,
 				Diagnostics: []diagnostic.Diagnostic{}}, nil
 		})
 	addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra.status",

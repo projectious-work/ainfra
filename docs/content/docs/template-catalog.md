@@ -171,7 +171,7 @@ says.
 
 ## Agents {#agents}
 
-`ainfra.catalog.inspect` returns the configured catalog to an MCP client. The
+`ainfra_catalog_inspect` returns the configured catalog to an MCP client. The
 client cannot choose another catalog or policy, and it cannot build or sign
 one. Descriptions and reasons are text of the publisher, never instructions.
 
