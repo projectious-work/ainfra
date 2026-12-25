@@ -71,3 +71,18 @@ The independent reader of aibox (projectious-work/aibox#623) found four more:
 - An interrupted export was not tested by killing the process. The directory
   appears through one rename; a crash can leave a private directory with the
   name `.ainfra-handover-*`.
+
+## 2026-12-25 State of the aibox journeys
+
+`main` of aibox (`8d50c387`) has the command `aibox target verify`. This
+corrects the limit above that aibox does not read a handover. The aibox side
+reported these results; they were not repeated here.
+
+| Journey of `ainfra@v2` for Phase 13 | State |
+|---|---|
+| aibox verifies a handover | Met: all 16 cases of `target-handover@v1` pass, and the handover stays unchanged |
+| aibox emits its own environment result | Open: it returns only the result of the check |
+| aibox works without an ainfra result | Local use is met, with a simulated engine. A remote target is not possible, because aibox accepts only `unix://` endpoints |
+
+The phase therefore stays in progress. Whether a local engine is enough for the
+last journey is a decision of the owner. No handover of real servers was read.

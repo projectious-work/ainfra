@@ -71,7 +71,7 @@ end-user documentation.
 
 | Rule | Gap |
 |---|---|
-| `GIT-001` | Development still runs on `v1.x-dev`, and `main` still holds v0. The other version branches are not deleted yet. `v1.x-release` stays until the published documentation, which installs from it, is deployed again. |
+| `GIT-001` | The old version branches, for example `v1.x-dev` and `v0.x-dev`, are not deleted yet. `v1.x-release` stays until the published documentation, which installs from it, is deployed again. |
 | `GIT-069` | **Owner.** GitHub also allows merge and rebase merges, not only squash merges. |
 | `DOC-022` | **Owner.** `CODE_OF_CONDUCT.md` is missing. It needs a private contact address. |
 | `SPL-003` | One `architecture` specification, `ainfra@v1`, covers the whole product. New features get their own `feature` specification or a new version. |

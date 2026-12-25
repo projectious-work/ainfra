@@ -60,7 +60,6 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   Git repository. `scripts/test-containers --flux` tests it.
 - Added the draft template `azure-kubernetes-baseline`, a private K3s cluster on
   Microsoft Azure. It was tested only against a simulated Azure API.
-
 - Added `ainfra template update --preview`, which shows before an update what a
   newer template changes and what the deployment still needs. The update and the
   MCP tool `ainfra_template_plan` report the same.
@@ -97,7 +96,6 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
-- `ainfra template lock` and `template update` no longer crash for a Git source.
 - An MCP approval for an authoring, template, or reconciliation change now
   works only once even if the server restarts.
 - `ainfra plan --destroy` now refuses a plan that deletes nothing. Previously,
