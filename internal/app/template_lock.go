@@ -261,9 +261,6 @@ func resolveTemplateConfiguration(
 	if err != nil {
 		return TemplateLockOptions{}, err
 	}
-	if effective.Settings.Policy.Failure != nil {
-		return TemplateLockOptions{}, effective.Settings.Policy.Failure
-	}
 	options.CacheDirectory = effective.Settings.Paths.Cache
 	options.GitPath = effective.Settings.Executables.Git
 	return options, nil

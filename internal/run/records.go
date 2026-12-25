@@ -71,10 +71,9 @@ func PublishPlanIntent(prepared Prepared, deploymentName, engineVersion, intent 
 	return PublishPlanCredentials(prepared, deploymentName, engineVersion, intent, createdAt, summary, nil)
 }
 
-// NewPlanRecord binds the saved plan of a prepared run without publishing it.
-func NewPlanRecord(prepared Prepared, deploymentName, engineVersion, intent string,
-	credentials *[]credential.Binding,
-) (PlanRecord, error) {
+// PublishPlanCredentials additionally binds the identity of the credentials.
+// A nil list states that the template declares no credential slot.
+func PublishPlanCredentials(prepared Prepared, deploymentName, engineVersion, intent string, createdAt time.Time, summary tofu.Summary, credentials *[]credential.Binding) (PlanRecord, error) {
 	planDigest, err := digestFile(prepared.Root + string(os.PathSeparator) + "plan.tfplan")
 	if err != nil {
 		return PlanRecord{}, fmt.Errorf("bind saved plan: %w", err)
@@ -83,16 +82,7 @@ func NewPlanRecord(prepared Prepared, deploymentName, engineVersion, intent stri
 	for index, binding := range prepared.NativeInputs {
 		inputs[index] = InputBinding{Path: binding.Path, Digest: binding.Digest}
 	}
-	return PlanRecord{SchemaVersion: 1, RunID: prepared.ID, Intent: intent, Deployment: NamedBinding{Name: deploymentName, Digest: prepared.Deployment.Digest}, Template: TemplateBinding{Source: prepared.TemplateSource, Commit: gitCommit(prepared.TemplateResolved), Digest: prepared.TemplateDigest}, Inputs: inputs, Engine: EngineBinding{Name: "opentofu", Version: engineVersion, ExecutableDigest: prepared.ExecutableDigest}, Plan: PlanBinding{Path: "plan.tfplan", Digest: planDigest, SummaryPath: "plan.json"}, Credentials: credentials}, nil
-}
-
-// PublishPlanCredentials additionally binds the identity of the credentials.
-// A nil list states that the template declares no credential slot.
-func PublishPlanCredentials(prepared Prepared, deploymentName, engineVersion, intent string, createdAt time.Time, summary tofu.Summary, credentials *[]credential.Binding) (PlanRecord, error) {
-	record, err := NewPlanRecord(prepared, deploymentName, engineVersion, intent, credentials)
-	if err != nil {
-		return PlanRecord{}, err
-	}
+	record := PlanRecord{SchemaVersion: 1, RunID: prepared.ID, Intent: intent, Deployment: NamedBinding{Name: deploymentName, Digest: prepared.Deployment.Digest}, Template: TemplateBinding{Source: prepared.TemplateSource, Commit: gitCommit(prepared.TemplateResolved), Digest: prepared.TemplateDigest}, Inputs: inputs, Engine: EngineBinding{Name: "opentofu", Version: engineVersion, ExecutableDigest: prepared.ExecutableDigest}, Plan: PlanBinding{Path: "plan.tfplan", Digest: planDigest, SummaryPath: "plan.json"}, Credentials: credentials}
 	runRecord := RunRecord{SchemaVersion: 1, RunID: prepared.ID, Operation: "plan", State: "succeeded", CreatedAt: createdAt.UTC().Format(time.RFC3339), PlanRecord: "plan-record.json"}
 	for _, output := range []struct {
 		name  string

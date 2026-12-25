@@ -72,22 +72,6 @@ func (client Client) Call(name string, arguments, result any) bool {
 	return envelope.OK
 }
 
-// Refuse requires that a tool fails with the given diagnostic code.
-func (client Client) Refuse(name string, arguments any, code string) {
-	client.t.Helper()
-	result, err := client.Session.CallTool(client.ctx, &mcp.CallToolParams{Name: name, Arguments: arguments})
-	if err != nil {
-		client.t.Fatalf("%s: %v", name, err)
-	}
-	encoded, err := json.Marshal(result.StructuredContent)
-	if err != nil {
-		client.t.Fatal(err)
-	}
-	if !strings.Contains(string(encoded), `"code":"`+code+`"`) {
-		client.t.Fatalf("%s: want %s, got %s", name, code, encoded)
-	}
-}
-
 // Must fails the test unless the tool succeeds.
 func (client Client) Must(name string, arguments, result any) {
 	client.t.Helper()

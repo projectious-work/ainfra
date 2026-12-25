@@ -43,10 +43,6 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added `scripts/test-containers`, which deploys the Hetzner template with real
   Ansible, K3s, and OpenBao to containers on the own computer.
 
-- Added policy checks. A program of the operator, for example Open Policy
-  Agent, decides before ainfra publishes a plan, applies it, or destroys a
-  deployment. It receives names, types, counts, and digests, but no values.
-
 ### Changed
 
 - The Hetzner Kubernetes baseline 1.1.0 returns result version 2 with the

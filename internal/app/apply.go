@@ -14,7 +14,6 @@ import (
 	childexec "github.com/projectious-work/ainfra/internal/exec"
 	lockfile "github.com/projectious-work/ainfra/internal/lock"
 	"github.com/projectious-work/ainfra/internal/output"
-	"github.com/projectious-work/ainfra/internal/policy"
 	"github.com/projectious-work/ainfra/internal/project"
 	"github.com/projectious-work/ainfra/internal/reconcile"
 	runstate "github.com/projectious-work/ainfra/internal/run"
@@ -134,10 +133,6 @@ func applyForDeploymentWithHook(ctx context.Context, deployment project.Deployme
 		return output.Execution{}, fmt.Errorf("build OpenTofu environment: %w", err)
 	}
 	if err := runstate.RequireNotStarted(reviewed, "apply"); err != nil {
-		return output.Execution{}, err
-	}
-	if err := newPolicyGate(deployment, settings, options).decideReviewed(ctx, policy.GateApply,
-		reviewed, contract, adapter); err != nil {
 		return output.Execution{}, err
 	}
 	var later []string

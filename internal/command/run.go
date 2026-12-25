@@ -996,8 +996,7 @@ func runDoctorEnvironment(
 	}
 	response, err := options.DoctorEnvironment(request)
 	if err != nil {
-		code, exit := credentialOutcome(err, "AINFRA-E2001", ExitInvalidInput)
-		return failDoctorWithExit(arguments, output.CommandDoctorEnvironment, code, err.Error(), options.IO, exit)
+		return failDoctor(arguments, output.CommandDoctorEnvironment, err.Error(), options.IO)
 	}
 	if request.Reconcile && len(response.ReconciliationPlan) > 0 {
 		if !confirmReconciliation(response.ReconciliationPlan, request, options.IO) {

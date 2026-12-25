@@ -182,7 +182,7 @@ func resolveDoctorConfiguration(
 	if err != nil {
 		return config.Effective{}, err
 	}
-	return effective, effective.Settings.Policy.Failure
+	return effective, nil
 }
 
 func applyDiscoveredExecutables(

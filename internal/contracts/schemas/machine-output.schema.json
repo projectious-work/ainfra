@@ -514,9 +514,6 @@
             },
             "executables.sops": {
               "$ref": "#/$defs/effectiveConfigurationValue"
-            },
-            "policyChecks": {
-              "$ref": "#/$defs/effectiveConfigurationValue"
             }
           }
         },

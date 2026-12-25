@@ -15,7 +15,6 @@ import (
 	"strconv"
 
 	"github.com/projectious-work/ainfra/internal/credential"
-	"github.com/projectious-work/ainfra/internal/policy"
 	"github.com/projectious-work/ainfra/internal/security"
 	"go.yaml.in/yaml/v3"
 )
@@ -105,7 +104,6 @@ type Patch struct {
 
 	CredentialProfiles yaml.Node `yaml:"credentialProfiles,omitempty"`
 	TargetHandover     yaml.Node `yaml:"targetHandover,omitempty"`
-	PolicyChecks       yaml.Node `yaml:"policyChecks,omitempty"`
 }
 
 var profileName = regexp.MustCompile(`^[a-z][a-z0-9-]{1,62}$`)
@@ -179,9 +177,6 @@ func Resolve(options ResolveOptions) (Effective, error) {
 			if slices.Contains(rejected, "targetHandover") && !options.DiagnosticProject {
 				return Effective{}, credential.ErrProjectSigning()
 			}
-			if slices.Contains(rejected, "policyChecks") && !options.DiagnosticProject {
-				return Effective{}, policy.ErrProject()
-			}
 			if len(rejected) > 0 && !options.DiagnosticProject {
 				return Effective{}, fmt.Errorf(
 					"project configuration contains prohibited keys: %v", rejected,
@@ -191,17 +186,6 @@ func Resolve(options ResolveOptions) (Effective, error) {
 		}
 		apply(&settings, provenanceValues, patch, file.Layer, filepath.Dir(file.Path))
 		addProfiles(&settings.Credentials, patch, file.Path)
-		if !patch.PolicyChecks.IsZero() {
-			checks, err := policy.Parse(&patch.PolicyChecks)
-			if err == nil {
-				err = settings.Policy.Add(checks, file.Path)
-			}
-			if err == nil {
-				// Checks of several files are combined, so none is overridden.
-				provenanceValues["policyChecks"] = provenance{value: settings.Policy.String(), source: file.Layer}
-			}
-			settings.Policy.Failure = errors.Join(settings.Policy.Failure, err)
-		}
 		// loadFile has already refused an invalid setting.
 		if name, _ := patch.signingProfile(); name != "" {
 			settings.SigningProfile = name
@@ -293,9 +277,6 @@ func prohibitedProjectKeys(patch Patch) []string {
 	}
 	if !patch.TargetHandover.IsZero() {
 		rejected = append(rejected, "targetHandover")
-	}
-	if !patch.PolicyChecks.IsZero() {
-		rejected = append(rejected, "policyChecks")
 	}
 	if patch.Logging.Destinations != nil {
 		rejected = append(rejected, "logging.destinations")
@@ -400,7 +381,5 @@ func cloneSettings(settings Settings) Settings {
 	settings.Logging.Destinations = append([]Destination(nil), settings.Logging.Destinations...)
 	settings.Credentials.Profiles = maps.Clone(settings.Credentials.Profiles)
 	settings.Credentials.Files = slices.Clone(settings.Credentials.Files)
-	settings.Policy.Definitions = maps.Clone(settings.Policy.Definitions)
-	settings.Policy.Sources = slices.Clone(settings.Policy.Sources)
 	return settings
 }

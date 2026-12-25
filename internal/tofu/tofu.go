@@ -3,13 +3,11 @@ package tofu
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
 
 	childexec "github.com/projectious-work/ainfra/internal/exec"
 	"github.com/projectious-work/ainfra/internal/security"
@@ -48,16 +46,6 @@ type Summary struct {
 	Replace int `json:"replace"`
 	Read    int `json:"read"`
 	NoOp    int `json:"noOp"`
-}
-
-// ResourceChange counts equal changes of a saved plan. It never contains a
-// resource name, an address, or a value.
-type ResourceChange struct {
-	Mode     string `json:"mode"`
-	Type     string `json:"type"`
-	Provider string `json:"provider"`
-	Action   string `json:"action"`
-	Count    int    `json:"count"`
 }
 
 // Version returns the OpenTofu version reported by the bound executable.
@@ -179,74 +167,46 @@ func (adapter Adapter) Output(ctx context.Context, root, directory, name string)
 
 // ShowSummary derives action counts without retaining values from raw plan JSON.
 func (adapter Adapter) ShowSummary(ctx context.Context, root, directory, planPath string) (Summary, Outcome, error) {
-	summary, _, outcome, err := adapter.ShowChanges(ctx, root, directory, planPath)
-	return summary, outcome, err
-}
-
-// ShowChanges additionally counts the changes for each type of resource.
-func (adapter Adapter) ShowChanges(ctx context.Context, root, directory, planPath string) (
-	Summary, []ResourceChange, Outcome, error,
-) {
 	if err := validateInputPath(root, directory, planPath); err != nil {
-		return Summary{}, nil, Outcome{}, fmt.Errorf("saved plan: %w", err)
+		return Summary{}, Outcome{}, fmt.Errorf("saved plan: %w", err)
 	}
 	var output bytes.Buffer
 	outcome, err := adapter.executeWithIO(ctx, root, directory, []string{"show", "-json", filepath.Clean(planPath)}, childexec.IOPolicy{Stdout: &boundedWriter{destination: &output, remaining: 16 << 20}})
 	if err != nil {
-		return Summary{}, nil, outcome, err
+		return Summary{}, outcome, err
 	}
 	var document struct {
 		ResourceChanges []struct {
-			Mode         string `json:"mode"`
-			Type         string `json:"type"`
-			ProviderName string `json:"provider_name"`
-			Change       struct {
+			Change struct {
 				Actions []string `json:"actions"`
 			} `json:"change"`
 		} `json:"resource_changes"`
 	}
 	decoder := json.NewDecoder(bytes.NewReader(output.Bytes()))
 	if err := decoder.Decode(&document); err != nil {
-		return Summary{}, nil, outcome, fmt.Errorf("decode OpenTofu plan summary: %w", err)
+		return Summary{}, outcome, fmt.Errorf("decode OpenTofu plan summary: %w", err)
 	}
 	var summary Summary
-	counts := map[ResourceChange]int{}
 	for _, resource := range document.ResourceChanges {
-		actions, action := resource.Change.Actions, ""
+		actions := resource.Change.Actions
 		switch {
 		case len(actions) == 1 && actions[0] == "create":
 			summary.Create++
-			action = "create"
 		case len(actions) == 1 && actions[0] == "update":
 			summary.Update++
-			action = "update"
 		case len(actions) == 1 && actions[0] == "delete":
 			summary.Delete++
-			action = "delete"
 		case len(actions) == 1 && actions[0] == "read":
 			summary.Read++
-			action = "read"
 		case len(actions) == 1 && actions[0] == "no-op":
 			summary.NoOp++
-			action = "no-op"
 		case len(actions) == 2 && ((actions[0] == "delete" && actions[1] == "create") || (actions[0] == "create" && actions[1] == "delete")):
 			summary.Replace++
-			action = "replace"
 		default:
-			return Summary{}, nil, outcome, errors.New("OpenTofu plan contains unsupported actions")
+			return Summary{}, outcome, errors.New("OpenTofu plan contains unsupported actions")
 		}
-		counts[ResourceChange{Mode: resource.Mode, Type: resource.Type, Provider: resource.ProviderName, Action: action}]++
 	}
-	changes := make([]ResourceChange, 0, len(counts))
-	for change, count := range counts {
-		change.Count = count
-		changes = append(changes, change)
-	}
-	slices.SortFunc(changes, func(left, right ResourceChange) int {
-		return cmp.Or(cmp.Compare(left.Mode, right.Mode), cmp.Compare(left.Type, right.Type),
-			cmp.Compare(left.Provider, right.Provider), cmp.Compare(left.Action, right.Action))
-	})
-	return summary, changes, outcome, nil
+	return summary, outcome, nil
 }
 
 type boundedWriter struct {
