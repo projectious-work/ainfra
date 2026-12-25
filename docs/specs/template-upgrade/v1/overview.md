@@ -25,7 +25,7 @@ missing binding.
 the command line, reports for template authors which newer parts of the
 contract a template does not use yet.
 
-## Decisions for the owner
+## Decisions of the owner
 
 1. **An update with open `required` findings is not blocked.** It changes only
    the lock, and the next plan refuses safely. The alternative is to refuse the

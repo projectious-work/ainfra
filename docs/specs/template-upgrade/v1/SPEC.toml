@@ -1,6 +1,6 @@
 slug = "template-upgrade"
 kind = "feature"
 version = 1
-status = "draft"
+status = "frozen"
 basis = ["ainfra@v2"]
 roadmap = ["16"]
