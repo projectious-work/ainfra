@@ -263,6 +263,46 @@ func TestAzureCapacityShortageIsReportedAndRecoverable(t *testing.T) {
 	d.requireEmptyCloud(t)
 }
 
+// Azure accepts a resource first and may give up on it later. The resource then
+// exists, so the deployment must know it to replace or destroy it.
+func TestAzureLateFailureIsRecoverable(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{
+		"virtualMachines", "networkInterfaces", "natGateways", "publicIPAddresses", "networkSecurityGroups",
+		"virtualNetworks", "subnets",
+	} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			d := deployAzure(t)
+			d.configure(t, "control_plane_count = 1")
+			d.failLate(t, kind)
+			d.planAndApply(t)
+			d.requireCloud(t, 1, 0)
+			if summary := d.summary(t, d.plan(t)); summary.changes() != 0 {
+				t.Errorf("the plan after the recovery is not empty: %+v", summary)
+			}
+
+			d.configure(t, "control_plane_count = 1", "enable_temporary_bastion = true")
+			switch kind {
+			case "virtualMachines", "networkInterfaces", "publicIPAddresses", "networkSecurityGroups":
+				d.failLate(t, kind) // The bastion adds one of each.
+			}
+			d.planAndDestroy(t)
+			d.requireEmptyCloud(t)
+		})
+	}
+}
+
+// failLate applies while the operation of the next created resource fails.
+func (d *azureDeployment) failLate(t *testing.T, kind string) {
+	t.Helper()
+	d.cloud.Inject(azuremock.Fault{Late: true, Method: "PUT", Path: "/" + kind + "/", Times: 1, Code: "AllocationFailed"})
+	output, err := d.run("apply", "--plan", d.plan(t), "--format", "json")
+	if err == nil {
+		t.Fatalf("apply succeeded despite the injected fault:\n%s", output)
+	}
+}
+
 func TestAzureClusterIsHandedOver(t *testing.T) {
 	t.Parallel()
 	for serverType, architecture := range map[string]string{"Standard_B2s_v2": "amd64", "Standard_B2ps_v2": "arm64"} {
