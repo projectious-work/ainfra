@@ -1,0 +1,32 @@
+{
+  "apiVersion": "ainfra.result/v1",
+  "command": "evidence.export",
+  "ok": true,
+  "result": {
+    "deployment": {
+      "name": "development",
+      "root": "/work/deployments/development"
+    },
+    "directory": "/work/evidence",
+    "selection": "all",
+    "signed": true,
+    "runs": {
+      "planned": 1,
+      "succeeded": 1,
+      "failed": 1,
+      "unknown": 0,
+      "unreadable": 1
+    },
+    "documents": [
+      {
+        "name": "evidence.json",
+        "digest": "sha256:9a72bba10a5c07a618024493b5154af8f4e8a0c14781f84486a10eb02520a634"
+      },
+      {
+        "name": "evidence.dsse.json",
+        "digest": "sha256:00629c81bb532274bab415ea9a1ac021773f5f075035383f61181cd6206f5e87"
+      }
+    ]
+  },
+  "diagnostics": []
+}

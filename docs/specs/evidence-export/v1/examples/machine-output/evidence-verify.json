@@ -1,0 +1,22 @@
+{
+  "apiVersion": "ainfra.result/v1",
+  "command": "evidence.verify",
+  "ok": true,
+  "result": {
+    "deployment": "development",
+    "exportedAt": "2026-12-24T20:00:00Z",
+    "selection": "all",
+    "trust": "signed",
+    "signers": [
+      "platform-team"
+    ],
+    "runs": {
+      "planned": 1,
+      "succeeded": 1,
+      "failed": 1,
+      "unknown": 0,
+      "unreadable": 1
+    }
+  },
+  "diagnostics": []
+}
