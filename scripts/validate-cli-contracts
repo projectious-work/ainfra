@@ -64,8 +64,9 @@ fi
 for topic in ainfra doctor template init doctor.all doctor.deployment \
   doctor.template doctor.run doctor.environment template.lock \
   template.update template.migrate plan apply configure deploy output \
-  inventory logs status destroy version evidence evidence.export \
-  evidence.verify; do
+  inventory logs status destroy version target target.export target.verify \
+  mcp mcp.serve schema schema.export completion editor editor.serve \
+  evidence evidence.export evidence.verify; do
   if [ "$topic" = ainfra ]; then
     "$binary" --format json help >"$temporary/help-$topic.json"
   else
@@ -81,6 +82,22 @@ if [ "$status" -ne 2 ]; then
   echo "invalid version invocation returned $status, expected 2" >&2
   exit 1
 fi
+
+"$binary" --format json schema export --to "$temporary/schemas" >"$temporary/schema-export.json"
+"$binary" --format json completion bash >"$temporary/completion.json"
+cp docs/specs/editor-integration/v1/fixtures/manifests/deployment-unknown-fields.yaml \
+  "$temporary/deployment/ainfra.yaml"
+for scope in deployment all; do
+  set +e
+  HOME="$temporary/home" "$binary" --format json doctor "$scope" "$temporary/deployment" \
+    >"$temporary/doctor-refused-$scope.json"
+  status=$?
+  set -e
+  if [ "$status" -ne 2 ]; then
+    echo "a refused contract returned $status, expected 2" >&2
+    exit 1
+  fi
+done
 
 handover=docs/specs/target-handover/v1
 "$binary" --format json target verify "$handover/examples/handover" \

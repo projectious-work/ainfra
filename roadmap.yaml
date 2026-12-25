@@ -261,7 +261,9 @@ groups:
           Publish schema bundles, completions, and editor integrations that
           consume doctor JSON without introducing another configuration
           language.
-        status: idea
+        status: in_progress
+        specs: [editor-integration@v1]
+        devNote: docs/dev-notes/19-editor-integration.md
 
   - id: extended-provisioning
     title: Extended provisioning

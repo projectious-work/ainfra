@@ -284,6 +284,12 @@ func Render(writer io.Writer, envelope Envelope, options RenderOptions) error { 
 			}
 		}
 		return nil
+	case SchemaExport:
+		_, err := fmt.Fprintf(writer, "exported %d files\ndirectory %s\n", len(result.Files), result.Directory)
+		return err
+	case Completion:
+		_, err := io.WriteString(writer, result.Script)
+		return err
 	case Version:
 		contracts := fmt.Sprintf("documents %s; results %s; standard output %s",
 			strings.Join(result.SupportedContractVersions.DocumentAPIVersions, ", "),

@@ -9,6 +9,7 @@ import (
 	"github.com/projectious-work/ainfra/internal/credential"
 	"github.com/projectious-work/ainfra/internal/diagnostic"
 	"github.com/projectious-work/ainfra/internal/doctor"
+	"github.com/projectious-work/ainfra/internal/document"
 	childexec "github.com/projectious-work/ainfra/internal/exec"
 	"github.com/projectious-work/ainfra/internal/output"
 	"github.com/projectious-work/ainfra/internal/policy"
@@ -157,6 +158,9 @@ func FailureDiagnostics(err error, base diagnostic.Diagnostic) ([]diagnostic.Dia
 		base.Code, base.Message, base.NextAction = listed.Code, listed.Message, listed.Next()
 		return []diagnostic.Diagnostic{base}, listed.ExitCode(), false
 	}
+	if located, others := document.Errors(err); len(located) > 0 {
+		return positionedDiagnostics(located, others, base)
+	}
 	failures, other := credential.Failures(err)
 	if refusals := policy.Failures(err); len(refusals) > 0 {
 		return policyDiagnostics(refusals, failures, base.Component)
@@ -173,6 +177,34 @@ func FailureDiagnostics(err error, base diagnostic.Diagnostic) ([]diagnostic.Dia
 		exit = max(exit, failure.ExitCode())
 	}
 	return diagnostics, exit, len(diagnostics) > len(failures)
+}
+
+// positionedDiagnostics reports every problem of a refused file at its place,
+// and then the causes that have none.
+func positionedDiagnostics(located []*document.Error, others []error, base diagnostic.Diagnostic) (
+	[]diagnostic.Diagnostic, int, bool,
+) {
+	diagnostics := make([]diagnostic.Diagnostic, 0, len(located))
+	exit, baseApplies := 0, false
+	for _, problem := range located {
+		value := base
+		value.Path, value.Line, value.Column = problem.Path, problem.Line, problem.Column
+		value.Message = problem.Cause.Error()
+		if failures, _ := credential.Failures(problem); len(failures) > 0 {
+			value.Code, value.NextAction = failures[0].Code, failures[0].Next
+			exit = max(exit, failures[0].ExitCode())
+		} else {
+			baseApplies = true
+		}
+		diagnostics = append(diagnostics, value)
+	}
+	for _, other := range others {
+		base.Message = other.Error()
+		values, otherExit, otherApplies := FailureDiagnostics(other, base)
+		diagnostics = append(diagnostics, values...)
+		exit, baseApplies = max(exit, otherExit), baseApplies || otherApplies
+	}
+	return diagnostics, exit, baseApplies
 }
 
 // credentialInspection holds the facts for the credential checks of doctor.

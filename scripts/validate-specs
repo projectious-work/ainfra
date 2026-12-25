@@ -108,6 +108,7 @@ UPGRADE_VALID = [
     ("ainfra", [f"{UPGRADE}/fixtures/bindings/*.yaml"]),
     ("machine-output", [f"{UPGRADE}/examples/machine-output/*.json"]),
 ]
+EDITOR = "docs/specs/editor-integration/v1"
 
 VALID = [
     ("ainfra", [f"{EXAMPLES}/deployment/ainfra.yaml",
@@ -222,9 +223,12 @@ def main():
                  + expand([f"{EXTENDED}/schemas/*.json"])
                  + expand([f"{CATALOG}/schemas/*.json"])
                  + expand([f"{UPGRADE}/schemas/*.json"])
+                 + expand([f"{EDITOR}/schemas/*.json"])
                  + expand([f"{EVIDENCE}/schemas/*.json"])}
     published["credential-capabilities.json"] = (
         ROOT / EXTENDED / "examples/credential-capabilities.json").read_bytes()
+    published["schema-catalog.json"] = (
+        ROOT / EDITOR / "examples/catalog.json").read_bytes()
     embedded = {Path(p).name: (ROOT / p).read_bytes()
                 for p in expand([f"{EMBEDDED}/*.json",
                                  "internal/contracts/*.json"])}
