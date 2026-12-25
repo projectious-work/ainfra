@@ -2,7 +2,7 @@
 
 Status: built against the draft of `template-catalog@v1`. The specification is
 not frozen, so the roadmap still lists the phase as an idea (`RMP-017`).
-Baseline: `ainfra@v1`.
+Baseline: `ainfra@v2`.
 
 | Requirement | Evidence |
 |---|---|

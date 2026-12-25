@@ -26,7 +26,7 @@ The *policy* belongs to the consumer of a catalog.
   MUST ignore every other entry of the directory.
 - **TCA-011:** `catalog.json` MUST be valid against its schema. The pair of
   `name` and `version`, and the `digest`, MUST each be unique in it.
-- **TCA-012:** `digest` MUST be the template tree digest of `ainfra@v1`
+- **TCA-012:** `digest` MUST be the template tree digest of `ainfra@v2`
   (`AINFRA-LOCK-005`), and `commit` the full Git commit it was calculated from.
 - **TCA-013:** `sequence` MUST grow with every published change of a catalog.
   `issuedAt` is the time of the build.
@@ -44,7 +44,7 @@ The *policy* belongs to the consumer of a catalog.
 - **TCA-015:** An entry MAY reference attestations by predicate type, HTTPS
   address, and SHA-256 digest. ainfra MUST NOT fetch them, and output and
   documentation MUST NOT claim that it checked them.
-- **TCA-016:** A source in a catalog MUST be a Git source of `ainfra@v1` without
+- **TCA-016:** A source in a catalog MUST be a Git source of `ainfra@v2` without
   query. An HTTPS URL MUST NOT contain user information, and an SSH URL MUST NOT
   contain a password.
 
@@ -54,7 +54,7 @@ The *policy* belongs to the consumer of a catalog.
   from the source file. Name, version, description, contract, engines, and
   inventory output of an entry MUST come from the manifest of the template, and
   the digest from its content. Entries keep the order of the source file.
-- **TCA-021:** ainfra MUST acquire each entry through Git as `ainfra@v1`
+- **TCA-021:** ainfra MUST acquire each entry through Git as `ainfra@v2`
   defines, validate it as a template, and start neither OpenTofu nor Ansible.
   When `ref` does not resolve to `commit`, the build MUST be refused with
   `AINFRA-E7809`.
