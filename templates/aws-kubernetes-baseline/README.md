@@ -111,6 +111,11 @@ Use `debian-13-arm64-*` for ARM64 server types such as `t4g.medium`. Planning
 refuses an image of another publisher, another Debian version, or an
 architecture that does not fit the server type.
 
+If Debian withdraws the image later, destroying still works and shows a warning.
+Other plans, also the removal of the bastion, are refused until you name a new
+image, which replaces all servers. In this case close the bastion with the AWS
+CLI, or destroy the deployment.
+
 ## Architecture
 
 ```text
@@ -143,7 +148,8 @@ has an address there. No node answers on this port.
   With one zone, or if a zone fails that holds most servers, the cluster stops.
 - Servers have no IAM role. Pods cannot read the instance metadata: it needs a
   session token, whose answer does not travel beyond the server.
-- Root volumes are encrypted with the default EBS key of the account.
+- Root volumes are encrypted with the default EBS key of the account. If this is
+  a key of your own, the credentials also need permission to use it.
 - The user data of a server is readable for everyone who may describe it. It
   contains only the public SSH keys and the host name.
 - The cluster has no AWS integration: no load balancers, no EBS volumes for
@@ -163,12 +169,6 @@ OpenTofu backend are externally owned.
 
 From a deployment copied from `examples/minimal/`:
 
-Replace the placeholder `known_hosts` beside `ainfra.yaml` before locking.
-Populate it only from fingerprints in the EC2 serial console or system log
-(`aws ec2 get-console-output`), or another independent channel; do not use an
-unauthenticated `ssh-keyscan`. The deployment binds this file into the reviewed
-run, and ainfra refuses SSH inventory without it.
-
 Set `path` in `backend.hcl` to an absolute path in a private, backed-up
 directory. Every ainfra run uses a fresh workspace. Without this file, or with a
 relative path, OpenTofu keeps the state inside a single run: a later apply plan
@@ -184,14 +184,33 @@ ainfra apply --plan <reviewed-run-id>
 ainfra configure --run <applied-run-id>
 ```
 
+ainfra binds `known_hosts` into the reviewed run and refuses SSH inventory
+without it. A new server creates its host key at the first boot, so the first
+applied run cannot be configured yet. Read the keys after the apply; the first
+boot writes them between `BEGIN SSH HOST KEY KEYS` and `END SSH HOST KEY KEYS`
+into the console output, which AWS serves with some delay:
+
+```sh
+aws ec2 get-console-output --region eu-central-1 --instance-id <id> \
+  --latest --output text
+```
+
+Not every server type supports `--latest`; without it, repeat the command until
+the output is there. Put the keys into `known_hosts` with the private address of
+the server. Then create and apply a new plan, which changes no server, and
+configure that run. Do not use an unauthenticated `ssh-keyscan`.
+
+The first boot also upgrades and installs packages. Run
+`sudo cloud-init status --wait` on each server before you configure it.
+
 Run configure again in check mode and require zero changes. Verify the tunnel,
 node membership, and host fingerprints independently. If a bastion was used,
 set `enable_temporary_bastion=false`, create and review a new apply plan, and
 confirm through the AWS API that its `temporary=true` resource is absent.
 
 The temporary bastion workflow uses the private node address and OpenSSH
-ProxyJump. First verify both fingerprints through the EC2 console and add
-them to `known_hosts`; do not derive trust with `ssh-keyscan`. Then connect:
+ProxyJump. First verify both host keys as above and add them to `known_hosts`.
+Then connect:
 
 ```sh
 ssh -J ainfra@<bastion-public-ip> ainfra@<node-private-ip>

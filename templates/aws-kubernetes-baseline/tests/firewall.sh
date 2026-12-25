@@ -58,15 +58,29 @@ import selectors, socket, sys
 selector = selectors.DefaultSelector()
 for port in map(int, sys.argv[2:]):
     server = socket.create_server(("0.0.0.0", port))
-    selector.register(server, selectors.EVENT_READ)
+    selector.register(server, selectors.EVENT_READ, "tcp")
+dns = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+dns.bind(("0.0.0.0", 53))
+selector.register(dns, selectors.EVENT_READ, "udp")
 open(sys.argv[1], "w").close()
 while True:
     for key, _ in selector.select():
-        key.fileobj.accept()[0].close()
+        if key.data == "udp":
+            data, sender = key.fileobj.recvfrom(16)
+            key.fileobj.sendto(data, sender)
+        else:
+            key.fileobj.accept()[0].close()
 PY
 cat >"$test_root/connect.py" <<'PY'
 import socket, sys
 try:
+    if sys.argv[2].startswith("udp/"):
+        client = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        client.settimeout(1)
+        client.connect((sys.argv[1], int(sys.argv[2][4:])))
+        client.send(b"test")
+        client.recv(16)
+        sys.exit(0)
     socket.create_connection((sys.argv[1], int(sys.argv[2])), timeout=1).close()
 except OSError:
     sys.exit(1)
@@ -122,6 +136,8 @@ check open pod 10.42.0.12 10250 "pod to kubelet on another node"
 # The peer stands for the DNS resolver, which AWS puts into the private network.
 check open pod 10.42.0.12 53 "pod to the DNS resolver"
 check blocked pod 10.42.0.11 53 "pod to DNS port on its node"
+check open pod 10.42.0.12 udp/53 "pod to the DNS resolver over UDP"
+check blocked pod 10.42.0.11 udp/53 "pod to the UDP DNS port on its node"
 check blocked pod 10.42.0.11 22 "pod to SSH on its node"
 check blocked pod 10.42.0.12 22 "pod to SSH on another node"
 check blocked pod 10.42.0.11 2379 "pod to etcd on its node"

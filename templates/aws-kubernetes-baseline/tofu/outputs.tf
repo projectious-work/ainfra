@@ -33,7 +33,7 @@ output "ainfra_inventory" {
         # Every server has the same image and runs workloads.
         platforms = [{
           os           = "linux"
-          architecture = data.aws_ami.debian.architecture == "arm64" ? "arm64" : "amd64"
+          architecture = contains(local.image_architectures, "arm64") ? "arm64" : "amd64"
         }]
         endpoints = [{
           protocol   = "kubernetes"
