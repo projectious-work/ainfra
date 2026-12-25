@@ -9,6 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- Added a code of conduct with a private contact address.
 - Added MCP authoring sessions: an agent can create, revise, and validate
   native templates and deployments in one operator-selected workspace. Writes
   need an independent signed approval and unchanged content.
