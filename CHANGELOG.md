@@ -82,6 +82,25 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   looked below the deployment, where ainfra stores no runs, and always
   reported that nothing was retained. It also warns when the latest run has no
   conclusive outcome.
+- ainfra now deletes the copy of the environment that Ansible Runner writes to
+  its artifacts. It contained the delivered credentials in plain text.
+- An MCP approval now covers the exact plan that runs. Previously, a plan whose
+  files were replaced after the approval check could run.
+- A cancelled MCP apply or destroy no longer consumes its approval.
+- The MCP approval trust store must now belong to the current user or root.
+- `ainfra.deployment.inspect` no longer returns credentials that are part of
+  the URL of a template source.
+- `ainfra target export` now refuses a retained handover whose times or stages
+  were changed.
+- `ainfra target verify` now refuses deeply nested documents instead of
+  crashing.
+- An OpenBao server that hangs no longer delays the interruption of an engine
+  until its credential has ended.
+- A tool that prints to both of its output streams at once no longer crashes
+  ainfra or damages the reported text, for example in
+  `ainfra doctor environment`.
+- Redaction now also covers JSON with ASCII-only escapes and two more forms of
+  percent-encoding. A refused short value no longer blanks out other text.
 
 ## [1.0.0-alpha.9] - 2026-08-22
 
