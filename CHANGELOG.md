@@ -82,6 +82,15 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   looked below the deployment, where ainfra stores no runs, and always
   reported that nothing was retained. It also warns when the latest run has no
   conclusive outcome.
+- The release checks scan all commits since the previous release for secrets.
+  A specification tag had shortened the range.
+- Release binaries are built with the Go version of `go.mod`, also where a newer
+  Go is installed.
+
+### Security
+
+- Update Go to 1.26.12, which fixes 20 known vulnerabilities in the standard
+  library that ainfra could reach, and `golang.org/x/text` to 0.41.0.
 
 ## [1.0.0-alpha.9] - 2026-08-22
 
