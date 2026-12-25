@@ -38,19 +38,19 @@ maximum_output_bytes = 1048576
 [[gate]]
 name = "plan"
 commands = ["ainfra plan", "ainfra plan --destroy"]
-mcp_tools = ["ainfra.plan.create"]
+mcp_tools = ["ainfra_plan_create"]
 denied = "The run is removed."
 
 [[gate]]
 name = "apply"
 commands = ["ainfra apply", "ainfra deploy"]
-mcp_tools = ["ainfra.apply.execute", "ainfra.deploy.execute"]
+mcp_tools = ["ainfra_apply_execute", "ainfra_deploy_execute"]
 denied = "The reviewed plan and the approval stay usable."
 
 [[gate]]
 name = "destroy"
 commands = ["ainfra destroy"]
-mcp_tools = ["ainfra.destroy.execute"]
+mcp_tools = ["ainfra_destroy_execute"]
 denied = "The reviewed plan and the approval stay usable."
 
 [[diagnostic]]
