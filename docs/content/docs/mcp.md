@@ -66,6 +66,10 @@ requires `deployment`, and accepts only an approval with destroy intent.
 Enabling a capability makes tools discoverable; it does not approve a
 mutation.
 
+The default tool `ainfra_catalog_inspect` lists the
+[template catalog](/docs/template-catalog/#agents) that the operator
+configured.
+
 `planning` also offers `ainfra.target.export` for one exact infrastructure run.
 It returns the targets for a workload tool without a signature. Keep the order
 deploy, export, verify, and then the plan of the workload tool; see
