@@ -23,6 +23,7 @@ type DoctorTemplateRequest struct {
 
 // DoctorTemplate validates a local template without acquiring or updating it.
 func DoctorTemplate(
+	ctx context.Context,
 	request DoctorTemplateRequest,
 	options DoctorEnvironmentOptions,
 ) (DoctorEnvironmentResponse, error) {
@@ -56,7 +57,7 @@ func DoctorTemplate(
 	report := doctor.TemplateRegistry(doctor.TemplateInput{
 		Name: contract.Name, Version: contract.Version, Root: contract.Root,
 		HasAnsible: contract.Ansible != nil, Inventory: contract.Inventory,
-	}).Run(context.Background(), doctor.ScopeTemplate, doctor.Input{}, doctor.Capabilities{})
+	}).Run(ctx, doctor.ScopeTemplate, doctor.Input{}, doctor.Capabilities{})
 	return DoctorEnvironmentResponse{
 		Result: output.Doctor{
 			Scope: "template",

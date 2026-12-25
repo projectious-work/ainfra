@@ -51,7 +51,7 @@ spec:
 	if status.Deployment != session.Project || len(status.Runs) != 0 {
 		t.Fatalf("unexpected status: %+v", status)
 	}
-	doctorResult, err := session.DoctorDeployment()
+	doctorResult, err := session.DoctorDeployment(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ spec:
 	if _, err := os.Stat(filepath.Join(projectRoot, ".ainfra")); !os.IsNotExist(err) {
 		t.Fatalf("run doctor created runtime directory: %v", err)
 	}
-	templateDoctor, err := session.DoctorTemplate()
+	templateDoctor, err := session.DoctorTemplate(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ spec:
 		environmentDoctor.EffectiveConfiguration == nil {
 		t.Fatalf("unexpected environment doctor: %+v", environmentDoctor)
 	}
-	reconciliation, err := session.PlanReconciliation()
+	reconciliation, err := session.PlanReconciliation(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

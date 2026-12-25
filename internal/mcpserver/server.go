@@ -226,7 +226,7 @@ func New(session app.MCPServeSession, options Options) *mcp.Server {
 	return server
 }
 
-func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requestLimiter) {
+func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requestLimiter) { //nolint:funlen // Predates the limit; the tool registry should move out.
 	redactor := session.Redactor()
 	logger := slog.New(slog.NewTextHandler(options.Stderr, &slog.HandlerOptions{
 		ReplaceAttr: func(_ []string, attribute slog.Attr) slog.Attr {
@@ -339,9 +339,9 @@ func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requ
 		Description: "Diagnose the startup project without reconciliation or mutation.",
 		Annotations: &mcp.ToolAnnotations{Title: "diagnose ainfra project", ReadOnlyHint: true,
 			IdempotentHint: true, OpenWorldHint: boolPointer(false)}},
-		func(_ context.Context, _ *mcp.CallToolRequest, _ DoctorDeploymentInput) (*mcp.CallToolResult,
+		func(ctx context.Context, _ *mcp.CallToolRequest, _ DoctorDeploymentInput) (*mcp.CallToolResult,
 			DoctorDeploymentResult, error) {
-			result, err := session.DoctorDeployment()
+			result, err := session.DoctorDeployment(ctx)
 			if err != nil {
 				code := "AINFRA-E2300"
 				var doctorError *app.DoctorError
@@ -387,9 +387,9 @@ func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requ
 		Description: "Diagnose the verified template bound to the startup project.",
 		Annotations: &mcp.ToolAnnotations{Title: "diagnose bound ainfra template", ReadOnlyHint: true,
 			IdempotentHint: true, OpenWorldHint: boolPointer(false)}},
-		func(_ context.Context, _ *mcp.CallToolRequest, _ DoctorTemplateInput) (*mcp.CallToolResult,
+		func(ctx context.Context, _ *mcp.CallToolRequest, _ DoctorTemplateInput) (*mcp.CallToolResult,
 			DoctorTemplateResult, error) {
-			result, err := session.DoctorTemplate()
+			result, err := session.DoctorTemplate(ctx)
 			if err != nil {
 				return &mcp.CallToolResult{IsError: true}, DoctorTemplateResult{
 					APIVersion: output.APIVersion, Tool: "ainfra.doctor.template", OK: false,
@@ -450,9 +450,9 @@ func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requ
 			Description: "Preview registered local repairs without applying them.",
 			Annotations: &mcp.ToolAnnotations{Title: "plan ainfra reconciliation",
 				ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: boolPointer(false)}},
-			func(_ context.Context, _ *mcp.CallToolRequest, _ ReconciliationPlanInput) (*mcp.CallToolResult,
+			func(ctx context.Context, _ *mcp.CallToolRequest, _ ReconciliationPlanInput) (*mcp.CallToolResult,
 				ReconciliationPlanResult, error) {
-				result, err := session.PlanReconciliation()
+				result, err := session.PlanReconciliation(ctx)
 				if err != nil {
 					return &mcp.CallToolResult{IsError: true}, ReconciliationPlanResult{
 						APIVersion: output.APIVersion, Tool: "ainfra.reconciliation.plan", OK: false,

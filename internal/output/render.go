@@ -56,7 +56,7 @@ type RenderOptions struct {
 }
 
 // Render writes one semantic result in the selected presentation.
-func Render(writer io.Writer, envelope Envelope, options RenderOptions) error {
+func Render(writer io.Writer, envelope Envelope, options RenderOptions) error { //nolint:funlen // Predates the limit; split it with its next change.
 	envelope.Result = options.Redactor.Value(envelope.Result)
 	envelope.Diagnostics, _ = options.Redactor.Value(envelope.Diagnostics).([]diagnostic.Diagnostic)
 	if options.Format == FormatJSON {
