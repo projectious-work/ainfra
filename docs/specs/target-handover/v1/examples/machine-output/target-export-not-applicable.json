@@ -1,0 +1,15 @@
+{
+  "apiVersion": "ainfra.result/v1",
+  "command": "target.export",
+  "ok": true,
+  "result": {
+    "deployment": {
+      "name": "development",
+      "root": "/work/deployments/development"
+    },
+    "runId": "20261224T200000Z-0123456789abcdef0123456789abcdef",
+    "applicability": "not-applicable",
+    "reason": "the result has no targets"
+  },
+  "diagnostics": []
+}
