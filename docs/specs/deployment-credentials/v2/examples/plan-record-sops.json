@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "runId": "20260813T180000Z-0123456789abcdef",
+  "intent": "apply",
+  "deployment": {
+    "name": "development",
+    "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "template": {
+    "source": "local:../../templates/example",
+    "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "inputs": [
+    {
+      "path": "terraform.tfvars",
+      "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+  ],
+  "engine": {
+    "name": "opentofu",
+    "version": "1.10.0",
+    "executableDigest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  },
+  "plan": {
+    "path": "plan.tfplan",
+    "digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "summaryPath": "plan.json"
+  },
+  "credentials": [
+    {
+      "slot": "hcloud-api",
+      "profile": "local-hcloud",
+      "provider": "sops",
+      "engine": "tofu",
+      "delivery": {
+        "environment": "HCLOUD_TOKEN"
+      },
+      "authority": {
+        "file": "/home/operator/secrets/hetzner.enc.yaml",
+        "key": [
+          "hcloud",
+          "token"
+        ],
+        "executable": {
+          "version": "3.9.0",
+          "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "version": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ]
+}
