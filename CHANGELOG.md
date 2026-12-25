@@ -38,6 +38,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added `ainfra target export` and the MCP tool `ainfra.target.export`. They
   hand over the targets of one exact run with an in-toto statement about its
   origin. The command line can sign it with an Ed25519 key.
+- Added the template `aws-kubernetes-baseline`: the private K3s cluster of the
+  Hetzner baseline on Amazon EC2. It is not certified; it was tested only
+  against a simulated AWS API.
 - Added `ainfra target verify`, which checks a handover against the policy of
   its consumer, without a deployment or network.
 - Added private evidence of the exact tools of every stage.

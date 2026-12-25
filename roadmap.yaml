@@ -205,7 +205,11 @@ groups:
           Add comparable certified templates for AWS, Microsoft Azure, and
           Google Cloud while preserving the same native-file and output
           contracts.
-        status: idea
+        status: in_progress
+        specs:
+          - aws-kubernetes-baseline@v1
+          - azure-kubernetes-baseline@v1
+          - google-cloud-kubernetes-baseline@v1
       - id: "15"
         kind: phase
         title: Specialized compute infrastructure templates
