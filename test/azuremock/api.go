@@ -36,7 +36,7 @@ type API struct {
 
 	mu         sync.Mutex // guards every field below
 	resources  map[string]*resource
-	operations map[string]bool // whether the operation was polled before
+	operations map[string]*operation
 	faults     []Fault
 	requests   []Request
 	sequence   int
@@ -49,8 +49,17 @@ type Request struct {
 	Status int
 }
 
-// Fault makes matching calls fail before they have an effect.
+// operation is a change that the client follows by polling.
+type operation struct {
+	polled  bool
+	failure string // Error code of an operation that ends without success.
+}
+
+// Fault makes matching calls fail before they have an effect. With Late set,
+// Azure accepts the change instead, and its operation fails afterwards. The
+// resource then exists in the state "Failed", and Status is not used.
 type Fault struct {
+	Late   bool
 	Method string
 	Path   string // Part of the path, compared without regard to case.
 	Skip   int    // Number of matching calls that pass first.
@@ -75,7 +84,7 @@ func refuse(status int, code, format string, arguments ...any) error {
 // NewServer starts an empty simulated subscription. The Azure provider accepts
 // only HTTPS, so clients must trust the certificate of the server.
 func NewServer(options Options) *API {
-	api := &API{options: options, resources: map[string]*resource{}, operations: map[string]bool{}}
+	api := &API{options: options, resources: map[string]*resource{}, operations: map[string]*operation{}}
 	api.server = httptest.NewTLSServer(http.HandlerFunc(api.serve))
 	return api
 }
@@ -163,15 +172,32 @@ func (a *API) answer(header http.Header, r *http.Request) (int, any, error) {
 	if r.URL.Query().Get("api-version") == "" {
 		return 0, nil, refuse(http.StatusBadRequest, "MissingApiVersionParameter", "the api-version is required")
 	}
-	if fault, found := a.takeFault(r); found {
+	fault, found := a.takeFault(r)
+	if found && !fault.Late {
 		header.Set("Retry-After", "1")
 		return 0, nil, refuse(fault.Status, fault.Code, "injected fault")
 	}
 	if name, found := strings.CutPrefix(r.URL.Path, "/operations/"); found {
 		return a.pollOperation(name)
 	}
-	return a.serveResource(header, r)
+	status, body, err := a.serveResource(header, r)
+	if found && err == nil {
+		a.failLatestOperation(r.URL.Path, fault.Code)
+	}
+	return status, body, err
 }
+
+// failLatestOperation lets the operation that was just started fail.
+func (a *API) failLatestOperation(path, code string) {
+	if started := a.operations[a.latestOperation()]; started != nil {
+		started.failure = code
+	}
+	if changed := a.resources[key(path)]; changed != nil {
+		changed.properties()["provisioningState"] = "Failed"
+	}
+}
+
+func (a *API) latestOperation() string { return fmt.Sprintf("%06d", a.sequence) }
 
 // metadata describes this server as a complete Azure cloud.
 func (a *API) metadata() any {
@@ -239,20 +265,26 @@ func (a *API) takeFault(r *http.Request) (Fault, bool) {
 // startOperation makes the client poll before it sees the result of a change.
 func (a *API) startOperation(header http.Header) {
 	a.sequence++
-	name := fmt.Sprintf("%06d", a.sequence)
-	a.operations[name] = false
+	name := a.latestOperation()
+	a.operations[name] = &operation{}
 	header.Set("Azure-AsyncOperation", a.server.URL+"/operations/"+name+"?api-version=mock")
 	header.Set("Retry-After", "0")
 }
 
 func (a *API) pollOperation(name string) (int, any, error) {
-	polled, found := a.operations[name]
+	started, found := a.operations[name]
 	if !found {
 		return 0, nil, refuse(http.StatusNotFound, "NotFound", "operation %s does not exist", name)
 	}
-	a.operations[name] = true
-	if !polled {
+	if !started.polled {
+		started.polled = true
 		return http.StatusOK, map[string]any{"status": "InProgress"}, nil
+	}
+	if started.failure != "" {
+		return http.StatusOK, map[string]any{
+			"status": "Failed",
+			"error":  map[string]any{"code": started.failure, "message": "injected fault"},
+		}, nil
 	}
 	return http.StatusOK, map[string]any{"status": "Succeeded"}, nil
 }

@@ -12,7 +12,7 @@ own notes.
 | `AZB-020` to `AZB-022` | `defaults_are_private`, `bastion_has_narrow_ingress` |
 | `AZB-023`, `AZB-024` | `tests/firewall.sh` |
 | `AZB-030` to `AZB-032` | One manual run in containers, see below. The roles equal those of the Hetzner template except for the firewall rules. |
-| `AZB-040` to `AZB-042` | `TestAzureLifecycleLeavesNothingBehind`, `TestAzureRateLimitIsRetried`, `TestAzureCapacityShortageIsReportedAndRecoverable`, `TestAzureDestroyKeepsForeignResources` |
+| `AZB-040` to `AZB-042` | `TestAzureLifecycleLeavesNothingBehind`, `TestAzureRateLimitIsRetried`, `TestAzureCapacityShortageIsReportedAndRecoverable`, `TestAzureLateFailureIsRecoverable`, `TestAzureDestroyKeepsForeignResources` |
 | `AZB-060` | `TestAzureRefusesAWrongSecret`, `tests/policy.py` |
 | `AZB-061` to `AZB-064` | `tests/policy.py`, `defaults_are_private` |
 
@@ -47,6 +47,25 @@ support the Azure template itself yet.
 - Azure leaves out `additionalCapabilities` when nothing is enabled. Otherwise
   every second plan would show a change. The simulated API assumes it.
 - `Standard_B2s_v2` is available in all three zones of `germanywestcentral`.
+
+## 2026-12-25 Independent review: late failures
+
+An independent review found that the template did not meet `AZB-041` and
+`AZB-042` when Azure accepts a resource and fails to provision it afterwards,
+for example for lack of capacity. By default the provider stores a resource
+only after its operation succeeded. The next apply then stopped because the
+resource already existed, and a destroy did not know it.
+
+The simulated API can now fail an accepted change. The test failed in this way
+for virtual machines, network interfaces, public addresses, the NAT gateway,
+the security group, the virtual network, and the subnet. The provider option
+`persist_id_on_create_before_polling_for_completion` stores every resource
+before its operation ends. The next apply replaces a failed resource, and a
+destroy removes it.
+
+The provider documentation warns that Azure can, in rare cases, refuse to
+delete a failed resource. Such a resource stays in the state and needs manual
+cleanup. The simulated API does not cover this case.
 
 ## 2026-12-25 Security review
 
