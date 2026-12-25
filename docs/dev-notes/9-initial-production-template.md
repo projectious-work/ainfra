@@ -109,3 +109,12 @@ Images and downloaded programs are pinned by digest. The direct Python packages
 are pinned by version; their dependencies and the Debian packages are not. All credentials are random and are
 created for one run. The report contained no private key, token, or signed
 identity.
+
+## 2026-12-25 Container tests on ARM64
+
+The owner ran `scripts/test-containers` with three servers and one worker on
+ARM64 (OrbStack, Docker 29.8.2). All 13 steps passed on commit `a16c617`. The
+archive did not name the commit; it was found by the digest of the binary.
+
+The archive also held kernel messages of the computer, because a privileged
+container can read them. The script now leaves them out and records the commit.

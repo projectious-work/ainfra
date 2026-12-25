@@ -81,6 +81,11 @@ trap 'exit 130' HUP INT TERM
 remove
 mkdir -p "$report"
 
+commit=$(git rev-parse HEAD)
+if [ -n "$(git status --porcelain -- cmd internal test templates go.mod go.sum scripts)" ]; then
+  commit="$commit with local changes"
+fi
+echo "Testing commit $commit."
 echo "Building the images. The first time takes several minutes."
 git ls-files -z --cached --others --exclude-standard -- \
   cmd internal test templates go.mod go.sum |
@@ -184,17 +189,21 @@ journey=journey.py
 docker exec "$controller" python3 "/opt/$journey" "$servers" "$workers" || status=$?
 
 docker cp --quiet "$controller:/home/runner/report/." "$report"
+# A privileged container also sees the kernel messages of the host. They can
+# name other containers, so they stay out of the report.
 index=1
 while [ "$index" -le "$count" ]; do
   docker exec "$prefix-node-$index" sh -c \
-    'systemctl --failed --no-pager; journalctl --no-pager --lines 3000' \
+    'systemctl --failed --no-pager
+     journalctl --no-pager --lines 3000 --exclude-identifier kernel' \
     >"$report/logs/node-$index.txt" 2>&1 || true
   index=$((index + 1))
 done
+printf '%s\n' "$commit" >"$report/commit.txt"
 docker version --format '{{.Server.Version}} {{.Server.Os}}/{{.Server.Arch}}' >"$report/docker.txt"
 docker info --format '{{.OperatingSystem}}, cgroup {{.CgroupVersion}}, {{.Driver}}' >>"$report/docker.txt"
 archive=$report.tar.gz
-tar -czf "$archive" -C "$(dirname -- "$report")" "$(basename -- "$report")"
+COPYFILE_DISABLE=1 tar --no-xattrs -czf "$archive" -C "$(dirname -- "$report")" "$(basename -- "$report")"
 
 if [ "$status" -eq 0 ]; then
   echo "All steps passed."
