@@ -41,6 +41,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added `ainfra target verify`, which checks a handover against the policy of
   its consumer, without a deployment or network.
 - Added private evidence of the exact tools of every stage.
+- Added template catalogs: `ainfra catalog build` publishes a signed list of
+  recommended and revoked template versions, and `ainfra catalog verify` checks
+  it. With `templateCatalog` in the configuration, ainfra refuses templates that
+  the catalog does not accept. MCP clients read it with
+  `ainfra_catalog_inspect`.
 - Added the draft template `google-cloud-kubernetes-baseline`: K3s on private
   Compute Engine servers behind Cloud NAT, with the variables, target, and
   lifecycle of the Hetzner baseline. It was tested only against a simulated API,
@@ -73,6 +78,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- `ainfra template lock` and `template update` no longer crash for a Git source.
 - An MCP approval for an authoring, template, or reconciliation change now
   works only once even if the server restarts.
 - `ainfra plan --destroy` now refuses a plan that deletes nothing. Previously,

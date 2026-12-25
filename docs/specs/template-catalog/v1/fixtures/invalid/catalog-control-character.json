@@ -1,0 +1,79 @@
+{
+  "apiVersion": "ainfra.catalog/v1",
+  "name": "platform-templates",
+  "publisher": {
+    "name": "Example Platform Team",
+    "url": "https://platform.example.invalid"
+  },
+  "sequence": 3,
+  "issuedAt": "2026-12-25T06:00:00Z",
+  "templates": [
+    {
+      "name": "hetzner-kubernetes-baseline",
+      "version": "1.1.0",
+      "description": "red \u001b[31m",
+      "source": "git::https://git.example.invalid/platform/templates.git//hetzner-kubernetes-baseline",
+      "ref": "v1.1.0",
+      "commit": "8d8e383bc5e5038c50d30c7ec28adf3efcfb8324",
+      "digest": "sha256:59b86d7abcf4ac0a782913b0ad3a3d1dc69791e4df36d30c49677d01a8923b95",
+      "contract": "ainfra.projectious.work/v1",
+      "engines": {
+        "opentofu": ">=1.10.0 <2.0.0",
+        "ansible": ">=2.18.0 <3.0.0"
+      },
+      "inventory": "ainfra_inventory",
+      "status": {
+        "state": "active"
+      },
+      "attestations": [
+        {
+          "type": "https://in-toto.io/attestation/test-result/v0.1",
+          "uri": "https://platform.example.invalid/reports/1.1.0.json",
+          "digest": "sha256:ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
+        }
+      ]
+    },
+    {
+      "name": "hetzner-kubernetes-baseline",
+      "version": "1.0.0",
+      "description": "Private Hetzner K3s baseline",
+      "source": "git::https://git.example.invalid/platform/templates.git//hetzner-kubernetes-baseline",
+      "ref": "v1.0.0",
+      "commit": "34808390ec1ffd1b186bcddd48077165fc3689c6",
+      "digest": "sha256:4260f80db1a81b11067ccc414b367dcae422d9712c3f5bb333bcdc2120b3cf2d",
+      "contract": "ainfra.projectious.work/v1",
+      "engines": {
+        "opentofu": ">=1.10.0 <2.0.0",
+        "ansible": ">=2.18.0 <3.0.0"
+      },
+      "inventory": "ainfra_inventory",
+      "status": {
+        "state": "deprecated",
+        "reason": "Pods cannot reach the cluster DNS.",
+        "since": "2026-12-24T18:00:00Z",
+        "replacement": "1.1.0"
+      }
+    },
+    {
+      "name": "hetzner-kubernetes-baseline",
+      "version": "0.9.0",
+      "description": "Private Hetzner K3s baseline",
+      "source": "git::https://git.example.invalid/platform/templates.git//hetzner-kubernetes-baseline",
+      "ref": "v0.9.0",
+      "commit": "d7918b22489480ef2792816e63a9251469856e5e",
+      "digest": "sha256:8fec7460bb44b44fa3a86a2f51ed5e29d81a2b38f9c857fff8c107c68dd548fc",
+      "contract": "ainfra.projectious.work/v1",
+      "engines": {
+        "opentofu": ">=1.10.0 <2.0.0",
+        "ansible": ">=2.18.0 <3.0.0"
+      },
+      "inventory": "ainfra_inventory",
+      "status": {
+        "state": "revoked",
+        "reason": "The bastion accepts connections from every address.",
+        "since": "2026-12-20T09:00:00Z",
+        "replacement": "1.1.0"
+      }
+    }
+  ]
+}

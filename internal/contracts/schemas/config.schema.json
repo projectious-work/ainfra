@@ -140,6 +140,34 @@
         }
       }
     },
+    "templateCatalog": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "description": "Accepted only from operator-controlled files.",
+      "properties": {
+        "signingProfile": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,62}$"
+        },
+        "directory": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "dependentRequired": {
+        "directory": [
+          "policy"
+        ],
+        "policy": [
+          "directory"
+        ]
+      }
+    },
     "policyChecks": {
       "type": "object",
       "minProperties": 1,
