@@ -62,15 +62,35 @@ selector = selectors.DefaultSelector()
 for port in map(int, sys.argv[2:]):
     server = socket.create_server(("0.0.0.0", port))
     selector.register(server, selectors.EVENT_READ)
+# Only the peer has the metadata address. The answer must come from it.
+datagram = []
+for port in (53, 123):
+    server = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        server.bind(("169.254.169.254", port))
+    except OSError:
+        break
+    datagram.append(server)
+    selector.register(server, selectors.EVENT_READ)
 open(sys.argv[1], "w").close()
 while True:
     for key, _ in selector.select():
-        key.fileobj.accept()[0].close()
+        if key.fileobj in datagram:
+            key.fileobj.sendto(b"answer", key.fileobj.recvfrom(64)[1])
+        else:
+            key.fileobj.accept()[0].close()
 PY
 cat >"$test_root/connect.py" <<'PY'
 import socket, sys
+address, (port, _, protocol) = sys.argv[1], sys.argv[2].partition("/")
 try:
-    socket.create_connection((sys.argv[1], int(sys.argv[2])), timeout=1).close()
+    if protocol == "udp":
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
+            client.settimeout(1)
+            client.sendto(b"question", (address, int(port)))
+            client.recv(64)
+    else:
+        socket.create_connection((address, int(port)), timeout=1).close()
 except OSError:
     sys.exit(1)
 PY
@@ -103,7 +123,8 @@ check() {
 
 # Without rules everything must connect, or a later "blocked" proves nothing.
 for target in "10.42.0.11 22" "10.42.0.12 2379" "192.0.2.2 443" \
-  "169.254.169.254 53" "169.254.169.254 80"; do
+  "169.254.169.254 53" "169.254.169.254 80" \
+  "169.254.169.254 53/udp" "169.254.169.254 123/udp"; do
   # shellcheck disable=SC2086
   check open pod $target "unfiltered $target"
 done
@@ -124,6 +145,8 @@ check open pod 10.42.0.12 6443 "pod to API on another node"
 check open pod 10.42.0.11 10250 "pod to kubelet on its node"
 check open pod 10.42.0.12 10250 "pod to kubelet on another node"
 check open pod 169.254.169.254 53 "pod to DNS of Google Cloud"
+check open pod 169.254.169.254 53/udp "pod to DNS of Google Cloud over UDP"
+check blocked pod 169.254.169.254 123/udp "pod to time server on the metadata address"
 check blocked pod 169.254.169.254 80 "pod to metadata server"
 check blocked pod 10.42.0.11 22 "pod to SSH on its node"
 check blocked pod 10.42.0.12 22 "pod to SSH on another node"
