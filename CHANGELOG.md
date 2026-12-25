@@ -52,6 +52,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   never in a real project.
 - Added `scripts/test-containers`, which deploys the Hetzner template with real
   Ansible, K3s, and OpenBao to containers on the own computer.
+- Added the draft template `azure-kubernetes-baseline`, a private K3s cluster on
+  Microsoft Azure. It was tested only against a simulated Azure API.
 
 - Added policy checks. A program of the operator, for example Open Policy
   Agent, decides before ainfra publishes a plan, applies it, or destroys a

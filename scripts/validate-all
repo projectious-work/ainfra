@@ -39,6 +39,7 @@ run python3 .standards/standards.py check
 run python3 .standards/standards.py check-specs
 run scripts/validate-licences
 run templates/hetzner-kubernetes-baseline/tests/validate.sh
+run templates/azure-kubernetes-baseline/tests/validate.sh
 run templates/google-cloud-kubernetes-baseline/tests/validate.sh
 run scripts/validate-cli-contracts
 run scripts/test-container-gate

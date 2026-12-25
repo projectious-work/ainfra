@@ -23,6 +23,12 @@ resources, and independently confirmed that no owned Hetzner resources
 remained. Every new deployment still requires its own authorization, trust
 bootstrap, validation, and teardown evidence.
 
+## Azure private K3s draft
+
+`templates/azure-kubernetes-baseline` builds the same cluster on Microsoft
+Azure. It has not run on real Azure yet; see
+[its page](/docs/azure-k3s-template/).
+
 ## Google Cloud private K3s draft
 
 `templates/google-cloud-kubernetes-baseline` builds the same kind of cluster on

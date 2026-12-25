@@ -55,11 +55,12 @@ the real Hetzner provider against a simulated API in `test/hcloudmock/`. It
 covers plan, apply, inventory, a repeated plan, bastion removal, destroy with a
 leak check, rate limits, and recovery from partial failures. It also tests
 credentials with an OpenBao simulated in `test/baomock/` and the real `sops`.
-Some of these tests wait for the end of a lease, so the script takes about 80
-seconds. The Google Cloud template runs the same way against the Compute Engine
-API simulated in `test/gcemock/`. The script needs OpenTofu, `sops` 3.9.0 or
-later, and `age-keygen`, and downloads the locked providers once from GitHub. No
-server is started, so it does not test Ansible, K3s, or networking, and it does not replace the live
+Some of these tests wait for the end of a lease, so the Hetzner part takes about
+80 seconds. The Google Cloud template runs the same way against the Compute
+Engine API simulated in `test/gcemock/`. The script needs OpenTofu, `sops` 3.9.0
+or later, and `age-keygen`, and downloads the locked providers once from GitHub.
+No server is started, so it does not test Ansible, K3s, or networking, and it
+does not replace the live
 certification of a template.
 
 Test Ansible, K3s, and OpenBao in containers on your own computer:
@@ -85,6 +86,11 @@ Docker, so that the next run is faster.
   `AINFRA_TEST_CA` to its certificate file.
 - Not covered: the real Hetzner API, cloud-init, a connected Cloudflare Tunnel,
   the audit service, and dynamic OpenBao credentials.
+
+`scripts/test-infra` also runs the Azure template against a simulated API in
+`test/azuremock/`. The first run downloads the Azure provider from GitHub, about
+60 MB, and needs about 220 MB of disk space. With this template the script takes
+about 3 minutes. `scripts/test-infra -short` skips the longest test.
 
 To explore by hand, start the API with `go run ./test/hcloudmock/cmd/hcloud-mock`
 and set its address as the `endpoint` of the `hcloud` provider block in a copy
