@@ -121,6 +121,12 @@
           },
           {
             "$ref": "#/$defs/openbaoProfile"
+          },
+          {
+            "$ref": "#/$defs/awsStsProfile"
+          },
+          {
+            "$ref": "#/$defs/googleSecretManagerProfile"
           }
         ]
       }
@@ -318,7 +324,10 @@
       ],
       "properties": {
         "provider": {
-          "const": "openbao"
+          "enum": [
+            "openbao",
+            "vault"
+          ]
         },
         "address": {
           "type": "string",
@@ -435,6 +444,161 @@
           }
         }
       ]
+    },
+    "awsStsProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "region",
+        "roleArn",
+        "jwtFile",
+        "field"
+      ],
+      "properties": {
+        "provider": {
+          "const": "aws-sts"
+        },
+        "region": {
+          "type": "string",
+          "pattern": "^[a-z]{2,}(-[a-z]+)+-[0-9]{1,2}$"
+        },
+        "endpoint": {
+          "type": "string",
+          "pattern": "^https?://[^/?#@\\s]+$",
+          "description": "Default: the regional endpoint of AWS STS."
+        },
+        "caFile": {
+          "type": "string",
+          "pattern": "^/.+$"
+        },
+        "roleArn": {
+          "type": "string",
+          "pattern": "^arn:(aws|aws-cn|aws-us-gov):iam::[0-9]{12}:role/([!-~]+/)?[A-Za-z0-9_+=,.@-]{1,64}$"
+        },
+        "sessionName": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_+=,.@-]{2,64}$",
+          "default": "ainfra"
+        },
+        "jwtFile": {
+          "type": "string",
+          "pattern": "^/.+$"
+        },
+        "field": {
+          "enum": [
+            "accessKeyId",
+            "secretAccessKey",
+            "sessionToken"
+          ]
+        },
+        "duration": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(s|m|h)$",
+          "default": "1h",
+          "description": "From 15m to 12h, and longer than minimumLifetime."
+        },
+        "minimumLifetime": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(s|m|h)$",
+          "default": "15m",
+          "description": "At least 2m."
+        }
+      }
+    },
+    "googleSecretManagerProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "project",
+        "secret",
+        "identityProvider",
+        "jwtFile"
+      ],
+      "properties": {
+        "provider": {
+          "const": "google-secret-manager"
+        },
+        "project": {
+          "type": "string",
+          "pattern": "^([a-z][a-z0-9-]{4,28}[a-z0-9]|[1-9][0-9]*)$"
+        },
+        "secret": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,255}$"
+        },
+        "version": {
+          "type": [
+            "string",
+            "integer"
+          ],
+          "pattern": "^(latest|[1-9][0-9]*)$",
+          "minimum": 1,
+          "default": "latest"
+        },
+        "identityProvider": {
+          "type": "string",
+          "pattern": "^//iam\\.googleapis\\.com/projects/[1-9][0-9]*/locations/global/workloadIdentityPools/[a-z0-9-]{4,32}/providers/[a-z0-9-]{4,32}$"
+        },
+        "jwtFile": {
+          "type": "string",
+          "pattern": "^/.+$"
+        },
+        "serviceAccount": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*@[a-z0-9.-]+\\.gserviceaccount\\.com$"
+        },
+        "endpoints": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sts": {
+              "type": "string",
+              "pattern": "^https?://[^/?#@\\s]+$",
+              "default": "https://sts.googleapis.com"
+            },
+            "iamCredentials": {
+              "type": "string",
+              "pattern": "^https?://[^/?#@\\s]+$",
+              "default": "https://iamcredentials.googleapis.com"
+            },
+            "secretManager": {
+              "type": "string",
+              "pattern": "^https?://[^/?#@\\s]+$",
+              "default": "https://secretmanager.googleapis.com"
+            }
+          }
+        },
+        "caFile": {
+          "type": "string",
+          "pattern": "^/.+$"
+        },
+        "allowRotation": {
+          "type": "boolean",
+          "default": false,
+          "description": "Only for version latest."
+        }
+      },
+      "if": {
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "not": {
+              "const": "latest"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "allowRotation": {
+            "const": false
+          }
+        }
+      }
     }
   }
 }

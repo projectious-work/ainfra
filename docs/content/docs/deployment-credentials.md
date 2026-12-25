@@ -76,9 +76,11 @@ credentialProfiles:
 
 This needs `sops` 3.9.0 or later in `PATH`, in `executables.sops`, or in
 `AINFRA_SOPS_PATH`. The key must select a string. ainfra is tested with age
-keys. `sops` receives only `HOME`, `PATH`, `GNUPGHOME`, `XDG_CONFIG_HOME`,
+keys, and against simulations of AWS KMS and the transit engine of Vault. `sops` receives only `HOME`, `PATH`, `GNUPGHOME`, `XDG_CONFIG_HOME`,
 `SSL_CERT_FILE`, and `SSL_CERT_DIR`. List other variables, for example
-`SOPS_AGE_KEY_FILE`, in `passEnvironment`.
+`SOPS_AGE_KEY_FILE`, in `passEnvironment`. A key in AWS KMS needs, for example,
+`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN` there, and
+a key in Vault needs `VAULT_TOKEN`.
 
 ### OpenBao
 
@@ -125,17 +127,103 @@ The `default` policy of OpenBao contains the three `auth/token` paths and
 
 **Important:** OpenBao must not be a resource of the deployment that reads from
 it. Otherwise, you cannot recreate or destroy the deployment when OpenBao is
-gone. ainfra cannot check this.
+gone. ainfra cannot check this. The same applies to every other secret store.
+
+### HashiCorp Vault
+
+`provider: vault` has the same fields, rules, and policy paths as `openbao`. The
+two names are different authorities: a plan made with one is refused with the
+other.
+
+### AWS STS
+
+`aws-sts` gives a deployment temporary AWS credentials without a stored access
+key. It trades the OIDC token of a CI job or a Kubernetes service account for a
+session of an IAM role.
+
+A credential has three parts, so it needs three slots and three profiles that
+differ only in `field`. ainfra takes them from one session:
+
+```yaml
+credentialProfiles:
+  aws-key-id:
+    provider: aws-sts
+    region: eu-central-1
+    roleArn: arn:aws:iam::123456789012:role/ainfra-deployer
+    jwtFile: /run/secrets/identity.jwt
+    field: accessKeyId
+    duration: 1h
+  aws-secret-key:
+    provider: aws-sts
+    region: eu-central-1
+    roleArn: arn:aws:iam::123456789012:role/ainfra-deployer
+    jwtFile: /run/secrets/identity.jwt
+    field: secretAccessKey
+    duration: 1h
+  aws-session-token:
+    provider: aws-sts
+    region: eu-central-1
+    roleArn: arn:aws:iam::123456789012:role/ainfra-deployer
+    jwtFile: /run/secrets/identity.jwt
+    field: sessionToken
+    duration: 1h
+```
+
+The template delivers them as `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and
+`AWS_SESSION_TOKEN`.
+
+- The trust policy of the role must allow `sts:AssumeRoleWithWebIdentity` for
+  your identity provider. Limit it to the audience and subject of the job. The
+  role itself needs only the permissions of the deployment.
+- `duration` is between 15 minutes and 12 hours and at most the maximum session
+  duration of the role. It must cover the longest phase, because ainfra cannot
+  renew a session. If less than one minute remains, ainfra interrupts the tool.
+- **AWS cannot revoke a session.** It stays valid until `duration` has passed,
+  also after ainfra has finished.
+- `sessionName` appears in CloudTrail. The default is `ainfra`. `endpoint`
+  selects another address, for example of a VPC endpoint.
+
+### Google Secret Manager
+
+```yaml
+credentialProfiles:
+  hetzner-operator:
+    provider: google-secret-manager
+    project: example-infrastructure
+    secret: hetzner-token
+    identityProvider: //iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/ainfra-pool/providers/ci-provider
+    serviceAccount: ainfra-deployer@example-infrastructure.iam.gserviceaccount.com
+    jwtFile: /run/secrets/identity.jwt
+```
+
+ainfra trades the OIDC token for a Google access token and reads one secret. The
+complete secret is the value; ainfra does not select a part of it.
+
+- The identity needs `roles/secretmanager.secretAccessor` on this secret. With
+  `serviceAccount`, the service account needs that role, and the identity needs
+  `roles/iam.workloadIdentityUser` on the service account.
+- `version` is `latest` or a number.
+- ainfra cannot revoke the access tokens. They never leave its memory and end
+  after 5 minutes for a service account, otherwise after at most one hour.
+- `endpoints` selects other addresses for `sts`, `iamCredentials`, and
+  `secretManager`, for example of Private Service Connect. Regional secrets are
+  not supported.
 
 ## What the reviewed plan binds
 
 The plan record names the slot, profile, provider, and authority of each
-credential, and the version for SOPS and OpenBao KV. It never contains the
+credential, and the version for SOPS, OpenBao and Vault KV, and Google Secret
+Manager. It never contains the
 value. Apply, destroy, output, configure, and deploy stop with `AINFRA-E6006`
 when any of this changed after planning. Create a new plan in that case.
 
 An OpenBao profile with `allowRotation: true` accepts a new version of the same
-secret, provided that the identity has an entity ID that stays the same.
+secret, provided that the identity has an entity ID that stays the same. A
+Google profile accepts it with `allowRotation: true` and `version: latest`.
+
+For AWS and Google, the authority includes issuer and subject of the OIDC token.
+If your CI system gives the plan job and the apply job different subjects, use
+one common identity for both.
 
 A template that declares slots receives only the declared credentials. Without
 slots, OpenTofu keeps receiving `HCLOUD_TOKEN` from your environment.

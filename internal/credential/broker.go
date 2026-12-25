@@ -50,6 +50,41 @@ type source struct {
 	authority map[string]any
 }
 
+// session is one authenticated use of a service: at most one login, one read,
+// and one issued credential.
+type session interface {
+	// found returns the identity and, if the session read it, the value.
+	found(profile Profile) (source, error)
+	// remaining is the lifetime of an issued credential.
+	remaining() time.Duration
+	// refresh extends the lifetime where the service allows it.
+	refresh(ctx context.Context) error
+	// close revokes what ainfra obtained, where the service allows it.
+	close(ctx context.Context) error
+}
+
+// openSession authenticates and, when read is set, obtains the credential. The
+// session is never nil, and the caller closes it also after a failure.
+func openSession(ctx context.Context, name string, profile Profile, read bool,
+	redactor *security.Redactor,
+) (session, error) {
+	switch profile.Provider {
+	case ProviderAWSSTS:
+		return openAWS(ctx, name, profile, read, redactor)
+	case ProviderGoogleSecretManager:
+		return openGoogle(ctx, name, profile, redactor)
+	default:
+		return openBao(ctx, name, profile, read, redactor)
+	}
+}
+
+// heldSession is a session with the first profile that opened it.
+type heldSession struct {
+	session
+	name    string
+	profile Profile
+}
+
 // Broker connects the slots of one template with the profiles of the operator.
 type Broker struct {
 	slots    []Slot
@@ -139,10 +174,10 @@ func (broker *Broker) Check(ctx context.Context, phases, delivered []string) ([]
 	return bindings, errors.Join(err, set.revoke(ctx))
 }
 
-// acquisitionSet owns the OpenBao sessions of one acquisition.
+// acquisitionSet owns the sessions of one acquisition.
 type acquisitionSet struct {
 	broker   *Broker
-	sessions map[string]*baoSession
+	sessions map[string]heldSession
 }
 
 func (set *acquisitionSet) acquire(ctx context.Context, slots []Slot, deliver bool) (
@@ -163,7 +198,7 @@ func (set *acquisitionSet) acquire(ctx context.Context, slots []Slot, deliver bo
 		if err != nil {
 			return nil, nil, fmt.Errorf("credential slot %q: %w", slot.Name, err)
 		}
-		if deliver || profile.Provider != ProviderOpenBao || profile.Engine != engineDynamic {
+		if deliver || !profile.leased() {
 			broker.host.Redactor.Add(found.value)
 			value, err := checkValue(found.value, slot.Delivery)
 			if err != nil {
@@ -206,46 +241,41 @@ func (set *acquisitionSet) source(ctx context.Context, name string, profile Prof
 		return broker.sops.read(ctx, name, profile, broker.host.Parent)
 	}
 	key := sessionKey(profile)
-	session, open := set.sessions[key]
+	held, open := set.sessions[key]
 	if !open {
-		read := deliver || profile.Engine == engineKV
-		opened, err := openBao(ctx, name, profile, read, broker.host.Redactor)
+		read := deliver || !profile.leased()
+		opened, err := openSession(ctx, name, profile, read, broker.host.Redactor)
+		held = heldSession{session: opened, name: name, profile: profile}
 		if set.sessions == nil {
-			set.sessions = map[string]*baoSession{}
+			set.sessions = map[string]heldSession{}
 		}
-		set.sessions[key] = opened
+		set.sessions[key] = held
 		if err != nil {
 			return source{}, err
 		}
-		session = opened
-		if profile.Engine == engineKV {
+		if !profile.leased() {
 			// The token has done its work. A token from a file stays valid.
-			if err := session.close(context.WithoutCancel(ctx)); err != nil {
+			if err := held.close(context.WithoutCancel(ctx)); err != nil {
 				return source{}, err
 			}
-		} else if read && session.remaining() < lifetime {
-			_ = session.refresh(ctx)
-			if session.remaining() < lifetime {
+		} else if read && held.remaining() < lifetime {
+			_ = held.refresh(ctx)
+			if held.remaining() < lifetime {
 				return source{}, acquisition(name, errors.New("the credential does not live long enough"))
 			}
 		}
 	}
-	result := source{version: session.version, authority: session.authority(profile)}
-	if session.data == nil {
-		return result, nil
-	}
-	value, err := session.field(profile.Field)
+	found, err := held.found(profile)
 	if err != nil {
 		return source{}, acquisition(name, err)
 	}
-	result.value = value
-	return result, nil
+	return found, nil
 }
 
 func (set *acquisitionSet) revoke(ctx context.Context) error {
 	var failures []error
-	for _, session := range set.sessions {
-		failures = append(failures, session.close(context.WithoutCancel(ctx)))
+	for _, held := range set.sessions {
+		failures = append(failures, held.close(context.WithoutCancel(ctx)))
 	}
 	set.sessions = nil
 	return errors.Join(failures...)
@@ -335,31 +365,31 @@ func (lease *Lease) deliver(slots []Slot, values map[string]string, bases []stri
 func (lease *Lease) watch(ctx context.Context) {
 	watched, stop := context.WithCancel(ctx)
 	lease.stop = stop
-	for _, session := range lease.set.sessions {
-		if session.profile.Engine != engineDynamic {
+	for _, held := range lease.set.sessions {
+		if !held.profile.leased() {
 			continue
 		}
-		lease.monitor.Go(func() { lease.keep(watched, session) })
+		lease.monitor.Go(func() { lease.keep(watched, held) })
 	}
 }
 
-func (lease *Lease) keep(ctx context.Context, session *baoSession) {
+func (lease *Lease) keep(ctx context.Context, held heldSession) {
 	for {
-		remaining := session.remaining()
+		remaining := held.remaining()
 		wait := max(min(remaining*2/3, remaining-lease.margin), lease.margin/60)
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(wait):
 		}
-		_ = session.refresh(ctx)
+		_ = held.refresh(ctx)
 		if ctx.Err() != nil {
 			return
 		}
-		if session.remaining() <= lease.margin {
+		if held.remaining() <= lease.margin {
 			lease.mu.Lock()
 			lease.lost = fail(CodeLost,
-				"credential profile %q: the credential was about to end while the engine ran", session.name)
+				"credential profile %q: the credential was about to end while the engine ran", held.name)
 			lease.mu.Unlock()
 			lease.cancel()
 			return
@@ -457,8 +487,11 @@ func sameAuthority(left, right Binding) bool {
 // because sameAuthority passed.
 func (broker *Broker) mayRotate(binding Binding) bool {
 	profile := broker.profiles[binding.Profile]
-	if profile.Provider != ProviderOpenBao || !profile.AllowRotation {
+	if !profile.AllowRotation {
 		return false
+	}
+	if profile.Provider == ProviderGoogleSecretManager {
+		return true // The recorded subject and resource names are never empty.
 	}
 	var authority struct {
 		EntityID string `json:"entityId"`

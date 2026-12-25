@@ -1,6 +1,6 @@
 // Package credential acquires deployment credentials just in time, delivers
 // them to exactly one lifecycle phase, and removes them afterwards. It
-// implements deployment-credentials@v1.
+// implements deployment-credentials@v1 and the draft of its version 2.
 package credential
 
 import (
@@ -31,9 +31,12 @@ const (
 
 // Credential providers.
 const (
-	ProviderEnvironment = "environment"
-	ProviderSOPS        = "sops"
-	ProviderOpenBao     = "openbao"
+	ProviderEnvironment         = "environment"
+	ProviderSOPS                = "sops"
+	ProviderOpenBao             = "openbao"
+	ProviderVault               = "vault"
+	ProviderAWSSTS              = "aws-sts"
+	ProviderGoogleSecretManager = "google-secret-manager"
 )
 
 const (
@@ -108,6 +111,14 @@ type Profile struct {
 	Field           string
 	MinimumLifetime time.Duration
 	AllowRotation   bool
+	AWS             AWSRole
+	Google          GoogleSecret
+}
+
+// leased reports whether the source issues a new credential with an end of
+// its own at every acquisition.
+func (profile Profile) leased() bool {
+	return profile.Provider == ProviderAWSSTS || profile.Engine == engineDynamic
 }
 
 // ParseSlots strictly decodes and validates spec.credentials of a template.
@@ -276,10 +287,14 @@ func parseProfile(node *yaml.Node) (Profile, error) {
 		return parseEnvironmentProfile(node)
 	case ProviderSOPS:
 		return parseSOPSProfile(node)
-	case ProviderOpenBao:
+	case ProviderOpenBao, ProviderVault:
 		return parseOpenBaoProfile(node)
+	case ProviderAWSSTS:
+		return parseAWSProfile(node)
+	case ProviderGoogleSecretManager:
+		return parseGoogleProfile(node)
 	default:
-		return Profile{}, errors.New("provider must be environment, sops, or openbao")
+		return Profile{}, errors.New("provider must be environment, sops, openbao, vault, aws-sts, or google-secret-manager")
 	}
 }
 
@@ -360,15 +375,8 @@ func parseOpenBaoProfile(node *yaml.Node) (Profile, error) {
 		Namespace: value.Namespace, CAFile: value.CAFile, Engine: value.Engine,
 		Mount: value.Mount, Path: value.Path, Field: value.Field,
 		AllowRotation: value.AllowRotation}
-	if !addressPattern.MatchString(value.Address) {
-		return Profile{}, errors.New("address must be a URL with host and port only")
-	}
-	address, err := url.Parse(value.Address)
-	if err != nil || address.Hostname() == "" {
-		return Profile{}, errors.New("address must be a URL with host and port only")
-	}
-	if address.Scheme == "http" && !loopback(address.Hostname()) {
-		return Profile{}, errors.New("address must use https, because the host is remote")
+	if err := checkAddress("address", value.Address); err != nil {
+		return Profile{}, err
 	}
 	if present["namespace"] && value.Namespace == "" {
 		return Profile{}, errors.New("namespace must not be empty")
@@ -376,9 +384,11 @@ func parseOpenBaoProfile(node *yaml.Node) (Profile, error) {
 	if present["caFile"] && !absolute(value.CAFile) {
 		return Profile{}, errors.New("caFile must be an absolute path")
 	}
-	if profile.Auth, err = parseAuth(&value.Auth); err != nil {
+	auth, err := parseAuth(&value.Auth)
+	if err != nil {
 		return Profile{}, err
 	}
+	profile.Auth = auth
 	if !safeURLPath(value.Mount) || !safeURLPath(value.Path) {
 		return Profile{}, errors.New("mount and path must be relative and normalized")
 	}
@@ -396,19 +406,43 @@ func parseOpenBaoProfile(node *yaml.Node) (Profile, error) {
 		}
 		profile.MinimumLifetime = defaultMinimumLifetime
 		if present["minimumLifetime"] {
-			if !durationPattern.MatchString(value.MinimumLifetime) {
-				return Profile{}, errors.New("minimumLifetime must be a number with the unit s, m, or h")
+			if profile.MinimumLifetime, err = parseMinimumLifetime(value.MinimumLifetime); err != nil {
+				return Profile{}, err
 			}
-			lifetime, err := time.ParseDuration(value.MinimumLifetime)
-			if err != nil || lifetime < leastMinimumLifetime {
-				return Profile{}, errors.New("minimumLifetime must be at least 2m")
-			}
-			profile.MinimumLifetime = lifetime
 		}
 	default:
 		return Profile{}, errors.New("engine must be kv-v2 or dynamic")
 	}
 	return profile, nil
+}
+
+// checkAddress accepts a URL with host and port. Plain HTTP stays on the
+// machine.
+func checkAddress(field, value string) error {
+	address, err := url.Parse(value)
+	if err != nil || !addressPattern.MatchString(value) || address.Hostname() == "" {
+		return fmt.Errorf("%s must be a URL with host and port only", field)
+	}
+	if address.Scheme == "http" && !loopback(address.Hostname()) {
+		return fmt.Errorf("%s must use https, because the host is remote", field)
+	}
+	return nil
+}
+
+func parseMinimumLifetime(value string) (time.Duration, error) {
+	lifetime, err := parseDuration("minimumLifetime", value)
+	if err == nil && lifetime < leastMinimumLifetime {
+		err = errors.New("minimumLifetime must be at least 2m")
+	}
+	return lifetime, err
+}
+
+func parseDuration(field, value string) (time.Duration, error) {
+	duration, err := time.ParseDuration(value)
+	if err != nil || !durationPattern.MatchString(value) {
+		return 0, fmt.Errorf("%s must be a number with the unit s, m, or h", field)
+	}
+	return duration, nil
 }
 
 func parseAuth(node *yaml.Node) (Auth, error) {
