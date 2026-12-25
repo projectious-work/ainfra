@@ -23,6 +23,14 @@ resources, and independently confirmed that no owned Hetzner resources
 remained. Every new deployment still requires its own authorization, trust
 bootstrap, validation, and teardown evidence.
 
+## AWS private K3s template
+
+`templates/aws-kubernetes-baseline` builds the same cluster on Amazon EC2, with
+the same outputs and host configuration. It is **not certified**: it was tested
+only against a simulated AWS API, never in a real account. See its
+[README](https://github.com/projectious-work/ainfra/blob/main/templates/aws-kubernetes-baseline/README.md)
+for credentials, costs, and limits.
+
 ## Google Cloud private K3s draft
 
 `templates/google-cloud-kubernetes-baseline` builds the same kind of cluster on
