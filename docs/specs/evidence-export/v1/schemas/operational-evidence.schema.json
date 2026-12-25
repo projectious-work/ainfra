@@ -97,7 +97,7 @@
               },
               "reason": {
                 "enum": [
-                  "no-plan-record",
+                  "incomplete-plan",
                   "invalid-record",
                   "invalid-events",
                   "invalid-evidence"
@@ -170,6 +170,26 @@
         }
       }
     },
+    "tofu": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "executableDigest"
+      ],
+      "properties": {
+        "name": {
+          "const": "opentofu"
+        },
+        "version": {
+          "$ref": "#/$defs/text"
+        },
+        "executableDigest": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
     "template": {
       "type": "object",
       "additionalProperties": false,
@@ -179,10 +199,10 @@
       ],
       "properties": {
         "source": {
-          "description": "local, or a Git source without user information.",
+          "description": "local, <redacted>, or a Git source without user information, query, and fragment.",
           "type": "string",
           "maxLength": 4096,
-          "pattern": "^(?:local|git::(?:https|ssh)://.+)$"
+          "pattern": "^(?:local|<redacted>|git::(?:https|ssh)://[^/?#@]+(?:/[^?#]*)?)$"
         },
         "digest": {
           "$ref": "#/$defs/digest"
@@ -204,7 +224,7 @@
         "path": {
           "type": "string",
           "maxLength": 4096,
-          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
         },
         "digest": {
           "$ref": "#/$defs/digest"
@@ -232,7 +252,7 @@
           "type": "boolean"
         },
         "engine": {
-          "$ref": "#/$defs/engine"
+          "$ref": "#/$defs/tofu"
         },
         "changes": {
           "type": "object",
@@ -248,27 +268,33 @@
           "properties": {
             "create": {
               "type": "integer",
-              "minimum": 0
+              "minimum": 0,
+              "maximum": 9007199254740991
             },
             "update": {
               "type": "integer",
-              "minimum": 0
+              "minimum": 0,
+              "maximum": 9007199254740991
             },
             "delete": {
               "type": "integer",
-              "minimum": 0
+              "minimum": 0,
+              "maximum": 9007199254740991
             },
             "replace": {
               "type": "integer",
-              "minimum": 0
+              "minimum": 0,
+              "maximum": 9007199254740991
             },
             "read": {
               "type": "integer",
-              "minimum": 0
+              "minimum": 0,
+              "maximum": 9007199254740991
             },
             "noOp": {
               "type": "integer",
-              "minimum": 0
+              "minimum": 0,
+              "maximum": 9007199254740991
             }
           }
         }
@@ -345,13 +371,33 @@
           "$ref": "#/$defs/time"
         },
         "exitCode": {
-          "type": "integer"
+          "type": "integer",
+          "minimum": -1,
+          "maximum": 255
         },
         "ainfra": {
           "$ref": "#/$defs/ainfra"
         },
         "engine": {
           "$ref": "#/$defs/engine"
+        }
+      },
+      "if": {
+        "properties": {
+          "state": {
+            "const": "started"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "startedAt"
+        ],
+        "properties": {
+          "finishedAt": false,
+          "exitCode": false,
+          "ainfra": false,
+          "engine": false
         }
       }
     },
@@ -429,7 +475,8 @@
           "properties": {
             "files": {
               "type": "integer",
-              "minimum": 1
+              "minimum": 1,
+              "maximum": 9007199254740991
             },
             "digest": {
               "$ref": "#/$defs/digest"

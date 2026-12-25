@@ -6,18 +6,6 @@
       "digest": {
         "sha256": "f27b7b0794be54fbaec5391ed1156eb2c763249e0f7fd499bea9bcfc466bb67e"
       }
-    },
-    {
-      "name": "runs/20261221T090000Z-0123456789abcdef0123456789abcdef/evidence.sha256",
-      "digest": {
-        "sha256": "ac8c7147f3f3f4beaf5f615e2916c3de614220a1844cd84beb64e9adae42324d"
-      }
-    },
-    {
-      "name": "runs/20261223T160000Z-0123456789abcdef0123456789abcdef/evidence.sha256",
-      "digest": {
-        "sha256": "00d48038de866881e97846c4be32ea7ea7cc75175bf9ab82dc93c214761de4d2"
-      }
     }
   ],
   "predicateType": "https://schemas.projectious.work/ainfra/operational-evidence/v1",
@@ -37,7 +25,7 @@
         "outcome": "failed",
         "deploymentDigest": "sha256:05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f",
         "template": {
-          "source": "git::https://git.example.com/platform/templates.git//cluster",
+          "source": "local:../template",
           "commit": "0123456789abcdef0123456789abcdef01234567",
           "digest": "sha256:5cde0f1298f41f7d1c8b907a36992a7a513225a2615bd6e307bf1a9149b06b40"
         },
@@ -88,180 +76,8 @@
           "files": 7,
           "digest": "sha256:f27b7b0794be54fbaec5391ed1156eb2c763249e0f7fd499bea9bcfc466bb67e"
         }
-      },
-      {
-        "id": "20261221T090000Z-0123456789abcdef0123456789abcdef",
-        "intent": "apply",
-        "plannedAt": "2026-12-21T09:00:00Z",
-        "outcome": "succeeded",
-        "deploymentDigest": "sha256:05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f",
-        "template": {
-          "source": "local:../template",
-          "commit": "0123456789abcdef0123456789abcdef01234567",
-          "digest": "sha256:5cde0f1298f41f7d1c8b907a36992a7a513225a2615bd6e307bf1a9149b06b40"
-        },
-        "inputs": [
-          {
-            "path": "inputs/main.tfvars",
-            "digest": "sha256:67d6db37e657c2993b0018a4d8f44b27db319500a6203a90fc82e52b0af00acf"
-          }
-        ],
-        "plan": {
-          "digest": "sha256:7b0f16d943f930783bc937e99ebb1a77ec0ae08b7371581ddb0d3499e91518a5",
-          "recordDigest": "sha256:e1315ea86bb7fae17b13d41736536d99390c18990322e69e14ef80e84e482aa4",
-          "unchanged": true,
-          "engine": {
-            "name": "opentofu",
-            "version": "1.10.6",
-            "executableDigest": "sha256:cc52e9ceb39eabd803ce34abace35a582f9869d00844af61740120b0f42bdc81"
-          },
-          "changes": {
-            "create": 5,
-            "update": 0,
-            "delete": 0,
-            "replace": 0,
-            "read": 0,
-            "noOp": 2
-          }
-        },
-        "approvals": [
-          {
-            "id": "approval-0001",
-            "operation": "deploy",
-            "caller": "deployment-agent",
-            "issuer": "platform-lead",
-            "recordedAt": "2026-12-21T09:19:59Z",
-            "expiresAt": "2026-12-21T10:00:00Z"
-          }
-        ],
-        "stages": [
-          {
-            "operation": "apply",
-            "state": "succeeded",
-            "startedAt": "2026-12-21T09:20:00Z",
-            "finishedAt": "2026-12-21T09:23:00Z",
-            "exitCode": 0,
-            "ainfra": {
-              "version": "1.0.0",
-              "executableDigest": "sha256:f867409f49e61e5ebc904c3641c309ff7998467005022f2373b9ed655edc0b9f"
-            },
-            "engine": {
-              "name": "opentofu",
-              "version": "1.10.6",
-              "executableDigest": "sha256:cc52e9ceb39eabd803ce34abace35a582f9869d00844af61740120b0f42bdc81"
-            }
-          },
-          {
-            "operation": "output",
-            "state": "succeeded",
-            "startedAt": "2026-12-21T09:23:01Z",
-            "finishedAt": "2026-12-21T09:23:03Z",
-            "ainfra": {
-              "version": "1.0.0",
-              "executableDigest": "sha256:f867409f49e61e5ebc904c3641c309ff7998467005022f2373b9ed655edc0b9f"
-            },
-            "engine": {
-              "name": "opentofu",
-              "version": "1.10.6",
-              "executableDigest": "sha256:cc52e9ceb39eabd803ce34abace35a582f9869d00844af61740120b0f42bdc81"
-            }
-          },
-          {
-            "operation": "inventory",
-            "state": "succeeded",
-            "startedAt": "2026-12-21T09:23:03Z",
-            "finishedAt": "2026-12-21T09:23:03Z",
-            "ainfra": {
-              "version": "1.0.0",
-              "executableDigest": "sha256:f867409f49e61e5ebc904c3641c309ff7998467005022f2373b9ed655edc0b9f"
-            }
-          },
-          {
-            "operation": "configure",
-            "state": "succeeded",
-            "startedAt": "2026-12-21T09:23:04Z",
-            "finishedAt": "2026-12-21T09:28:00Z",
-            "exitCode": 0,
-            "ainfra": {
-              "version": "1.0.0",
-              "executableDigest": "sha256:f867409f49e61e5ebc904c3641c309ff7998467005022f2373b9ed655edc0b9f"
-            },
-            "engine": {
-              "name": "ansible-runner",
-              "version": "2.4.1",
-              "executableDigest": "sha256:527aa9f431539da8e151d5434d1d5e611d973f601d8e970790882624554146b0"
-            }
-          },
-          {
-            "operation": "configure-check",
-            "state": "succeeded",
-            "startedAt": "2026-12-21T09:28:01Z",
-            "finishedAt": "2026-12-21T09:29:00Z",
-            "exitCode": 0,
-            "ainfra": {
-              "version": "1.0.0",
-              "executableDigest": "sha256:f867409f49e61e5ebc904c3641c309ff7998467005022f2373b9ed655edc0b9f"
-            },
-            "engine": {
-              "name": "ansible-runner",
-              "version": "2.4.1",
-              "executableDigest": "sha256:527aa9f431539da8e151d5434d1d5e611d973f601d8e970790882624554146b0"
-            }
-          }
-        ],
-        "evidence": {
-          "files": 19,
-          "digest": "sha256:ac8c7147f3f3f4beaf5f615e2916c3de614220a1844cd84beb64e9adae42324d"
-        }
-      },
-      {
-        "id": "20261223T160000Z-0123456789abcdef0123456789abcdef",
-        "intent": "destroy",
-        "plannedAt": "2026-12-23T16:00:00Z",
-        "outcome": "planned",
-        "deploymentDigest": "sha256:05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f",
-        "template": {
-          "source": "git::https://git.example.com/platform/templates.git//cluster",
-          "commit": "0123456789abcdef0123456789abcdef01234567",
-          "digest": "sha256:5cde0f1298f41f7d1c8b907a36992a7a513225a2615bd6e307bf1a9149b06b40"
-        },
-        "inputs": [
-          {
-            "path": "inputs/main.tfvars",
-            "digest": "sha256:67d6db37e657c2993b0018a4d8f44b27db319500a6203a90fc82e52b0af00acf"
-          }
-        ],
-        "plan": {
-          "digest": "sha256:1c4661563b3adba87279b5b0c540c810add5c56a47fb703907e1f63b64a2bf96",
-          "recordDigest": "sha256:85132f41328c66c99f306173cd9e2cbebb81639106dc016502d3ba98b1f2dd17",
-          "unchanged": true,
-          "engine": {
-            "name": "opentofu",
-            "version": "1.10.6",
-            "executableDigest": "sha256:cc52e9ceb39eabd803ce34abace35a582f9869d00844af61740120b0f42bdc81"
-          },
-          "changes": {
-            "create": 0,
-            "update": 0,
-            "delete": 7,
-            "replace": 0,
-            "read": 0,
-            "noOp": 0
-          }
-        },
-        "approvals": [],
-        "stages": [],
-        "evidence": {
-          "files": 4,
-          "digest": "sha256:00d48038de866881e97846c4be32ea7ea7cc75175bf9ab82dc93c214761de4d2"
-        }
       }
     ],
-    "unreadableRuns": [
-      {
-        "id": "20261222T100000Z-0123456789abcdef0123456789abcdef",
-        "reason": "no-plan-record"
-      }
-    ]
+    "unreadableRuns": []
   }
 }

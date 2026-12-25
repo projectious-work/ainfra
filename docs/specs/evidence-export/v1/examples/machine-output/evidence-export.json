@@ -20,11 +20,11 @@
     "documents": [
       {
         "name": "evidence.json",
-        "digest": "sha256:9a72bba10a5c07a618024493b5154af8f4e8a0c14781f84486a10eb02520a634"
+        "digest": "sha256:b235df08fb409ef72b50f65b24697955e8355dc319387fa5d9fae4a5461b7a62"
       },
       {
         "name": "evidence.dsse.json",
-        "digest": "sha256:00629c81bb532274bab415ea9a1ac021773f5f075035383f61181cd6206f5e87"
+        "digest": "sha256:9af5719d532d563f6be8d0ab411fcb99aa6aeaee10fe39eddd2547a64d7ec2d3"
       }
     ]
   },

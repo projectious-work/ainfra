@@ -1,0 +1,229 @@
+{
+  "deployment": "development",
+  "runs": [
+    {
+      "id": "20261201T090000Z-0123456789abcdef0123456789abcdef",
+      "intent": "apply",
+      "plannedAt": "2026-12-01T09:00:00Z",
+      "outcome": "failed",
+      "deploymentDigest": "sha256:05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f",
+      "template": {
+        "source": "git::https://git.example.com/templates.git//cluster",
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "digest": "sha256:5cde0f1298f41f7d1c8b907a36992a7a513225a2615bd6e307bf1a9149b06b40"
+      },
+      "inputs": [
+        {
+          "path": "inputs/z.tfvars",
+          "digest": "sha256:594e519ae499312b29433b7dd8a97ff068defcba9755b6d5d00e84c524d67b06"
+        },
+        {
+          "path": "<redacted>",
+          "digest": "sha256:ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
+        }
+      ],
+      "plan": {
+        "digest": "sha256:59d398c3dd2b35fcf92a2ed24687f8dc0e17c34175d1ae7b35800cffe49c8f75",
+        "recordDigest": "sha256:63f1a3312a3a1ed42559c83226a76df805a5618420db4c84a5591cf89c835a5a",
+        "unchanged": true,
+        "engine": {
+          "name": "opentofu",
+          "version": "1.10.6",
+          "executableDigest": "sha256:cc52e9ceb39eabd803ce34abace35a582f9869d00844af61740120b0f42bdc81"
+        },
+        "changes": {
+          "create": 3,
+          "update": 0,
+          "delete": 0,
+          "replace": 0,
+          "read": 0,
+          "noOp": 0
+        }
+      },
+      "approvals": [
+        {
+          "id": "approval-0001",
+          "operation": "deploy",
+          "caller": "deployment-agent",
+          "issuer": "platform-lead",
+          "recordedAt": "2026-12-01T09:59:59Z",
+          "expiresAt": "2026-12-01T10:00:00Z"
+        }
+      ],
+      "stages": [
+        {
+          "operation": "apply",
+          "state": "succeeded",
+          "startedAt": "2026-12-01T10:00:00Z",
+          "finishedAt": "2026-12-01T10:01:00Z",
+          "exitCode": 0,
+          "ainfra": {
+            "version": "1.0.0",
+            "executableDigest": "sha256:f867409f49e61e5ebc904c3641c309ff7998467005022f2373b9ed655edc0b9f"
+          },
+          "engine": {
+            "name": "opentofu",
+            "version": "1.10.6",
+            "executableDigest": "sha256:cc52e9ceb39eabd803ce34abace35a582f9869d00844af61740120b0f42bdc81"
+          }
+        },
+        {
+          "operation": "output",
+          "state": "succeeded",
+          "startedAt": "2026-12-01T10:01:01Z",
+          "finishedAt": "2026-12-01T10:01:02Z",
+          "exitCode": 0,
+          "ainfra": {
+            "version": "1.0.0",
+            "executableDigest": "sha256:f867409f49e61e5ebc904c3641c309ff7998467005022f2373b9ed655edc0b9f"
+          },
+          "engine": {
+            "name": "opentofu",
+            "version": "1.10.6",
+            "executableDigest": "sha256:cc52e9ceb39eabd803ce34abace35a582f9869d00844af61740120b0f42bdc81"
+          }
+        },
+        {
+          "operation": "inventory",
+          "state": "succeeded",
+          "startedAt": "2026-12-01T10:01:03Z",
+          "finishedAt": "2026-12-01T10:01:03Z",
+          "ainfra": {
+            "version": "1.0.0",
+            "executableDigest": "sha256:f867409f49e61e5ebc904c3641c309ff7998467005022f2373b9ed655edc0b9f"
+          }
+        },
+        {
+          "operation": "output",
+          "state": "failed",
+          "startedAt": "2026-12-01T10:05:00Z",
+          "finishedAt": "2026-12-01T10:05:01Z",
+          "exitCode": 1
+        },
+        {
+          "operation": "configure",
+          "state": "failed",
+          "finishedAt": "2026-12-01T10:06:00Z"
+        }
+      ],
+      "evidence": {
+        "files": 7,
+        "digest": "sha256:37795d4f5f15956b656ca83348821a128187e7ce19bb854d792659846da8b623"
+      }
+    },
+    {
+      "id": "20261202T090000Z-0123456789abcdef0123456789abcdef",
+      "intent": "apply",
+      "plannedAt": "2026-12-02T09:00:00Z",
+      "outcome": "unknown",
+      "deploymentDigest": "sha256:05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f",
+      "template": {
+        "source": "local",
+        "digest": "sha256:5cde0f1298f41f7d1c8b907a36992a7a513225a2615bd6e307bf1a9149b06b40"
+      },
+      "inputs": [],
+      "plan": {
+        "digest": "sha256:40f5e6b506e66db4a20856c3f49f925b48cdff03208b70d9d174e1cf4c12f6f7",
+        "recordDigest": "sha256:5fe78b1a9cefd4f9c1e9c1a8f2bbfa75b4a3b1bf6beb7129fb5f4290dad83d00",
+        "unchanged": false,
+        "engine": {
+          "name": "opentofu",
+          "version": "1.10.6",
+          "executableDigest": "sha256:cc52e9ceb39eabd803ce34abace35a582f9869d00844af61740120b0f42bdc81"
+        },
+        "changes": {
+          "create": 0,
+          "update": 1,
+          "delete": 0,
+          "replace": 0,
+          "read": 0,
+          "noOp": 0
+        }
+      },
+      "approvals": [
+        {
+          "id": "approval-0002",
+          "operation": "apply",
+          "caller": "deployment-agent",
+          "issuer": "<redacted>",
+          "recordedAt": "2026-12-02T09:59:59Z",
+          "expiresAt": "2026-12-02T10:00:00Z"
+        }
+      ],
+      "stages": [
+        {
+          "operation": "apply",
+          "state": "inspection-required",
+          "startedAt": "2026-12-02T10:00:00Z",
+          "finishedAt": "2026-12-02T10:00:30Z"
+        }
+      ],
+      "evidence": {
+        "files": 5,
+        "digest": "sha256:8bf2b3f2a55307b3e37b101e21f87c332a4162f6f8fe343173f4570be36e8450"
+      }
+    },
+    {
+      "id": "20261203T090000Z-0123456789abcdef0123456789abcdef",
+      "intent": "destroy",
+      "plannedAt": "2026-12-03T09:00:00Z",
+      "outcome": "planned",
+      "deploymentDigest": "sha256:05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f",
+      "template": {
+        "source": "local",
+        "digest": "sha256:5cde0f1298f41f7d1c8b907a36992a7a513225a2615bd6e307bf1a9149b06b40"
+      },
+      "inputs": [],
+      "plan": {
+        "digest": "sha256:9e6cfc7cd66fe67ca9681e5541edb2b022d8781351520bb128ac3b1ffa6add75",
+        "recordDigest": "sha256:35cd0eab1a6b790b427afad262c1d926368fa83e65b8f2bf6e46ad41a3ff8d97",
+        "unchanged": true,
+        "engine": {
+          "name": "opentofu",
+          "version": "1.10.6",
+          "executableDigest": "sha256:cc52e9ceb39eabd803ce34abace35a582f9869d00844af61740120b0f42bdc81"
+        },
+        "changes": {
+          "create": 0,
+          "update": 0,
+          "delete": 3,
+          "replace": 0,
+          "read": 0,
+          "noOp": 0
+        }
+      },
+      "approvals": [],
+      "stages": [],
+      "evidence": {
+        "files": 4,
+        "digest": "sha256:9a69f752b578c53f5898dcd8b679db39d9a6545eec6f497bf992d59bfdc05c2c"
+      }
+    }
+  ],
+  "unreadableRuns": [
+    {
+      "id": "20261204T090000Z-0123456789abcdef0123456789abcdef",
+      "reason": "incomplete-plan"
+    },
+    {
+      "id": "20261205T090000Z-0123456789abcdef0123456789abcdef",
+      "reason": "incomplete-plan"
+    },
+    {
+      "id": "20261206T090000Z-0123456789abcdef0123456789abcdef",
+      "reason": "invalid-record"
+    },
+    {
+      "id": "20261207T090000Z-0123456789abcdef0123456789abcdef",
+      "reason": "invalid-events"
+    },
+    {
+      "id": "20261208T090000Z-0123456789abcdef0123456789abcdef",
+      "reason": "invalid-record"
+    },
+    {
+      "id": "20261209T090000Z-0123456789abcdef0123456789abcdef",
+      "reason": "invalid-record"
+    }
+  ]
+}
