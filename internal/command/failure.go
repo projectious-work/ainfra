@@ -7,6 +7,7 @@ import (
 	"github.com/projectious-work/ainfra/internal/credential"
 	"github.com/projectious-work/ainfra/internal/diagnostic"
 	"github.com/projectious-work/ainfra/internal/output"
+	"github.com/projectious-work/ainfra/internal/policy"
 )
 
 // failExecution reports a lifecycle operation that started and has a result.
@@ -50,8 +51,11 @@ func fail(command output.Command, base diagnostic.Diagnostic, baseExit ExitCode,
 }
 
 // credentialOutcome replaces the code and exit code of a refused contract when
-// the cause is a credential failure.
+// the cause is a policy check or a credential failure.
 func credentialOutcome(err error, code string, exit ExitCode) (string, ExitCode) {
+	if failures := policy.Failures(err); len(failures) > 0 {
+		return failures[0].Code, ExitCode(failures[0].ExitCode())
+	}
 	if failures, _ := credential.Failures(err); len(failures) > 0 {
 		return failures[0].Code, ExitCode(failures[0].ExitCode())
 	}

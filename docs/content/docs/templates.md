@@ -23,6 +23,20 @@ resources, and independently confirmed that no owned Hetzner resources
 remained. Every new deployment still requires its own authorization, trust
 bootstrap, validation, and teardown evidence.
 
+## Google Cloud private K3s draft
+
+`templates/google-cloud-kubernetes-baseline` builds the same kind of cluster on
+Google Compute Engine. The servers have no public address and no service
+account, use Cloud NAT for outbound traffic, and are distributed over the zones
+of one region. Variables, outputs, and lifecycle follow the Hetzner template.
+
+It is a draft. It passed offline checks and a complete lifecycle against a
+simulated API, but was never deployed to a real Google Cloud project. The
+[README](https://github.com/projectious-work/ainfra/tree/v1.x-dev/templates/google-cloud-kubernetes-baseline)
+lists what is untested.
+
+## Write a template
+
 Start by copying the
 [reference template](https://github.com/projectious-work/ainfra/tree/main/docs/specs/ainfra/v1/examples/template-example).
 Keep the applicable authoring layout intact:

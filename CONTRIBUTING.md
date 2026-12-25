@@ -56,9 +56,10 @@ covers plan, apply, inventory, a repeated plan, bastion removal, destroy with a
 leak check, rate limits, and recovery from partial failures. It also tests
 credentials with an OpenBao simulated in `test/baomock/` and the real `sops`.
 Some of these tests wait for the end of a lease, so the script takes about 80
-seconds. It needs OpenTofu, `sops` 3.9.0 or later, and `age-keygen`, and
-downloads the locked provider once from GitHub. No server is started, so it
-does not test Ansible, K3s, or networking, and it does not replace the live
+seconds. The Google Cloud template runs the same way against the Compute Engine
+API simulated in `test/gcemock/`. The script needs OpenTofu, `sops` 3.9.0 or
+later, and `age-keygen`, and downloads the locked providers once from GitHub. No
+server is started, so it does not test Ansible, K3s, or networking, and it does not replace the live
 certification of a template.
 
 Test Ansible, K3s, and OpenBao in containers on your own computer:

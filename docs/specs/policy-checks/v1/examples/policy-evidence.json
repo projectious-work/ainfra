@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "gate": "apply",
+  "check": "company-rules",
+  "startedAt": "2026-12-25T07:00:03Z",
+  "finishedAt": "2026-12-25T07:00:04Z",
+  "outcome": "deny",
+  "inputDigest": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+  "executableDigest": "sha256:8888888888888888888888888888888888888888888888888888888888888888",
+  "files": [
+    {
+      "path": "/etc/ainfra/policies/limits.rego",
+      "digest": "sha256:9999999999999999999999999999999999999999999999999999999999999999"
+    }
+  ],
+  "violations": [
+    {
+      "rule": "server-limit",
+      "message": "the plan creates 6 servers, at most 5 are allowed"
+    }
+  ]
+}
