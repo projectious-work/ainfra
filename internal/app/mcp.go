@@ -150,9 +150,6 @@ type MCPTemplatePlan struct {
 	PlanDigest string          `json:"planDigest"`
 	Operation  string          `json:"operation"`
 	Candidate  output.Template `json:"candidate"`
-	// Upgrade is information for the reviewer. The plan digest does not cover
-	// it, because the approval covers only the change of the lock.
-	Upgrade *output.TemplateUpgrade `json:"upgrade,omitempty"`
 }
 
 // MCPTemplateWriteResult combines the exact published candidate with
@@ -477,7 +474,7 @@ func (session MCPServeSession) PlanTemplateMigration(targetVersion string) (
 	}
 	plan, err := migration.Analyze(resolved.Path, targetVersion)
 	if err != nil {
-		return MCPTemplateMigrationPlan{}, session.withoutPaths(err, resolved.Path)
+		return MCPTemplateMigrationPlan{}, err
 	}
 	binding, err := json.Marshal(struct {
 		Deployment string         `json:"deployment"`
@@ -491,25 +488,6 @@ func (session MCPServeSession) PlanTemplateMigration(targetVersion string) (
 	encoded := hex.EncodeToString(digest[:])
 	return MCPTemplateMigrationPlan{PlanID: "migration-" + encoded[:32],
 		PlanDigest: "sha256:" + encoded, Plan: plan}, nil
-}
-
-// pathFreeError replaces the directories of the host in the text of an error.
-type pathFreeError struct {
-	text  string
-	cause error
-}
-
-func (failure *pathFreeError) Error() string { return failure.text }
-func (failure *pathFreeError) Unwrap() error { return failure.cause }
-
-func (session MCPServeSession) withoutPaths(err error, more ...string) error {
-	text := security.Printable(err.Error())
-	for _, directory := range append(more, session.cacheRoot, session.project.Target.Root) {
-		if directory != "" {
-			text = strings.ReplaceAll(text, directory, "...")
-		}
-	}
-	return &pathFreeError{text: text, cause: err}
 }
 
 func (session MCPServeSession) templateLockPlan(ctx context.Context,
@@ -526,17 +504,9 @@ func (session MCPServeSession) templateLockPlan(ctx context.Context,
 	}
 	options := session.templateOptions
 	options.CacheDirectory, options.settings = session.cacheRoot, session.settings
-	// The source stays fixed for the session, but the operator can enter a
-	// missing binding in the meantime.
-	deployment := session.project
-	current, err := project.Load(project.ResolveOptions{ExplicitPath: session.project.Target.Root})
+	candidate, document, err := planTemplateLockMutation(ctx, session.project, options, allowUpdate)
 	if err != nil {
-		return MCPTemplatePlan{}, lockfile.Document{}, session.withoutPaths(err)
-	}
-	deployment.CredentialBindings = current.CredentialBindings
-	candidate, document, upgrade, err := planTemplateLockMutation(ctx, deployment, options, allowUpdate)
-	if err != nil {
-		return MCPTemplatePlan{}, lockfile.Document{}, session.withoutPaths(err)
+		return MCPTemplatePlan{}, lockfile.Document{}, err
 	}
 	binding, err := json.Marshal(struct {
 		Operation string          `json:"operation"`
@@ -548,8 +518,7 @@ func (session MCPServeSession) templateLockPlan(ctx context.Context,
 	digest := sha256.Sum256(binding)
 	encoded := hex.EncodeToString(digest[:])
 	return MCPTemplatePlan{PlanID: "template-" + encoded[:32],
-		PlanDigest: "sha256:" + encoded, Operation: operation, Candidate: candidate,
-		Upgrade: upgrade}, document, nil
+		PlanDigest: "sha256:" + encoded, Operation: operation, Candidate: candidate}, document, nil
 }
 
 // WriteTemplateAuthorized publishes one exact lock/update candidate only after
