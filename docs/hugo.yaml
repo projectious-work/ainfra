@@ -89,13 +89,19 @@ params:
   description: >-
     Agent-native execution for reviewed OpenTofu and Ansible infrastructure.
   github: https://github.com/projectious-work/ainfra
-  version: v1.0.0-alpha.7
+  version: v1.0.0-alpha.9
   releaseMenuLabel: Releases
   versionProbe: false
   versions:
+    - label: v1.0.0-alpha.9
+      url: https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.9
+      note: latest
+      probe: false
+    - label: v1.0.0-alpha.8
+      url: https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.8
+      probe: false
     - label: v1.0.0-alpha.7
       url: https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.7
-      note: latest
       probe: false
     - label: v1.0.0-alpha.6
       url: https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.6

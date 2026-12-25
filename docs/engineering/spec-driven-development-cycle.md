@@ -4,7 +4,7 @@ This chapter adapts the projectious.work spec-driven development-cycle
 standard to the ainfra v1 implementation. It governs every roadmap phase and
 material cross-phase change.
 
-The current `docs/specs/ainfra/v1/` tree, schemas, examples, and acceptance journeys are
+The current `docs/specs/ainfra/v2/` tree, schemas, examples, and acceptance journeys are
 the implementation baseline for this amendment. This chapter does not decide
 whether future specifications remain in `spec/`, move into processkit
 Artifacts, or use OpenSpec change artifacts. That company-level question is

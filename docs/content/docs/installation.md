@@ -16,7 +16,7 @@ The default destination is `~/.local/bin`. Ensure that directory is on
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/projectious-work/ainfra/main/scripts/install.sh \
-  | VERSION=1.0.0-alpha.7 INSTALL_DIR=/usr/local/bin bash
+  | VERSION=1.0.0-alpha.9 INSTALL_DIR=/usr/local/bin bash
 ```
 
 Every release includes `checksums.sha256` and its
@@ -34,7 +34,7 @@ Alternatively, download the archive, checksum manifest, and signature bundle
 from the [release page](https://github.com/projectious-work/ainfra/releases)
 and verify them before placing `ainfra` on `PATH`.
 
-To build from source instead, install Go 1.26.5, clone the repository, and run:
+To build from source instead, install Go 1.26.12, clone the repository, and run:
 
 ```sh
 go build -o ainfra ./cmd/ainfra
