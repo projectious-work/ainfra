@@ -110,6 +110,9 @@ type OutputResult = Envelope[app.MCPRetainedOutput]
 // InventoryResult is the versioned retained inventory result.
 type InventoryResult = Envelope[app.MCPRetainedInventory]
 
+// TargetExportResult is the versioned target description of one run.
+type TargetExportResult = Envelope[app.MCPTargetExport]
+
 // ReconciliationPlanInput is closed because the project and planner registry
 // are fixed at server startup.
 type ReconciliationPlanInput struct{}
@@ -434,6 +437,26 @@ func newServer(session app.MCPServeSession, options Options) (*mcp.Server, *requ
 				}
 				return nil, ReconciliationPlanResult{APIVersion: output.APIVersion,
 					Tool: "ainfra.reconciliation.plan", OK: true, Result: &result,
+					Diagnostics: []diagnostic.Diagnostic{}}, nil
+			})
+		addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra.target.export",
+			Description: "Describe the targets of one exact infrastructure run for a workload tool, without a signature.",
+			Annotations: &mcp.ToolAnnotations{Title: "export ainfra targets",
+				ReadOnlyHint: false, DestructiveHint: boolPointer(false),
+				IdempotentHint: true, OpenWorldHint: boolPointer(false)}},
+			func(_ context.Context, _ *mcp.CallToolRequest, input RetainedArtifactInput) (*mcp.CallToolResult,
+				TargetExportResult, error) {
+				result, err := session.ExportTarget(input.RunID)
+				if err != nil {
+					return &mcp.CallToolResult{IsError: true}, TargetExportResult{
+						APIVersion: output.APIVersion, Tool: "ainfra.target.export", OK: false,
+						Diagnostics: failureDiagnostics(err, diagnostic.Diagnostic{Code: "AINFRA-E4101",
+							Severity: diagnostic.SeverityError, Message: err.Error(), Component: "target",
+							NextAction: "Inspect the applied run binding and retained artifacts."}),
+					}, nil
+				}
+				return nil, TargetExportResult{APIVersion: output.APIVersion,
+					Tool: "ainfra.target.export", OK: true, Result: &result,
 					Diagnostics: []diagnostic.Diagnostic{}}, nil
 			})
 		addBoundedTool(server, limiter, &mcp.Tool{Name: "ainfra.template.plan",

@@ -64,7 +64,7 @@ func TestMCPAuthoringToTeardownJourney(t *testing.T) {
 		} `json:"topics"`
 	}
 	author.Must("ainfra.guide", map[string]any{}, &index)
-	if len(index.Topics) != 8 {
+	if len(index.Topics) != 9 {
 		t.Fatalf("guide index: %+v", index)
 	}
 	var topic struct {

@@ -46,6 +46,9 @@ reports for output, inventory, configure, and configure-check. Infrastructure-
 only templates record all four stages as `not-applicable`, skip Ansible, and do
 not require `ansible-runner` to be installed.
 
+After a complete run, [export its targets](/docs/target-handover/) for the tool
+that deploys workloads.
+
 ## SSH trust
 
 SSH inventory requires `spec.ssh.knownHosts` to name a populated native file

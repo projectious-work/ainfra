@@ -107,9 +107,14 @@ func applyForDeploymentWithHook(ctx context.Context, deployment project.Deployme
 	if err != nil {
 		return output.Execution{}, fmt.Errorf("read template lock: %w", err)
 	}
+	ainfra, err := runningProgram(options.AinfraVersion)
+	if err != nil {
+		return output.Execution{}, err
+	}
 	reviewed, err := runstate.LoadReviewed(runstate.ReviewOptions{ID: planID,
 		RunsRoot: settings.Paths.Runs, CacheRoot: settings.Paths.Cache,
-		Deployment: deployment, Lock: lock, Executable: executable, EngineVersion: version})
+		Deployment: deployment, Lock: lock, Executable: executable, EngineVersion: version,
+		Ainfra: ainfra})
 	if err != nil {
 		return output.Execution{}, fmt.Errorf("reverify reviewed plan: %w", err)
 	}

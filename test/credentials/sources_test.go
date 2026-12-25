@@ -397,7 +397,12 @@ func TestMCPKeepsTheApprovalWhenTheSourceFails(t *testing.T) {
 	f.ok("output", "--run", applied.RunID)
 	f.ok("inventory", "--run", applied.RunID)
 	execute("configure", applied)
-	execute("deploy", plan("apply"))
+	f.returns(versionTwo)
+	deployed := plan("apply")
+	execute("deploy", deployed)
+	if contents := call("ainfra.target.export", map[string]any{"runId": deployed.RunID}); !strings.Contains(contents, `"address":"10.0.0.2"`) {
+		t.Errorf("target export: %s", contents)
+	}
 	execute("destroy", plan("destroy"))
 	call("ainfra.deployment.inspect", map[string]any{})
 

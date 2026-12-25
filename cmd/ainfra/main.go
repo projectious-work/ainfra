@@ -107,6 +107,20 @@ func main() {
 			}
 			return app.CollectOutput(ctx, request, options)
 		},
+		TargetExport: func(request app.TargetExportRequest) (output.TargetExport, error) {
+			options, err := hostPlanOptions(redactor)
+			if err != nil {
+				return output.TargetExport{}, err
+			}
+			return app.ExportTarget(ctx, request, options)
+		},
+		TargetVerify: func(request app.TargetVerifyRequest) (output.TargetVerification, error) {
+			options, err := hostPlanOptions(redactor)
+			if err != nil {
+				return output.TargetVerification{}, err
+			}
+			return app.VerifyTarget(request, options)
+		},
 		Inventory: func(request app.ArtifactRequest) (output.Artifact, error) {
 			options, err := hostPlanOptions(redactor)
 			if err != nil {
@@ -224,6 +238,7 @@ func main() {
 func hostPlanOptions(redactor *security.Redactor) (app.PlanHostOptions, error) {
 	options, err := app.HostPlanOptions()
 	options.Redactor = redactor
+	options.AinfraVersion = readBuild().Version
 	return options, err
 }
 

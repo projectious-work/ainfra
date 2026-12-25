@@ -40,7 +40,7 @@ The default registry provides read-only tools for:
 - deployment, run, template, and environment diagnostics;
 - published schemas and contract resources; and
 - `ainfra.guide`, a bundled, version-matched index of procedures. Select
-  `create`, `edit`, `validate`, `lock`, `plan`, `deploy`, `destroy`, or
+  `create`, `edit`, `validate`, `lock`, `plan`, `deploy`, `handover`, `destroy`, or
   `recover`. Guidance never authorizes an operation.
 
 ## Enable optional capabilities
@@ -65,6 +65,11 @@ apply, configure, and composed deploy. `destruction` adds destroy execution,
 requires `deployment`, and accepts only an approval with destroy intent.
 Enabling a capability makes tools discoverable; it does not approve a
 mutation.
+
+`planning` also offers `ainfra.target.export` for one exact infrastructure run.
+It returns the targets for a workload tool without a signature. Keep the order
+deploy, export, verify, and then the plan of the workload tool; see
+[Target Handover](/docs/target-handover/#agents).
 
 ## Author templates and deployments
 

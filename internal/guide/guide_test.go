@@ -13,7 +13,7 @@ import (
 
 func TestTopicsAreCompleteAndCannotImplyAuthorization(t *testing.T) {
 	t.Parallel()
-	want := []string{"create", "edit", "validate", "lock", "plan", "deploy", "destroy", "recover"}
+	want := []string{"create", "edit", "validate", "lock", "plan", "deploy", "handover", "destroy", "recover"}
 	index := guide.Index()
 	if len(index) != len(want) {
 		t.Fatalf("index=%+v", index)

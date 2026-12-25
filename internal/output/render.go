@@ -111,6 +111,30 @@ func Render(writer io.Writer, envelope Envelope, options RenderOptions) error {
 			result.Artifact.Kind, result.Artifact.Path, result.Deployment.Name,
 			result.ContentDigest)
 		return err
+	case TargetExport:
+		if result.Applicability == "not-applicable" {
+			_, err := fmt.Fprintf(writer, "target export for %s: not applicable (%s)\n",
+				result.Deployment.Name, result.Reason)
+			return err
+		}
+		state := "not signed"
+		if result.Signed != nil && *result.Signed {
+			state = "signed"
+		}
+		_, err := fmt.Fprintf(writer, "exported %s\ndirectory %s\n%s\n", result.URI, result.Directory, state)
+		return err
+	case TargetVerification:
+		trust := result.Trust
+		if len(result.Signers) > 0 {
+			trust += " by " + strings.Join(result.Signers, ", ")
+		}
+		text := fmt.Sprintf("verified %s\ntrust %s\ncompleted %s\n", result.URI, trust, result.CompletedAt)
+		for _, target := range result.Targets {
+			text += fmt.Sprintf("target %s: %s\n", target.Name, strings.Join(target.Capabilities, ", "))
+		}
+		_, err := io.WriteString(writer, text+
+			"This confirms what the producer recorded. It does not prove that the infrastructure still exists unchanged.\n")
+		return err
 	case Template:
 		state := "unchanged"
 		if result.Changed {

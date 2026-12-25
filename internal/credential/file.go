@@ -118,9 +118,21 @@ func within(root, path string) bool {
 		(len(relative) < 3 || relative[:3] != "../")
 }
 
+// ErrProjectSigning refuses a signing profile in the configuration of a project.
+func ErrProjectSigning() error {
+	return fail(CodeUntrusted, "the signing profile must not come from the project configuration")
+}
+
 // ErrProjectProfiles refuses profiles in the configuration of a project.
 func ErrProjectProfiles() error {
 	return fail(CodeUntrusted, "credential profiles must not come from the project configuration")
 }
 
 var errStaleRemoval = fmt.Errorf("a stale credential directory could not be removed")
+
+// ReadTrustedFile reads a file that only the current user or root can change.
+// The path may be a symbolic link.
+func ReadTrustedFile(path string, limit int64) ([]byte, error) { return readFile(path, limit, false) }
+
+// Within reports whether the canonical path lies in the root.
+func Within(root, path string) bool { return within(root, path) }

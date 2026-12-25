@@ -11,6 +11,9 @@ addresses, initial pinned K3s bootstrap, an externally managed Cloudflare
 Tunnel, and an optional temporary SSH bastion. It does not install workloads or
 provide day-two Kubernetes operations.
 
+The template returns one [target](/docs/target-handover/), `cluster`: the
+Kubernetes API at the private address of the first control-plane server.
+
 ## Security boundary
 
 - Node firewalls expose no public inbound TCP service.

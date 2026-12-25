@@ -26,12 +26,18 @@ type ReviewOptions struct {
 	Lock          lockfile.Document
 	Executable    security.Executable
 	EngineVersion string
+	// Ainfra identifies the running program for the evidence of its stages.
+	Ainfra ToolIdentity
 }
 
 // Reviewed is an exact saved plan whose immutable bindings were reverified.
 type Reviewed struct {
 	Root   string
 	Record PlanRecord
+	// Ainfra and Engine identify the programs of the stage that runs now. A
+	// stage without an engine has none.
+	Ainfra ToolIdentity
+	Engine *ToolIdentity
 }
 
 // LoadReviewed strictly loads and immediately reverifies an apply plan.
@@ -107,9 +113,11 @@ func LoadReviewedIntent(options ReviewOptions, intent string) (Reviewed, error) 
 		digest != record.Template.Digest {
 		return Reviewed{}, errors.New("reviewed plan workspace template bytes changed")
 	}
+	// Equal bytes have an equal version, so that a caller that must not start
+	// the executable can omit the version.
 	if err := options.Executable.VerifyUnchanged(); err != nil ||
 		options.Executable.Digest() != record.Engine.ExecutableDigest ||
-		options.EngineVersion != record.Engine.Version {
+		options.EngineVersion != "" && options.EngineVersion != record.Engine.Version {
 		return Reviewed{}, errors.New("reviewed plan OpenTofu executable changed")
 	}
 	if record.Engine.Name != "opentofu" || record.Plan.Path != "plan.tfplan" ||
@@ -126,7 +134,9 @@ func LoadReviewedIntent(options ReviewOptions, intent string) (Reviewed, error) 
 	if summary, resolveErr := security.ResolveContained(root, record.Plan.SummaryPath); resolveErr != nil || security.RequireRegular(summary) != nil {
 		return Reviewed{}, errors.New("reviewed plan summary is unavailable")
 	}
-	return Reviewed{Root: root, Record: record}, nil
+	return Reviewed{Root: root, Record: record, Ainfra: options.Ainfra,
+		Engine: &ToolIdentity{Name: record.Engine.Name, Version: record.Engine.Version,
+			ExecutableDigest: record.Engine.ExecutableDigest}}, nil
 }
 
 // ExecutionEvent is append-only evidence written around mutating execution.
@@ -215,6 +225,12 @@ func appendOperationEvent(reviewed Reviewed, operation, state string, at time.Ti
 	if state != "started" && state != "succeeded" && state != "failed" &&
 		state != "cancelled" && state != "inspection-required" {
 		return errors.New("invalid execution event state")
+	}
+	if state == "succeeded" || state == "failed" || state == "cancelled" {
+		// The event comes last: a stage with an outcome has complete evidence.
+		if err := recordStage(reviewed, operation, state, at); err != nil {
+			return fmt.Errorf("record the tools of the stage: %w", err)
+		}
 	}
 	contents, err := json.Marshal(ExecutionEvent{SchemaVersion: 1, Operation: operation,
 		State: state, OccurredAt: at.UTC().Format(time.RFC3339Nano), ExitCode: exitCode})

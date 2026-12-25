@@ -109,8 +109,11 @@ name matches the manifest. Its JSON shape is:
 }
 ```
 
+Use `"schema_version": "2"` with [`targets`](/docs/templates/#targets) when a
+workload tool deploys on the infrastructure.
+
 Use only the connection types and fields allowed by the
-[standard-output schema](https://github.com/projectious-work/ainfra/blob/main/docs/specs/ainfra/v1/schemas/standard-output.schema.json).
+[standard-output schema](https://github.com/projectious-work/ainfra/blob/main/docs/specs/target-handover/v1/schemas/standard-output.schema.json).
 Outputs must contain stable routing facts, never credentials or private keys.
 
 ## README and security

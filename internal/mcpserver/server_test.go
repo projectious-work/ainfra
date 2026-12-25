@@ -88,7 +88,7 @@ spec:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(resources.Resources) != 21 {
+	if len(resources.Resources) != 26 {
 		t.Fatalf("unexpected resources: %+v", resources.Resources)
 	}
 	catalog, err := session.ReadResource(ctx,
@@ -264,7 +264,7 @@ spec:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(tools.Tools) != 18 {
+	if len(tools.Tools) != 19 {
 		t.Fatalf("planning registry: %+v", tools.Tools)
 	}
 	var createPlan *mcp.Tool

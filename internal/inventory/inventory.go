@@ -25,6 +25,8 @@ var secretPattern = regexp.MustCompile(`(?i)(-----BEGIN|AKIA[0-9A-Z]{16}|gh[pous
 type StandardOutput struct {
 	SchemaVersion string          `json:"schema_version"`
 	Hosts         map[string]Host `json:"hosts"`
+	// Targets exist only in schema version 2.
+	Targets map[string]Target `json:"targets,omitempty"`
 }
 
 // Host contains only inventory identity and closed connection facts.
@@ -56,15 +58,30 @@ func Parse(contents []byte) (StandardOutput, error) {
 	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
 		return StandardOutput{}, errors.New("standard output must contain exactly one JSON value")
 	}
+	if output.SchemaVersion == SchemaVersion2 {
+		// Version 1 keeps the tolerance of ainfra@v1 for repeated members.
+		if err := DecodeClosed(contents, &StandardOutput{}); err != nil {
+			return StandardOutput{}, fmt.Errorf("decode standard output: %w", err)
+		}
+	}
 	if err := Validate(output); err != nil {
 		return StandardOutput{}, err
 	}
 	return output, nil
 }
 
-// Validate enforces the v1 closed output contract.
+// Validate enforces the closed output contract of the declared version.
 func Validate(output StandardOutput) error {
-	if output.SchemaVersion != "1" {
+	switch output.SchemaVersion {
+	case SchemaVersion1:
+		if output.Targets != nil {
+			return errors.New("standard output version 1 must not contain targets")
+		}
+	case SchemaVersion2:
+		if err := ValidateTargets(output.Targets); err != nil {
+			return err
+		}
+	default:
 		return fmt.Errorf("unsupported standard output schema version %q", output.SchemaVersion)
 	}
 	if len(output.Hosts) == 0 || len(output.Hosts) > 10000 {

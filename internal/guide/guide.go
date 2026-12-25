@@ -60,6 +60,9 @@ var (
 	planSchema       = Reference{Name: "plan record schema", URI: "ainfra://schemas/v1/plan-record.schema.json"}
 	runSchema        = Reference{Name: "run record schema", URI: "ainfra://schemas/v1/run-record.schema.json"}
 	outputSchema     = Reference{Name: "standard output schema", URI: "ainfra://schemas/v1/standard-output.schema.json"}
+	targetSchema     = Reference{Name: "target description schema", URI: "ainfra://schemas/v1/target-description.schema.json"}
+	provenanceSchema = Reference{Name: "deployment provenance schema", URI: "ainfra://schemas/v1/deployment-provenance.schema.json"}
+	policySchema     = Reference{Name: "target policy schema", URI: "ainfra://schemas/v1/target-policy.schema.json"}
 	example          = Reference{Name: "provider-free example", URI: ExampleURI}
 )
 
@@ -126,10 +129,25 @@ var topics = []Topic{
 			"For infrastructure and hosts together, call ainfra.deploy.execute with an approval for operation deploy.",
 			"For infrastructure only, call ainfra.apply.execute with an approval for operation apply.",
 			"Read ainfra.status, ainfra.output.read and ainfra.inventory.read.",
+			"To deploy workloads on the result, continue with the handover topic.",
 			"If the outcome is interrupted, do not repeat the operation. Continue with the recover topic."},
 		NextOperations: []string{"ainfra.deploy.execute", "ainfra.apply.execute", "ainfra.configure.execute", "ainfra.status", "ainfra.output.read"},
 		Evidence:       []string{"executionOutcome is succeeded and retained status shows the same run."},
 		References:     []Reference{runSchema, outputSchema}},
+	{Entry: Entry{"handover", "Give the targets of one infrastructure run to a workload tool."}, Session: planningSession,
+		Prerequisites: []string{
+			"The run ID of a complete infrastructure run: apply, output, and with a playbook also configure and its check.",
+			"A template that returns result version 2 with targets."},
+		Procedure: []string{
+			"Deploy the infrastructure first. Keep the ID of this infrastructure run: a later workload run has its own ID.",
+			"Call ainfra.target.export with the exact run ID. The result has no signature and creates no directory.",
+			"For a tool that verifies the origin, ask the operator to run: ainfra target export DEPLOYMENT --run RUN_ID --to DIRECTORY",
+			"The consumer runs: ainfra target verify DIRECTORY --policy FILE",
+			"Then create the plan of the workload tool. It needs its own approval and credentials: a handover contains only their names.",
+			"A handover states what ainfra recorded. It does not prove that the infrastructure still exists unchanged."},
+		NextOperations: []string{"ainfra.target.export", "ainfra.operation.inspect", "ainfra.status"},
+		Evidence:       []string{"applicability is applicable and uri names the infrastructure run."},
+		References:     []Reference{outputSchema, targetSchema, provenanceSchema, policySchema}},
 	{Entry: Entry{"destroy", "Remove a deployment through an exact destroy plan."}, Session: destroySession,
 		Prerequisites: []string{"The same backend configuration that apply used.", "An approval with intent destroy."},
 		Procedure: []string{

@@ -195,7 +195,9 @@ groups:
           provenance, DSSE signing, signer and freshness policy, and one proven
           ainfra-to-aibox handover without treating discovery or signatures as
           proof of current live infrastructure state.
-        status: planned
+        status: in_progress
+        specs: [target-handover@v1]
+        devNote: docs/dev-notes/13-target-handover.md
       - id: "14"
         kind: phase
         title: Complete major-cloud templates
