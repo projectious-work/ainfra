@@ -112,6 +112,24 @@ func TestLoadMCPAuthorizationTrustFailsClosed(t *testing.T) {
 	if _, err := LoadMCPAuthorizationTrust(symlink); err == nil {
 		t.Fatal("symlink trust path succeeded")
 	}
+	publicKey, _, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeMCPAuthorizationJSON(t, trustPath, mcpTrustStoreDocument{SchemaVersion: 1,
+		Issuers: []mcpTrustIssuer{{ID: "operator-1",
+			PublicKey: base64.StdEncoding.EncodeToString(publicKey)}}})
+	if _, err := LoadMCPAuthorizationTrust(trustPath); err != nil {
+		t.Fatal(err)
+	}
+	if os.Geteuid() == 0 { // Only root can give a file away.
+		if err := os.Chown(trustPath, 65534, 65534); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadMCPAuthorizationTrust(trustPath); err == nil {
+			t.Fatal("trust store of another user succeeded")
+		}
+	}
 }
 
 func signedMCPApproval(t *testing.T, privateKey ed25519.PrivateKey,

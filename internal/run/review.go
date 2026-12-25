@@ -26,6 +26,9 @@ type ReviewOptions struct {
 	Lock          lockfile.Document
 	Executable    security.Executable
 	EngineVersion string
+	// PlanDigest is the digest that an operator approved. Empty accepts the
+	// digest of the record.
+	PlanDigest string
 	// Ainfra identifies the running program for the evidence of its stages.
 	Ainfra ToolIdentity
 }
@@ -64,6 +67,9 @@ func LoadReviewedIntent(options ReviewOptions, intent string) (Reviewed, error) 
 	}
 	if record.SchemaVersion != 1 || record.RunID != options.ID || record.Intent != intent {
 		return Reviewed{}, fmt.Errorf("reviewed plan does not authorize %s", intent)
+	}
+	if options.PlanDigest != "" && record.Plan.Digest != options.PlanDigest {
+		return Reviewed{}, errors.New("reviewed plan differs from the approved plan")
 	}
 	if record.Deployment.Name != options.Deployment.Metadata.Name {
 		return Reviewed{}, errors.New("reviewed plan deployment binding is stale")

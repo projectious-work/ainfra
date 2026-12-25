@@ -130,7 +130,8 @@ ainfra mcp serve --stdio \
   --authorization-trust path/to/mcp-trust.json
 ```
 
-The trust file must be a private, non-symlink JSON file:
+The trust file must be a JSON file of the current user or root that nobody else
+can write, and not a symbolic link:
 
 ```json
 {
