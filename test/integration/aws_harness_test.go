@@ -262,17 +262,23 @@ func (d *awsDeployment) state(t *testing.T) awsState {
 
 func (d *awsDeployment) injectAWS(t *testing.T, fault awsFault) {
 	t.Helper()
-	body, err := json.Marshal(fault)
+	d.control(t, "faults", fault)
+}
+
+// control sends a command to the simulated API itself.
+func (d *awsDeployment) control(t *testing.T, command string, argument any) {
+	t.Helper()
+	body, err := json.Marshal(argument)
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err := http.Post(d.endpoint+"/_mock/faults", "application/json", bytes.NewReader(body))
+	response, err := http.Post(d.endpoint+"/_mock/"+command, "application/json", bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
 	_ = response.Body.Close()
 	if response.StatusCode != http.StatusNoContent {
-		t.Fatal("the simulated API refused the fault: ", response.Status)
+		t.Fatal("the simulated API refused the command: ", response.Status)
 	}
 }
 

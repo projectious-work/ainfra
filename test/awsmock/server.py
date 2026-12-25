@@ -11,6 +11,7 @@ API it serves:
     GET  /_mock/state    resources that exist now, and the API actions received
     POST /_mock/faults   {"action": "RunInstances", "skip": 1, "times": 1,
                           "status": 500, "code": "InsufficientInstanceCapacity"}
+    POST /_mock/withdraw {"image": "ami-0123456789abcdef0"}
 """
 
 import io
@@ -211,6 +212,10 @@ class Application:
             return [json.dumps(self.state()).encode()]
         if path == "/_mock/faults":
             self.faults.append(json.loads(body))
+            start_response("204 No Content", [])
+            return []
+        if path == "/_mock/withdraw":
+            del ec2_backends[ACCOUNT][REGION].amis[json.loads(body)["image"]]
             start_response("204 No Content", [])
             return []
         action = parse_qs(body.decode()).get("Action", [""])[0]

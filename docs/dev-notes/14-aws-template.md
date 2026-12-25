@@ -31,13 +31,13 @@ could not have resolved external names. The AWS template allows port 53 there.
 
 | Check | Result |
 |---|---|
-| `tests/validate.sh`: policy, format, 11 simulated plans, Ansible syntax, doctor | passed |
+| `tests/validate.sh`: policy, format, 23 simulated plans, Ansible syntax, doctor | passed |
 | `tests/firewall.sh` in network namespaces | passed |
-| Lifecycle, partial failure, ARM64, and four refusals against the simulated API | passed |
+| Lifecycle, partial failure, ARM64, withdrawn image, and four refusals against the simulated API | passed |
 | Real AWS account, IAM policy, cloud-init, Ansible and K3s on EC2 | not tested |
 
-The independent reviews of `AINFRA-DEV-006` and `AINFRA-DEV-009` have not
-happened.
+The review of `AINFRA-DEV-009` followed on the same day, see below. A plan review
+(`AINFRA-DEV-006`) did not happen.
 
 ## 2026-12-25 Security review
 
@@ -52,3 +52,40 @@ the tests, by the agent that wrote them.
 
 That a pod in its own network cannot read the metadata is a documented property
 of AWS and was not tested.
+
+## 2026-12-25 Independent implementation review
+
+Reviewers without knowledge of the author's reasoning checked all three cloud
+templates against their frozen specifications. The Azure and Google Cloud notes
+record their own findings. For AWS there was no critical finding.
+
+| Severity | Finding | Disposition |
+|---|---|---|
+| high | Without the image at Debian, destroy failed (`AWSK-014`). | fixed: destroy continues with a warning; lifecycle test withdraws the image |
+| medium | The permission list lacked `DescribeVolumesModifications`. | fixed; the lifecycle test now also resizes servers |
+| medium | Adding a zone replaces servers, but the documentation called only other changes dangerous. | documentation fixed |
+| medium | Incomplete SSH keys and hostnames with empty labels were accepted. | fixed with refusal tests |
+| medium | Tests passed without encryption, metadata limit, empty default group, or DNS over UDP. | fixed; the four changes now fail a test |
+| low | Resizing a volume, reading host keys, own EBS key, stale names in `docs/variables.md` | fixed |
+| low | Subnets could collide when the first zone is removed (not confirmed). | documentation says to destroy first |
+| low | `ainfra_ssh_port` other than 22 locks out SSH. | documented; the shared role is unchanged |
+| low | Overlapping pod and private networks are not refused. | open in all templates, because they share the role |
+
+Security review of the fixes (SEC-020): no open finding. The two new permissions
+in `docs/iam-policy.json` only read. An image ID is still accepted only from the
+official Debian account; a withdrawn image can be destroyed, but not deployed.
+
+The instructions for `known_hosts` could not work for a new deployment, because
+the keys exist only after the first apply. They are corrected here; the Hetzner
+template still has the old text.
+
+## 2026-12-25 Comparability of the templates
+
+Host configuration, `ainfra_inventory`, and the target are the same in all
+templates. These differences remain and need new specification versions:
+
+- Server size is `server_type`, but `machine_type` on Google Cloud. The region is
+  `location` or `region`, the zones are `zones` or `availability_zones`.
+- The disk size cannot be set on Azure.
+- Azure and Google Cloud return an additional output for the scope of ownership.
+- The suffix of the `template` tag follows no common rule.

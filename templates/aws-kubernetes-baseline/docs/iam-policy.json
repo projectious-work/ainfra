@@ -20,8 +20,10 @@
         "ec2:DescribeSubnets",
         "ec2:DescribeTags",
         "ec2:DescribeVolumes",
+        "ec2:DescribeVolumesModifications",
         "ec2:DescribeVpcAttribute",
         "ec2:DescribeVpcs",
+        "ec2:GetConsoleOutput",
         "ec2:GetInstanceUefiData"
       ],
       "Resource": "*"
