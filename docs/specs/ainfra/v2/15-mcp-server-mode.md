@@ -99,7 +99,7 @@ could not run. Validation MUST NOT apply or destroy infrastructure, invent
 template variables, or treat a skipped child check as a pass. Process output
 must remain bounded and redacted, and cancellation must reach the child tools.
 
-The default registry MUST expose a read-only `ainfra.guide` tool. With no topic,
+The default registry MUST expose a read-only `ainfra_guide` tool. With no topic,
 it returns a short index; a selected topic returns only the relevant procedure,
 prerequisites, next MCP operations, expected evidence, and links to matching
 schemas, examples, and detailed `ainfra://guides/v1/` resources. At minimum,
@@ -216,7 +216,7 @@ snapshots where a concurrent external ainfra process changes local state.
 - **AINFRA-MCP-013:** MCP native-tool validation MUST return typed, redacted
   diagnostics, distinguish skipped checks from passes, and never perform an
   infrastructure mutation.
-- **AINFRA-MCP-014:** `ainfra.guide` MUST progressively disclose version-matched
+- **AINFRA-MCP-014:** `ainfra_guide` MUST progressively disclose version-matched
   procedures and resources without performing or authorizing operations.
 - **AINFRA-MCP-015:** a real MCP client MUST pass the complete authoring,
   validation, authorized deployment, inspection, and exact teardown journey
@@ -248,5 +248,12 @@ snapshots where a concurrent external ainfra process changes local state.
   template version MUST NOT be called certified, and v1.0.0 MUST NOT be
   released, before the cost-approved disposable run at the real provider
   passed.
+- **AINFRA-MCP-025:** every tool name MUST match `^ainfra_[a-z0-9_]+$` and
+  have at most 64 characters. The names are listed in `interfaces.toml`. When
+  a frozen specification based on `ainfra@v1` names a tool with dots, the
+  server MUST expose it with `_` in place of each `.`, so
+  `ainfra.target.export` is `ainfra_target_export`. The server MUST use the
+  new names wherever it names a tool, including results, next actions,
+  guides, and resources, and MUST NOT offer the dotted names as aliases.
 
 [mcp-spec]: https://modelcontextprotocol.io/specification/latest

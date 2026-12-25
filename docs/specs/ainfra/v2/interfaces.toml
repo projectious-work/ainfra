@@ -143,119 +143,119 @@ code = 6
 meaning = "Ambiguous interrupted state requiring recovery"
 
 [[mcp_tool]]
-name = "ainfra.version"
+name = "ainfra_version"
 capability = "read-only"
 
 [[mcp_tool]]
-name = "ainfra.project.inspect"
+name = "ainfra_project_inspect"
 capability = "read-only"
 
 [[mcp_tool]]
-name = "ainfra.deployment.inspect"
+name = "ainfra_deployment_inspect"
 capability = "read-only"
 
 [[mcp_tool]]
-name = "ainfra.template.inspect"
+name = "ainfra_template_inspect"
 capability = "read-only"
 
 [[mcp_tool]]
-name = "ainfra.status"
+name = "ainfra_status"
 capability = "read-only"
 
 [[mcp_tool]]
-name = "ainfra.doctor.deployment"
+name = "ainfra_doctor_deployment"
 capability = "read-only"
 
 [[mcp_tool]]
-name = "ainfra.doctor.run"
+name = "ainfra_doctor_run"
 capability = "read-only"
 
 [[mcp_tool]]
-name = "ainfra.doctor.template"
+name = "ainfra_doctor_template"
 capability = "read-only"
 
 [[mcp_tool]]
-name = "ainfra.doctor.environment"
+name = "ainfra_doctor_environment"
 capability = "read-only"
 
 [[mcp_tool]]
-name = "ainfra.output.read"
+name = "ainfra_output_read"
 capability = "read-only"
 
 [[mcp_tool]]
-name = "ainfra.inventory.read"
+name = "ainfra_inventory_read"
 capability = "read-only"
 
 [[mcp_tool]]
-name = "ainfra.reconciliation.plan"
+name = "ainfra_reconciliation_plan"
 capability = "planning"
 
 [[mcp_tool]]
-name = "ainfra.template.plan"
+name = "ainfra_template_plan"
 capability = "planning"
 
 [[mcp_tool]]
-name = "ainfra.template.migration.plan"
+name = "ainfra_template_migration_plan"
 capability = "planning"
 
 [[mcp_tool]]
-name = "ainfra.plan.create"
+name = "ainfra_plan_create"
 capability = "planning"
 
 [[mcp_tool]]
-name = "ainfra.template.write"
+name = "ainfra_template_write"
 capability = "deployment"
 
 [[mcp_tool]]
-name = "ainfra.reconciliation.execute"
+name = "ainfra_reconciliation_execute"
 capability = "deployment"
 
 [[mcp_tool]]
-name = "ainfra.configure.execute"
+name = "ainfra_configure_execute"
 capability = "deployment"
 
 [[mcp_tool]]
-name = "ainfra.deploy.execute"
+name = "ainfra_deploy_execute"
 capability = "deployment"
 
 [[mcp_tool]]
-name = "ainfra.apply.execute"
+name = "ainfra_apply_execute"
 capability = "deployment"
 
 [[mcp_tool]]
-name = "ainfra.destroy.execute"
+name = "ainfra_destroy_execute"
 capability = "destruction"
 
 [[mcp_tool]]
-name = "ainfra.guide"
+name = "ainfra_guide"
 capability = "read-only"
 
 [[mcp_tool]]
-name = "ainfra.operation.inspect"
+name = "ainfra_operation_inspect"
 capability = "read-only"
 
 [[mcp_tool]]
-name = "ainfra.plan.explain"
+name = "ainfra_plan_explain"
 capability = "read-only"
 
 [[mcp_tool]]
-name = "ainfra.authoring.inspect"
+name = "ainfra_authoring_inspect"
 capability = "authoring"
 
 [[mcp_tool]]
-name = "ainfra.authoring.read"
+name = "ainfra_authoring_read"
 capability = "authoring"
 
 [[mcp_tool]]
-name = "ainfra.authoring.plan"
+name = "ainfra_authoring_plan"
 capability = "authoring"
 
 [[mcp_tool]]
-name = "ainfra.authoring.validate"
+name = "ainfra_authoring_validate"
 capability = "authoring"
 
 [[mcp_tool]]
-name = "ainfra.authoring.write"
+name = "ainfra_authoring_write"
 capability = "authoring"
 
 [[mcp_resource]]

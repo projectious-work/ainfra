@@ -35,7 +35,7 @@ normative requirement levels.
 | [12-cli-configuration-and-logging](12-cli-configuration-and-logging.md) | `AINFRA-OUTPUT` (14), `AINFRA-LOG` (5), `AINFRA-CONFIG` (10) |
 | [13-testing-strategy](13-testing-strategy.md) | `AINFRA-TEST` (16) |
 | [14-go-source-conventions](14-go-source-conventions.md) | `AINFRA-CODE` (7) |
-| [15-mcp-server-mode](15-mcp-server-mode.md) | `AINFRA-MCP` (24) |
+| [15-mcp-server-mode](15-mcp-server-mode.md) | `AINFRA-MCP` (25) |
 | [18-deployment-credentials](18-deployment-credentials.md) | `AINFRA-CRED` (16) |
 | [19-agent-native-posture](19-agent-native-posture.md) | `AINFRA-AGENT` (15) |
 | [overview](overview.md) | `AINFRA-SPEC` (2) |
