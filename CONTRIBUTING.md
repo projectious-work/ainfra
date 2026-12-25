@@ -91,6 +91,11 @@ Docker, so that the next run is faster.
 - Not covered: the real Hetzner API, cloud-init, a connected Cloudflare Tunnel,
   the audit service, and dynamic OpenBao credentials.
 
+`scripts/test-infra` also runs the Azure template against a simulated API in
+`test/azuremock/`. The first run downloads the Azure provider from GitHub, about
+60 MB, and needs about 220 MB of disk space. With this template the script takes
+about 3 minutes. `scripts/test-infra -short` skips the longest test.
+
 To explore by hand, start the API with `go run ./test/hcloudmock/cmd/hcloud-mock`
 and set its address as the `endpoint` of the `hcloud` provider block in a copy
 of the template. ainfra does not forward `HCLOUD_ENDPOINT`. Faults can be
