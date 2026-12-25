@@ -63,6 +63,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Added `ainfra editor serve`, which shows doctor findings in editors with the
   Language Server Protocol.
 - Added `ainfra completion` for Bash, Zsh, and Fish.
+- Added the draft template `azure-kubernetes-baseline`, a private K3s cluster on
+  Microsoft Azure. It was tested only against a simulated Azure API.
 
 - Added `ainfra template update --preview`, which shows before an update what a
   newer template changes and what the deployment still needs. The update and the

@@ -1,0 +1,24 @@
+apiVersion: ainfra.projectious.work/v1
+kind: Template
+metadata:
+  name: azure-kubernetes-baseline
+  version: 0.1.0
+  description: Private Azure K3s baseline with tunneled ingress and a temporary bastion
+spec:
+  engines:
+    tofu:
+      directory: tofu
+      version: ">=1.10.0 <2.0.0"
+    ansible:
+      directory: ansible
+      playbook: site.yml
+      version: ">=2.18.0 <3.0.0"
+  credentials:
+    - name: azure-client-secret
+      description: Client secret of a service principal that manages one Azure subscription
+      phases: [plan, apply, destroy]
+      engine: tofu
+      delivery:
+        environment: ARM_CLIENT_SECRET
+  outputs:
+    inventory: ainfra_inventory
