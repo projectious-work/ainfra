@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/projectious-work/ainfra/internal/credential"
+	documentfile "github.com/projectious-work/ainfra/internal/document"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -64,12 +65,16 @@ func PlanBindings(contents []byte, bindings map[string]string) (*ManifestEdit, e
 }
 
 func manifestBindings(contents []byte) (manifestDocument, map[string]string, error) {
-	document, err := decodeManifest(contents)
+	var document manifestDocument
+	file, err := documentfile.Decode(ManifestName, "deployment manifest", contents, &document)
 	if err != nil {
 		return manifestDocument{}, nil, err
 	}
 	bindings, err := credential.ParseBindings(&document.Spec.CredentialBindings)
-	return document, bindings, err
+	if err != nil {
+		return manifestDocument{}, nil, file.At("spec.credentialBindings", err)
+	}
+	return document, bindings, nil
 }
 
 func insertBindings(contents []byte, names []string, bindings map[string]string) (*ManifestEdit, error) {

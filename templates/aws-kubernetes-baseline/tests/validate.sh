@@ -17,10 +17,13 @@ cp -R "$template_root/tests/tofu" "$test_root/tofu/tests"
 tofu -chdir="$test_root/tofu" fmt -check -recursive
 tofu -chdir="$test_root/tofu" test
 
-# The host configuration is a copy. Only the node firewall differs, because the
-# DNS resolver of AWS lies in the private network.
-diff -r -x nftables.conf.j2 "$repo_root/templates/hetzner-kubernetes-baseline/ansible" \
-  "$template_root/ansible"
+# The host configuration is a copy. Only the rule for the DNS resolver differs,
+# because the resolver of AWS lies in the private network.
+cp -R "$template_root/ansible" "$test_root/ansible"
+nftables=roles/firewall/templates/nftables.conf.j2
+sed -e '/# The DNS resolver of AWS/,/th dport 53 accept/d' \
+  "$template_root/ansible/$nftables" >"$test_root/ansible/$nftables"
+diff -r "$repo_root/templates/hetzner-kubernetes-baseline/ansible" "$test_root/ansible"
 
 ANSIBLE_LOCAL_TEMP=${ANSIBLE_LOCAL_TEMP:-/tmp/ainfra-ansible-local} \
 ANSIBLE_REMOTE_TEMP=${ANSIBLE_REMOTE_TEMP:-/tmp/ainfra-ansible-remote} \

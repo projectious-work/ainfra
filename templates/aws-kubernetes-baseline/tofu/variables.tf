@@ -127,9 +127,10 @@ variable "admin_ssh_public_keys" {
   validation {
     condition = length(var.admin_ssh_public_keys) > 0 && alltrue([
       for key in var.admin_ssh_public_keys :
-      startswith(key, "ssh-ed25519 ") || startswith(key, "sk-ssh-ed25519@openssh.com ")
+      can(regex("^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}( .*)?$", key)) ||
+      can(regex("^sk-ssh-ed25519@openssh\\.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAI[A-Za-z0-9+/]{43,}={0,2}( .*)?$", key))
     ])
-    error_message = "at least one Ed25519 public key is required."
+    error_message = "at least one complete Ed25519 public key is required, and no other key."
   }
 }
 
@@ -163,7 +164,7 @@ variable "tunnel_hostname" {
   type        = string
 
   validation {
-    condition     = can(regex("^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$", var.tunnel_hostname))
+    condition     = length(var.tunnel_hostname) <= 253 && can(regex("^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$", var.tunnel_hostname))
     error_message = "tunnel_hostname must be a DNS hostname."
   }
 }

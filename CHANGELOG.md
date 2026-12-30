@@ -9,6 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- Added a code of conduct with a private contact address.
 - Added MCP authoring sessions: an agent can create, revise, and validate
   native templates and deployments in one operator-selected workspace. Writes
   need an independent signed approval and unchanged content.
@@ -43,6 +44,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   against a simulated AWS API.
 - Added `ainfra target verify`, which checks a handover against the policy of
   its consumer, without a deployment or network.
+- Added `ainfra evidence export` and the MCP tool `ainfra_evidence_export`. They
+  describe the recorded runs of a deployment for audits and support, without
+  plans, engine output, addresses, or credentials. `ainfra evidence verify`
+  checks an export against a policy.
 - Added private evidence of the exact tools of every stage.
 - Added template catalogs: `ainfra catalog build` publishes a signed list of
   recommended and revoked template versions, and `ainfra catalog verify` checks
@@ -55,6 +60,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   never in a real project.
 - Added `scripts/test-containers`, which deploys the Hetzner template with real
   Ansible, K3s, and OpenBao to containers on the own computer.
+- Added `line` and `column` to diagnostics. Doctor names the place of a
+  problem in `ainfra.yaml` and `ainfra-template.yaml`, and reports all unknown
+  fields at once.
+- Added `ainfra schema export` for YAML language servers, and descriptions of
+  every field in the schemas of deployments and templates.
+- Added `ainfra editor serve`, which shows doctor findings in editors with the
+  Language Server Protocol.
+- Added `ainfra completion` for Bash, Zsh, and Fish.
 - Added the template `hetzner-kubernetes-gitops` in development. It builds the
   cluster of the baseline, installs Flux once, and connects it to an existing
   Git repository. `scripts/test-containers --flux` tests it.

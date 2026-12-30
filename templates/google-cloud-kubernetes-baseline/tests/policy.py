@@ -33,6 +33,12 @@ require("0.0.0.0/0" not in terraform, "ingress from everywhere is prohibited")
 require('"block-project-ssh-keys"  = "TRUE"' in terraform,
         "SSH keys of the project must not reach the machines")
 require((ROOT / "tofu/.terraform.lock.hcl").is_file(), "provider lockfile missing")
+script = (ROOT / "tofu/startup-script.sh").read_text()
+for line in ("PermitRootLogin no", "PasswordAuthentication no",
+             "KbdInteractiveAuthentication no", "PubkeyAuthentication yes"):
+    require(f"\n{line}\n" in script, f"startup script misses {line}")
+require(script.index("mkdir -p /run/sshd") < script.index("sshd -t"),
+        "sshd -t fails before the first start of SSH without its directory")
 require("host_key_checking = True" in ansible, "host-key checking is not enabled")
 require("AllowAgentForwarding no" in ansible, "agent forwarding is not disabled")
 require("random_password" not in terraform, "password generation is prohibited")
@@ -80,6 +86,14 @@ for name in re.findall(r'variable "([a-z0-9_]+)"', variables):
     require(f"`{name}`" in docs, f"OpenTofu variable {name} is undocumented")
 
 defaults = ROOT / "ansible/group_vars/all.yml"
+known = {
+    "OpenTofu": set(re.findall(r'variable "([a-z0-9_]+)"', variables)),
+    "Ansible": set(re.findall(r"^([a-z][a-z0-9_]+):", defaults.read_text(), re.MULTILINE)),
+}
+for engine, names in known.items():
+    section = docs.split(f"## {engine} variables")[1].split("\n## ")[0]
+    stale = set(re.findall(r"^\| `([a-z0-9_]+)`", section, re.MULTILINE)) - names
+    require(not stale, f"{engine} variables documented but not declared: {sorted(stale)}")
 for name in re.findall(r"^([a-z][a-z0-9_]+):", defaults.read_text(), re.MULTILINE):
     require(f"`{name}`" in docs, f"Ansible variable {name} is undocumented")
 

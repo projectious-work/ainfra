@@ -13,6 +13,10 @@ provider "azurerm" {
   resource_provider_registrations = "none"
 
   features {
+    # Azure can accept a resource and fail to provision it. OpenTofu must know such
+    # a resource, or neither the next apply nor a destroy can remove it.
+    persist_id_on_create_before_polling_for_completion = true
+
     resource_group {
       # A destroy stops when the group holds resources that are not in the state.
       prevent_deletion_if_contains_resources = true

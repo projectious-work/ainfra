@@ -87,7 +87,10 @@ func TestRunnerSerializesOneWriterForBothStreams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	environment, err := security.BuildEnvironment(nil, nil, map[string]string{"AINFRA_TEST_HELPER": "both"})
+	// Without GOCOVERDIR, a helper built for coverage adds a warning to stderr.
+	environment, err := security.BuildEnvironment(nil, nil, map[string]string{
+		"AINFRA_TEST_HELPER": "both", "GOCOVERDIR": t.TempDir(),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

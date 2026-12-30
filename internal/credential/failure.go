@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // Stable diagnostic codes of deployment-credentials@v2.
@@ -26,6 +28,16 @@ type Failure struct {
 	Code    string
 	Message string
 	Next    string
+
+	node *yaml.Node
+}
+
+// Node returns the wrong value in its file, or nil.
+func (failure *Failure) Node() *yaml.Node { return failure.node }
+
+func (failure *Failure) at(node *yaml.Node) *Failure {
+	failure.node = node
+	return failure
 }
 
 func (failure *Failure) Error() string { return failure.Message }

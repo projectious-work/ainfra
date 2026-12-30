@@ -23,6 +23,9 @@ type Failure struct{ Code, Message string }
 
 func (failure *Failure) Error() string { return failure.Message }
 
+// DiagnosticCode returns the stable code.
+func (failure *Failure) DiagnosticCode() string { return failure.Code }
+
 // Fail creates a refusal.
 func Fail(code, format string, arguments ...any) error {
 	return &Failure{Code: code, Message: fmt.Sprintf(format, arguments...)}

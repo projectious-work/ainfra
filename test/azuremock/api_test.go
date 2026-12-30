@@ -143,3 +143,22 @@ func TestFaultsApplyOnlyAsOftenAsRequested(t *testing.T) {
 	c.call(t, "PUT", group, `{}`, 429)
 	c.call(t, "PUT", group, `{}`, 200)
 }
+
+func TestLateFaultLeavesAFailedResource(t *testing.T) {
+	t.Parallel()
+	c := newClient(t)
+	c.call(t, "PUT", group, `{}`, 200)
+	c.api.Inject(azuremock.Fault{Late: true, Method: "PUT", Path: "/virtualNetworks/", Times: 1, Code: "AllocationFailed"})
+	c.call(t, "PUT", network, `{"properties":{}}`, 201)
+	if shown := c.call(t, "GET", network, "", 200); !strings.Contains(shown, `"provisioningState":"Failed"`) {
+		t.Errorf("the resource does not show the failure: %s", shown)
+	}
+	c.call(t, "GET", "/operations/000001", "", 200)
+	if shown := c.call(t, "GET", "/operations/000001", "", 200); !strings.Contains(shown, "AllocationFailed") {
+		t.Errorf("the operation does not show the failure: %s", shown)
+	}
+	c.call(t, "PUT", network, `{"properties":{}}`, 200)
+	if shown := c.call(t, "GET", network, "", 200); !strings.Contains(shown, `"provisioningState":"Succeeded"`) {
+		t.Errorf("the repeated change is not shown: %s", shown)
+	}
+}

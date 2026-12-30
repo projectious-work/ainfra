@@ -142,6 +142,9 @@ func scanValue(decoder *json.Decoder, depth int) error {
 	if err != nil {
 		return err
 	}
+	if token == nil {
+		return errors.New("a member has no value")
+	}
 	delimiter, nested := token.(json.Delim)
 	if !nested {
 		return nil

@@ -34,7 +34,7 @@ func fail(command output.Command, base diagnostic.Diagnostic, baseExit ExitCode,
 	}
 	if renderOptions.Format != output.FormatJSON {
 		for _, value := range diagnostics {
-			_, _ = fmt.Fprintln(streams.Stderr, security.Printable(renderOptions.Redactor.String(value.Code+": "+value.Message)))
+			_, _ = fmt.Fprint(streams.Stderr, renderOptions.Redactor.String(failureText(value)))
 		}
 		if result == nil || baseApplies {
 			return exit
@@ -61,4 +61,13 @@ func credentialOutcome(err error, code string, exit ExitCode) (string, ExitCode)
 		return failures[0].Code, ExitCode(failures[0].ExitCode())
 	}
 	return code, exit
+}
+
+// failureText is the printable text form of one diagnostic, with its position.
+func failureText(value diagnostic.Diagnostic) string {
+	text := value.Code + ": " + value.Message + "\n"
+	if position := value.Position(); position != "" {
+		text += "  at " + position + "\n"
+	}
+	return security.Printable(text)
 }

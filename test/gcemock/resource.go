@@ -12,12 +12,6 @@ import (
 
 const imageProject = "debian-cloud"
 
-// images are the images that the simulated project debian-cloud offers.
-var images = map[string]string{
-	"debian-13":       "debian-13-trixie-v20261201",
-	"debian-13-arm64": "debian-13-trixie-arm64-v20261201",
-}
-
 // defaults are the values that the API adds to a new resource.
 var defaults = map[string]document{
 	"networks":  {"mtu": 1460, "networkFirewallPolicyEnforcementOrder": "AFTER_CLASSIC_FIREWALL"},
@@ -33,8 +27,15 @@ var defaults = map[string]document{
 	},
 }
 
-func image(project, nameOrFamily string) (any, error) {
-	for family, name := range images {
+// PublishImage makes name the newest image of a family of debian-cloud.
+func (a *API) PublishImage(family, name string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.images[family] = name
+}
+
+func (a *API) image(project, nameOrFamily string) (any, error) {
+	for family, name := range a.images {
 		if project == imageProject && (nameOrFamily == family || nameOrFamily == name) {
 			return document{
 				"name": name, "family": family, "diskSizeGb": "10", "status": "READY",
@@ -137,7 +138,7 @@ func (a *API) boot(instance document, link string) error {
 		if len(parts) < 2 {
 			return refuse(http.StatusBadRequest, "invalid", "invalid image %q", source)
 		}
-		found, err := image(parts[1], path.Base(source))
+		found, err := a.image(parts[1], path.Base(source))
 		if err != nil {
 			return err
 		}
@@ -197,6 +198,22 @@ func (a *API) patch(r *http.Request, link, failure string) (any, error) {
 		maps.Copy(resource, body)
 	}
 	return a.start("patch", link, failure), nil
+}
+
+func (a *API) setMetadata(r *http.Request, link, failure string) (any, error) {
+	instance, err := a.find(link)
+	if err != nil {
+		return nil, err
+	}
+	body, err := decode(r)
+	if err != nil {
+		return nil, err
+	}
+	if failure == "" {
+		body["fingerprint"] = "bW9jaw=="
+		instance["metadata"] = body
+	}
+	return a.start("setMetadata", link, failure), nil
 }
 
 func (a *API) remove(link, failure string) (any, error) {

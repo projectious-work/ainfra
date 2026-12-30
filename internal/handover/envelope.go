@@ -25,3 +25,8 @@ func Sign(statement []byte, key ed25519.PrivateKey) ([]byte, error) {
 	}
 	return envelope, nil
 }
+
+// ReadEnvelope decodes an envelope without a decision about its signatures.
+func ReadEnvelope(contents []byte) (*signature.Envelope, error) {
+	return signature.Read(contents, payloadType)
+}
