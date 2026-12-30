@@ -33,7 +33,8 @@ COPY --from=download /tools/tofu /usr/local/bin/tofu
 COPY --from=download /providers /opt/providers
 COPY --from=build /out/ /usr/local/bin/
 COPY templates /opt/templates
-COPY test/containers/journey.py test/containers/flux_journey.py test/containers/versions.json /opt/
+COPY test/containers/journey.py test/containers/flux_journey.py \
+  test/containers/argocd_journey.py test/containers/versions.json /opt/
 USER 1000
 WORKDIR /home/runner
 CMD ["sleep", "infinity"]
@@ -49,7 +50,7 @@ COPY --from=download /k3s-images /var/lib/rancher/k3s/agent/images
 STOPSIGNAL SIGRTMIN+3
 CMD ["/sbin/init"]
 
-# The separately operated Git server of the Flux test. It has an address outside
+# The separately operated Git server of the GitOps tests. It has an address outside
 # the network of the cluster, because pods reach no other machine inside it.
 FROM node AS git-server
 RUN apt-get update \

@@ -3,10 +3,17 @@ title: Fill a cluster from Git
 weight: 49
 ---
 
-The template `templates/hetzner-kubernetes-gitops` builds the private K3s cluster
-of the [Hetzner template](/docs/hetzner-k3s-template/), installs
-[Flux](https://fluxcd.io/) once, and connects it to a Git repository that already
-exists. The template is in development and has no live certification.
+Two templates build the private K3s cluster of the
+[Hetzner template](/docs/hetzner-k3s-template/), install a GitOps controller
+once, and connect it to a Git repository that already exists:
+
+| Template | Controller | Choose it for |
+|---|---|---|
+| `templates/hetzner-kubernetes-gitops` | [Flux](https://fluxcd.io/) | A small controller that can decrypt SOPS files in Git |
+| `templates/hetzner-kubernetes-argocd` | [Argo CD](https://argo-cd.readthedocs.io/) | A web interface that shows every application |
+
+A cluster uses one of them and cannot change to the other. Both templates have
+the same variables, are in development, and have no live certification.
 
 ## Before you start
 
@@ -40,18 +47,19 @@ gitops_repository_known_hosts: |
   git.example.com ssh-ed25519 AAAA...
 ```
 
-Then lock, plan, and deploy as usual. The deployment succeeds only after Flux
-has applied the repository. If an input is wrong, configure fails, and the
+Then lock, plan, and deploy as usual. The deployment succeeds only after
+the controller has applied the repository. If an input is wrong, configure fails, and the
 servers stay as they are. Correct the input, then plan and deploy again. The
 reason is in the Ansible output of the run, by default in
 `~/.local/state/ainfra/runs/RUN/ansible-runner/configure/artifacts/*/stdout`.
 
 ## Who owns what
 
-Until the first successful sync, the template installs and corrects Flux. After
-it, Flux and the repository own the cluster content, including the version of
-Flux. A later deployment only checks that Flux still reads the reviewed
-repository, and keeps the key and the cluster facts current.
+Until the first successful sync, the template installs and corrects the
+controller. After it, the controller and the repository own the cluster content,
+including the version of the controller. A later deployment only checks that the
+controller still reads the reviewed repository, and keeps the key and the
+cluster facts current.
 
 Everybody who can write to the branch controls the cluster, so protect it.
 
@@ -60,11 +68,12 @@ Everybody who can write to the branch controls the cluster, so protect it.
 Content from Git can create load balancers and volumes that OpenTofu does not
 know. `ainfra destroy` leaves them behind, and they keep costing money.
 
-1. Set `gitops_state: teardown`, then plan and deploy. This suspends syncing and
+1. Set `gitops_state: teardown`, then plan and deploy. This stops syncing and
    fails with a list of what may exist outside the cluster.
 2. Delete those objects in the cluster, or name them in
    `gitops_retained_resources`. Plan and deploy again.
 3. Plan and execute the destroy, then check the Hetzner project.
 
-ainfra does not enforce this order. The README of the template describes key
-rotation, the cluster facts, and recovery.
+ainfra does not enforce this order. The README of each template describes key
+rotation, the cluster facts, and recovery, and for Argo CD the access to its web
+interface.

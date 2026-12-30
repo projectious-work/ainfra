@@ -1,0 +1,10 @@
+---
+gitops_cluster_name: production
+gitops_repository_url: ssh://git@git.example.com/platform/clusters.git
+gitops_repository_branch: main
+gitops_repository_path: clusters/production
+gitops_repository_known_hosts: |
+  git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+gitops_sync_timeout: 600
+gitops_state: active
+gitops_retained_resources: []

@@ -1,0 +1,11 @@
+---
+gitops_kubectl: [/usr/local/bin/k3s, kubectl]
+gitops_apply:
+  - --server-side
+  - --field-manager=ainfra
+  - --force-conflicts
+  - --filename=-
+gitops_api_server: "https://{{ ansible_host }}:6443"
+gitops_application: applications.argoproj.io/ainfra-cluster
+# These two apply changes. Without them, Argo CD changes nothing.
+gitops_appliers: app.kubernetes.io/part-of=argocd,app.kubernetes.io/component in (application-controller,applicationset-controller)

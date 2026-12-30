@@ -1,0 +1,173 @@
+# Interface catalog of argocd-bootstrap v1.
+schema = 1
+
+[template]
+name = "hetzner-kubernetes-argocd"
+platforms = ["linux/amd64", "linux/arm64"]
+
+[credential_slot]
+name = "gitops-repository-key"
+phases = ["configure"]
+engine = "ansible"
+delivery = { file = "GITOPS_REPOSITORY_KEY_FILE" }
+content = "OpenSSH or PEM private key without passphrase"
+
+[controller]
+name = "argocd"
+version = "3.6.7"
+# The unchanged file manifests/install.yaml of this version.
+manifest = "https://github.com/argoproj/argo-cd/blob/v3.6.7/manifests/install.yaml"
+manifest_sha256 = "d66136c93d0bb5af563e5dc784dfdf1276e13a2e2dbcd559454c84ebebcfbb04"
+namespace = "argocd"
+# The handover has happened when this list is not empty.
+handover = "applications.argoproj.io/ainfra-cluster: .status.history"
+# The teardown scales these workloads to zero.
+stopped = ["application-controller", "applicationset-controller"]
+stopped_label = "app.kubernetes.io/component"
+sync = { prune = true, self_heal = true, retries = 5, server_side_apply = true }
+# Services that a user can reach from outside the cluster.
+exposed = []
+
+# Ansible variables of the deployment. A variable without default is required.
+[[variable]]
+name = "gitops_cluster_name"
+type = "string"
+pattern = '^[a-z][a-z0-9-]{0,61}[a-z0-9]$'
+
+[[variable]]
+name = "gitops_repository_url"
+type = "string"
+pattern = '^ssh://[A-Za-z0-9._-]+@[A-Za-z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9._~/-]+$'
+
+[[variable]]
+name = "gitops_repository_branch"
+type = "string"
+default = "main"
+pattern = '^[A-Za-z0-9][A-Za-z0-9._/-]*$'
+
+[[variable]]
+name = "gitops_repository_path"
+type = "string"
+pattern = '^[A-Za-z0-9][A-Za-z0-9._/-]*$'
+rule = "no path segment is .."
+
+[[variable]]
+name = "gitops_repository_known_hosts"
+type = "string"
+rule = "at least one known_hosts line with an ssh-ed25519, ecdsa-sha2-nistp256, or ssh-rsa key"
+
+[[variable]]
+name = "gitops_sync_timeout"
+type = "integer"
+unit = "seconds"
+default = 600
+minimum = 30
+
+[[variable]]
+name = "gitops_state"
+type = "string"
+default = "active"
+values = ["active", "teardown"]
+
+[[variable]]
+name = "gitops_retained_resources"
+type = "list of strings"
+default = []
+rule = "entries have the form of name in [[outside]]"
+
+# Objects in the namespace of the controller. owner: template means always,
+# handover means the template before and the repository after the handover.
+[[object]]
+kind = "Secret"
+name = "ainfra-repository"
+labels = { "argocd.argoproj.io/secret-type" = "repository" }
+keys = ["type", "url", "sshPrivateKey"]
+owner = "template"
+
+[[object]]
+kind = "ConfigMap"
+name = "argocd-ssh-known-hosts-cm"
+keys = ["ssh_known_hosts"]
+owner = "template"
+
+# Describes the cluster itself to the controller and contains nothing secret.
+[[object]]
+kind = "Secret"
+name = "ainfra-cluster"
+labels = { "argocd.argoproj.io/secret-type" = "cluster" }
+keys = { name = "in-cluster", server = "https://kubernetes.default.svc", config = '{"tlsClientConfig":{"insecure":false}}' }
+annotations = "the names in [[fact]]"
+owner = "template"
+
+[[object]]
+kind = "Application"
+name = "ainfra-cluster"
+project = "default"
+destination_namespace = "argocd"
+owner = "handover"
+
+[[fact]]"
+owner = "template"
+
+[[object]]
+kind = "GitRepository"
+name = "flux-system"
+owner = "handover"
+
+[[object]]
+kind = "Kustomization"
+name = "flux-system"
+owner = "handover"
+
+[[fact]]
+name = "cluster_name"
+source = "gitops_cluster_name"
+
+[[fact]]
+name = "cluster_api_server"
+source = "https:// address of the first K3s server in the inventory, port 6443"
+
+[[fact]]
+name = "cluster_node_cidr"
+source = "ainfra_private_cidr"
+
+[[fact]]
+name = "cluster_pod_cidr"
+source = "k3s_cluster_cidr"
+
+[[fact]]
+name = "cluster_service_cidr"
+source = "k3s_service_cidr"
+
+# What may exist outside the cluster.
+[[outside]]
+kind = "Service"
+name = "Service/NAMESPACE/NAME"
+match = "type LoadBalancer, and it has no address or one that belongs to no node"
+
+[[outside]]
+kind = "PersistentVolume"
+name = "PersistentVolume/NAME"
+match = "neither hostPath nor local"
+
+[[outside]]
+kind = "Node"
+name = "Node/NAME"
+match = "no address of the node is in the inventory"
+
+# Ansible failure messages. Each contains the fixed text.
+[[message]]
+id = "sync-failed"
+text = "Argo CD could not sync REPOSITORY"
+
+[[message]]
+id = "other-source"
+text = "The deployment names another source."
+
+[[message]]
+id = "resources-left"
+text = "These resources may exist outside the cluster and would survive it: NAMES"
+
+[[message]]
+id = "other-controller"
+text = "This cluster already has Flux."
