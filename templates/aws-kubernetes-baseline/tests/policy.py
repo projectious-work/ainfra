@@ -81,6 +81,15 @@ headings = [
 ]
 require(headings == sorted(headings), "variable-reference headings are out of order")
 
+default_group = re.search(r'resource "aws_default_security_group".*?\n}', terraform, re.DOTALL)
+require(default_group is not None and "gress" not in default_group.group(),
+        "the default security group must have no rules")
+
+known = set(re.findall(r'variable "([a-z0-9_]+)"', variables)) | set(re.findall(
+    r"^([a-z][a-z0-9_]+):", (ROOT / "ansible/group_vars/all.yml").read_text(), re.MULTILINE))
+for name in re.findall(r"^\| `([a-z0-9_]+)` \|", docs, re.MULTILINE):
+    require(name in known, f"documented variable {name} does not exist")
+
 for name in re.findall(r'variable "([a-z0-9_]+)"', variables):
     require(f"`{name}`" in docs, f"OpenTofu variable {name} is undocumented")
 

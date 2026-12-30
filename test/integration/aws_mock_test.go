@@ -50,8 +50,17 @@ func TestAWSLifecycleLeavesNothingBehind(t *testing.T) {
 	}
 
 	d.setAWSVariables(t, "worker_count = 1", "enable_temporary_bastion = false")
-	d.planAndApply(t)
+	removal := d.summary(t, d.planAndApply(t))
+	if removal.Delete == 0 || removal.changes() != removal.Delete {
+		t.Errorf("removing the bastion must only delete: %+v", removal)
+	}
 	d.requireAWS(t, awsResources(4, 3, 2))
+
+	d.setAWSVariables(t, "worker_count = 1", "root_volume_size = 50", `server_type = "t3.large"`)
+	resized := d.summary(t, d.planAndApply(t))
+	if resized.Update != 4 || resized.changes() != 4 {
+		t.Errorf("resizing must update the four nodes in place: %+v", resized)
+	}
 
 	d.planAndDestroy(t)
 	d.requireAWS(t, map[string]int{})
@@ -119,6 +128,18 @@ func TestAWSPartialFailureIsRecoverable(t *testing.T) {
 	d.requireAWS(t, map[string]int{})
 }
 
+func TestAWSDestroyWorksWithoutTheImage(t *testing.T) {
+	t.Parallel()
+	d := deployAWS(t, "control_plane_count = 1", "enable_temporary_bastion = true")
+	d.planAndApply(t)
+	d.control(t, "withdraw", map[string]string{"image": awsImageAMD64})
+	if output, err := d.run("plan"); err == nil {
+		t.Fatalf("planning with a withdrawn image succeeded:\n%s", output)
+	}
+	d.planAndDestroy(t)
+	d.requireAWS(t, map[string]int{})
+}
+
 func TestAWSSingleZoneARM64Target(t *testing.T) {
 	t.Parallel()
 	d := deployAWS(t, "control_plane_count = 1", `availability_zones = ["eu-central-1b"]`,
@@ -137,7 +158,7 @@ func TestAWSRefusesWrongAccountAndImageBeforeAnyChange(t *testing.T) {
 	for name, test := range map[string]struct{ variable, message string }{
 		"other account":        {`account_id = "210987654321"`, "AWS account ID not allowed"},
 		"Debian 12":            {`image_id = "` + awsImageDebian12 + `"`, "image_id must be an official Debian 13 image"},
-		"unknown image":        {`image_id = "ami-0123456789abcdeff"`, "Your query returned no results"},
+		"unknown image":        {`image_id = "ami-0123456789abcdeff"`, "image_id must be an official Debian 13 image"},
 		"architecture differs": {`server_type = "t4g.medium"`, "does not fit the instance type"},
 	} {
 		t.Run(name, func(t *testing.T) {
