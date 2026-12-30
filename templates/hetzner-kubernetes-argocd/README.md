@@ -369,4 +369,9 @@ lifecycle.
 
 ## Validation status
 
-VALIDATION
+Offline checks and the container test `scripts/test-containers --argocd` with
+real Ansible, K3s, the official Argo CD image, and a local Git server passed on
+2026-12-30 on AMD64. The sign-in to the web interface over a port forward was
+tested by hand. Not tested: real Hetzner servers, ARM64, and provider resources
+that Kubernetes creates. Until a live certification this is no production
+recommendation.

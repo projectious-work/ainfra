@@ -29,7 +29,7 @@
     "ghcr.io/fluxcd/notification-controller:v1.10.2": "docker.io/fluxcd/notification-controller@sha256:74d21c931e072ab5ec8880f4b83a1cc3d243e530b20633183deea125a1069098"
   },
   "argocd": {
-    "quay.io/argoproj/argocd:v3.6.7": "quay.io/argoproj/argocd@sha256:TODO",
+    "quay.io/argoproj/argocd:v3.6.7": "quay.io/argoproj/argocd@sha256:a7a33ec4006a976e962585ba7333777e5c065ba92e7860b4d5f8a91f6e826910",
     "public.ecr.aws/docker/library/redis:8.10.1-alpine": "docker.io/library/redis@sha256:ef216d85ec44f4fdf7c0e6df2d1757a4734ed32fbb278cabd3181b5a27353b79",
     "ghcr.io/dexidp/dex:v2.46.0": "docker.io/dexidp/dex@sha256:933fcd3f523338c847b88ef84a7145fb2fcb7b9917f08418612afeaaa2001777"
   }
