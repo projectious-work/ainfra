@@ -63,15 +63,36 @@ selector = selectors.DefaultSelector()
 for port in map(int, sys.argv[2:]):
     server = socket.create_server(("0.0.0.0", port))
     selector.register(server, selectors.EVENT_READ)
+# Each address belongs to one namespace. The answer must come from it.
+datagram = []
+for address in (("168.63.129.16", 53), ("168.63.129.16", 123), ("10.42.0.11", 8472)):
+    server = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        server.bind(address)
+    except OSError:
+        server.close()
+        continue
+    datagram.append(server)
+    selector.register(server, selectors.EVENT_READ)
 open(sys.argv[1], "w").close()
 while True:
     for key, _ in selector.select():
-        key.fileobj.accept()[0].close()
+        if key.fileobj in datagram:
+            key.fileobj.sendto(b"answer", key.fileobj.recvfrom(64)[1])
+        else:
+            key.fileobj.accept()[0].close()
 PY
 cat >"$test_root/connect.py" <<'PY'
 import socket, sys
+address, (port, _, protocol) = sys.argv[1], sys.argv[2].partition("/")
 try:
-    socket.create_connection((sys.argv[1], int(sys.argv[2])), timeout=1).close()
+    if protocol == "udp":
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
+            client.settimeout(1)
+            client.sendto(b"question", (address, int(port)))
+            client.recv(64)
+    else:
+        socket.create_connection((address, int(port)), timeout=1).close()
 except OSError:
     sys.exit(1)
 PY
@@ -104,7 +125,8 @@ check() {
 
 # Without rules everything must connect, or a later "blocked" proves nothing.
 for target in "10.42.0.11 22" "10.42.0.12 2379" "192.0.2.2 443" \
-  "169.254.169.254 80" "168.63.129.16 80" "168.63.129.16 32526"; do
+  "169.254.169.254 80" "168.63.129.16 80" "168.63.129.16 32526" \
+  "168.63.129.16 53/udp" "168.63.129.16 123/udp" "10.42.0.11 8472/udp"; do
   # shellcheck disable=SC2086
   check open pod $target "unfiltered $target"
 done
@@ -129,6 +151,10 @@ check blocked pod 10.42.0.12 22 "pod to SSH on another node"
 check blocked pod 10.42.0.11 2379 "pod to etcd on its node"
 check blocked pod 10.42.0.12 2379 "pod to etcd on another node"
 check open pod 168.63.129.16 53 "pod to Azure DNS"
+check open pod 168.63.129.16 53/udp "pod to Azure DNS over UDP"
+check blocked pod 168.63.129.16 123/udp "pod to another UDP port of the Azure platform"
+check open peer 10.42.0.11 8472/udp "private network to VXLAN"
+check blocked pod 10.42.0.11 8472/udp "pod to VXLAN on its node"
 check blocked pod 168.63.129.16 80 "pod to Azure agent service"
 check blocked pod 168.63.129.16 32526 "pod to Azure agent settings"
 check blocked pod 169.254.169.254 80 "pod to Azure instance metadata"

@@ -17,6 +17,11 @@ cp -R "$template_root/tests/tofu" "$test_root/tofu/tests"
 tofu -chdir="$test_root/tofu" fmt -check tests
 tofu -chdir="$test_root/tofu" test
 
+# The host configuration is a copy. Only the node firewall differs, because
+# Azure has platform addresses that pods must not reach.
+diff -r -x nftables.conf.j2 "$repo_root/templates/hetzner-kubernetes-baseline/ansible" \
+  "$template_root/ansible"
+
 ANSIBLE_LOCAL_TEMP=${ANSIBLE_LOCAL_TEMP:-/tmp/ainfra-ansible-local} \
 ANSIBLE_REMOTE_TEMP=${ANSIBLE_REMOTE_TEMP:-/tmp/ainfra-ansible-remote} \
 ansible-playbook --syntax-check \

@@ -112,7 +112,7 @@ variable "server_type" {
   default     = "Standard_B2s_v2"
 
   validation {
-    condition     = can(regex("^Standard_[A-Z]+[0-9]+(-[0-9]+)?[a-z]*s[a-z]*(_v[0-9]+)?$", var.server_type))
+    condition     = can(regex("^Standard_([A-Z]+[0-9]+(-[0-9]+)?[a-z]*s[a-z]*|[A-Z]+S[0-9]+(-[0-9]+)?)(_[A-Z]+[0-9]+)?(_v[0-9]+)?$", var.server_type))
     error_message = "server_type must be an Azure size with premium storage, such as Standard_B2s_v2."
   }
 }
@@ -123,7 +123,7 @@ variable "bastion_server_type" {
   default     = "Standard_B2s_v2"
 
   validation {
-    condition     = can(regex("^Standard_[A-Z]+[0-9]+(-[0-9]+)?[a-z]*s[a-z]*(_v[0-9]+)?$", var.bastion_server_type))
+    condition     = can(regex("^Standard_([A-Z]+[0-9]+(-[0-9]+)?[a-z]*s[a-z]*|[A-Z]+S[0-9]+(-[0-9]+)?)(_[A-Z]+[0-9]+)?(_v[0-9]+)?$", var.bastion_server_type))
     error_message = "bastion_server_type must be an Azure size with premium storage, such as Standard_B2s_v2."
   }
 }
@@ -138,8 +138,8 @@ variable "private_cidr" {
       regex("^(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.)", var.private_cidr)
       ) && tonumber(split("/", var.private_cidr)[1]) >= 16 && (
       tonumber(split("/", var.private_cidr)[1]) <= 24
-    )
-    error_message = "private_cidr must be RFC1918 IPv4 between /16 and /24."
+    ) && try(cidrhost(var.private_cidr, 0) == split("/", var.private_cidr)[0], false)
+    error_message = "private_cidr must be an RFC1918 IPv4 network address between /16 and /24."
   }
 }
 
@@ -150,9 +150,9 @@ variable "admin_ssh_public_keys" {
   validation {
     condition = length(var.admin_ssh_public_keys) > 0 && alltrue([
       for key in var.admin_ssh_public_keys :
-      startswith(key, "ssh-ed25519 ")
+      can(regex("^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}( [^\r\n]*)?$", key))
     ])
-    error_message = "at least one Ed25519 public key is required; Azure accepts no security-key type."
+    error_message = "at least one complete ssh-ed25519 public key is required, each on a single line; Azure accepts no security-key type."
   }
 }
 
@@ -170,9 +170,9 @@ variable "bastion_admin_cidrs" {
   validation {
     condition = alltrue([
       for cidr in var.bastion_admin_cidrs : can(cidrnetmask(cidr)) &&
-      tonumber(split("/", cidr)[1]) >= 24
+      try(tonumber(split("/", cidr)[1]) >= 24 && cidrhost(cidr, 0) == split("/", cidr)[0], false)
     ])
-    error_message = "bastion_admin_cidrs must be IPv4 /24 or narrower."
+    error_message = "bastion_admin_cidrs must be IPv4 network addresses of /24 or narrower."
   }
 
   validation {
@@ -186,7 +186,9 @@ variable "tunnel_hostname" {
   type        = string
 
   validation {
-    condition     = can(regex("^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$", var.tunnel_hostname))
+    condition = length(var.tunnel_hostname) <= 253 && alltrue([
+      for label in split(".", var.tunnel_hostname) : can(regex("^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$", label))
+    ])
     error_message = "tunnel_hostname must be a DNS hostname."
   }
 }

@@ -29,11 +29,34 @@ require((ROOT / "tofu/.terraform.lock.hcl").is_file(), "provider lockfile missin
 require("host_key_checking = True" in ansible, "host-key checking is not enabled")
 require("AllowAgentForwarding no" in ansible, "agent forwarding is not disabled")
 require(re.search(r"client_secret\s*=", terraform) is None, "a secret must not be OpenTofu input")
-for identity in ("use_cli", "use_msi", "use_oidc"):
+for identity in ("use_cli", "use_msi", "use_oidc", "use_aks_workload_identity"):
     require(re.search(rf"{identity}\s*= false", terraform) is not None,
             f"{identity} must not add another identity")
 require(re.search(r"^\s*identity \{", terraform, re.MULTILINE) is None,
         "servers must have no cloud identity")
+for certificate in ("client_certificate", "client_certificate_path"):
+    require(re.search(rf'{certificate}\s*= ""', terraform) is not None,
+            f"{certificate} of the environment must not win over the secret")
+require("persist_id_on_create_before_polling_for_completion = true" in terraform,
+        "a resource that fails late would be unknown to the next run")
+
+
+def resource(kind: str, name: str) -> str:
+    block = re.search(rf'^resource "{kind}" "{name}" \{{\n(.*?)^\}}', terraform, re.MULTILINE | re.DOTALL)
+    require(block is not None, f"{kind}.{name} is missing")
+    return block[1]
+
+
+# The plan does not show the order of creation or which group protects a server.
+for role, group in (("control_plane", "nodes.id"), ("worker", "nodes.id"), ("bastion", "bastion[0].id")):
+    association = "azurerm_network_interface_security_group_association"
+    protection = resource(association, role)
+    require(f"= azurerm_network_interface.{role}[count.index].id" in protection
+            and f"= azurerm_network_security_group.{group}" in protection,
+            f"{role} has another security group")
+    order = resource("azurerm_linux_virtual_machine", role).split("depends_on = [")[-1]
+    require(f"{association}.{role}," in order and "azurerm_subnet_nat_gateway_association.nodes," in order,
+            f"{role} may boot without firewall or outbound route")
 require('"deny-other-inbound"' in terraform, "permissive Azure default rules remain")
 require("random_password" not in terraform, "password generation is prohibited")
 require("tls_private_key" not in terraform, "private-key generation is prohibited")
@@ -80,6 +103,14 @@ for name in re.findall(r'variable "([a-z0-9_]+)"', variables):
     require(f"`{name}`" in docs, f"OpenTofu variable {name} is undocumented")
 
 defaults = ROOT / "ansible/group_vars/all.yml"
+known = {
+    "OpenTofu": set(re.findall(r'variable "([a-z0-9_]+)"', variables)),
+    "Ansible": set(re.findall(r"^([a-z][a-z0-9_]+):", defaults.read_text(), re.MULTILINE)),
+}
+for engine, names in known.items():
+    section = docs.split(f"## {engine} variables")[1].split("\n## ")[0]
+    stale = set(re.findall(r"^\| `([a-z0-9_]+)`", section, re.MULTILINE)) - names
+    require(not stale, f"{engine} variables documented but not declared: {sorted(stale)}")
 for name in re.findall(r"^([a-z][a-z0-9_]+):", defaults.read_text(), re.MULTILINE):
     require(f"`{name}`" in docs, f"Ansible variable {name} is undocumented")
 
