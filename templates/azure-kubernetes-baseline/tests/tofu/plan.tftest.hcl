@@ -63,22 +63,55 @@ run "defaults_are_private" {
     error_message = "outbound access must use only the NAT gateway"
   }
   assert {
-    condition = alltrue([
-      for rule in azurerm_network_security_group.nodes.security_rule :
-      rule.access == "Deny" || rule.source_address_prefix == var.private_cidr
+    condition = toset([
+      for rule in azurerm_network_security_group.nodes.security_rule : join(" ", [
+        rule.priority, rule.direction, rule.access, rule.protocol, rule.source_port_range,
+        rule.destination_address_prefix, rule.destination_port_range, rule.source_address_prefix
+      ])
+      ]) == toset([
+      "100 Inbound Allow Icmp * * * 10.42.0.0/16",
+      "110 Inbound Allow Tcp * * 22 10.42.0.0/16",
+      "120 Inbound Allow Tcp * * 2379-2380 10.42.0.0/16",
+      "130 Inbound Allow Tcp * * 6443 10.42.0.0/16",
+      "140 Inbound Allow Tcp * * 10250 10.42.0.0/16",
+      "150 Inbound Allow Udp * * 8472 10.42.0.0/16",
+      "4096 Inbound Deny * * * * *",
     ])
-    error_message = "nodes may accept connections only from the private network"
+    error_message = "the rules of the nodes differ from the specification"
   }
   assert {
-    condition = anytrue([
-      for rule in azurerm_network_security_group.nodes.security_rule :
-      rule.access == "Deny" && rule.priority == 4096 && rule.source_address_prefix == "*" && rule.protocol == "*"
+    condition = alltrue([for server in azurerm_linux_virtual_machine.control_plane :
+      server.disable_password_authentication && !server.allow_extension_operations && length(server.identity) == 0 &&
+      length(server.boot_diagnostics) == 1 && server.source_image_reference[0].publisher == "Debian" &&
+      server.source_image_reference[0].offer == "debian-13" && server.source_image_reference[0].sku == "13-gen2"
     ])
-    error_message = "the permissive default rules of Azure must be replaced"
+    error_message = "a server has a password, extensions, a cloud identity, no boot log, or another image"
+  }
+}
+
+run "workers_are_as_private_as_servers" {
+  command = plan
+  variables {
+    worker_count = 4
   }
   assert {
-    condition     = alltrue([for server in azurerm_linux_virtual_machine.control_plane : server.disable_password_authentication && !server.allow_extension_operations && length(server.identity) == 0])
-    error_message = "servers must have no password, extension, or cloud identity"
+    condition     = [for server in azurerm_linux_virtual_machine.worker : server.zone] == ["1", "2", "3", "1"]
+    error_message = "the workers must be spread over the zones"
+  }
+  assert {
+    condition = alltrue([for nic in azurerm_network_interface.worker : nic.ip_configuration[0].public_ip_address_id == null]) && (
+      length(azurerm_network_interface_security_group_association.worker) == 4
+    )
+    error_message = "a worker has a public address or no security group"
+  }
+  assert {
+    condition = alltrue([for server in azurerm_linux_virtual_machine.worker :
+      server.disable_password_authentication && !server.allow_extension_operations && length(server.identity) == 0 &&
+      length(server.boot_diagnostics) == 1 && server.source_image_reference[0].publisher == "Debian" &&
+      server.source_image_reference[0].offer == "debian-13" && server.source_image_reference[0].sku == "13-gen2" &&
+      server.tags["role"] == "worker" && server.tags["managed-by"] == "ainfra"
+    ])
+    error_message = "a worker is less protected than a control-plane server"
   }
 }
 
@@ -89,15 +122,28 @@ run "bastion_has_narrow_ingress" {
     bastion_admin_cidrs      = ["198.51.100.0/24"]
   }
   assert {
-    condition = [
-      for rule in azurerm_network_security_group.bastion[0].security_rule :
-      rule.source_address_prefixes if rule.access == "Allow"
-    ] == [toset(["198.51.100.0/24"])]
+    condition = toset([
+      for rule in azurerm_network_security_group.bastion[0].security_rule : join(" ", [
+        rule.priority, rule.direction, rule.access, rule.protocol, rule.source_port_range,
+        rule.destination_address_prefix, rule.destination_port_range, rule.access == "Allow" ? join(",", rule.source_address_prefixes) : rule.source_address_prefix
+      ])
+      ]) == toset([
+      "100 Inbound Allow Tcp * * 22 198.51.100.0/24",
+      "4096 Inbound Deny * * * * *",
+    ])
     error_message = "the bastion must accept only the operator networks"
   }
   assert {
     condition     = azurerm_linux_virtual_machine.bastion[0].tags["temporary"] == "true"
     error_message = "the bastion must be marked as temporary"
+  }
+  assert {
+    condition = alltrue([for server in azurerm_linux_virtual_machine.bastion :
+      server.disable_password_authentication && !server.allow_extension_operations && length(server.identity) == 0 &&
+      length(server.boot_diagnostics) == 1 && server.source_image_reference[0].publisher == "Debian" &&
+      server.source_image_reference[0].offer == "debian-13" && server.source_image_reference[0].sku == "13-gen2"
+    ])
+    error_message = "the bastion is less protected than a node"
   }
 }
 
@@ -159,6 +205,18 @@ run "refuses_open_or_ipv6_source" {
   expect_failures = [var.bastion_admin_cidrs]
 }
 
+run "accepts_other_names_of_premium_sizes" {
+  command = plan
+  variables {
+    server_type         = "Standard_DS2_v2"
+    bastion_server_type = "Standard_NC24ads_A100_v4"
+  }
+  assert {
+    condition     = azurerm_linux_virtual_machine.control_plane[0].source_image_reference[0].sku == "13-gen2"
+    error_message = "both sizes are AMD64"
+  }
+}
+
 run "refuses_size_without_premium_storage" {
   command = plan
   variables {
@@ -195,6 +253,62 @@ run "refuses_other_key_types" {
   command = plan
   variables {
     admin_ssh_public_keys = ["sk-ssh-ed25519@openssh.com AAAATEST test"]
+  }
+  expect_failures = [var.admin_ssh_public_keys]
+}
+
+run "refuses_old_size_without_premium_storage" {
+  command = plan
+  variables {
+    server_type = "Standard_D2_v2"
+  }
+  expect_failures = [var.server_type]
+}
+
+run "refuses_host_address_as_network" {
+  command = plan
+  variables {
+    private_cidr = "10.42.0.5/16"
+  }
+  expect_failures = [var.private_cidr]
+}
+
+run "refuses_too_large_network" {
+  command = plan
+  variables {
+    private_cidr = "10.0.0.0/8"
+  }
+  expect_failures = [var.private_cidr]
+}
+
+run "refuses_host_address_as_source" {
+  command = plan
+  variables {
+    bastion_admin_cidrs = ["198.51.100.7/24"]
+  }
+  expect_failures = [var.bastion_admin_cidrs]
+}
+
+run "refuses_empty_hostname_label" {
+  command = plan
+  variables {
+    tunnel_hostname = "a..b"
+  }
+  expect_failures = [var.tunnel_hostname]
+}
+
+run "refuses_incomplete_key" {
+  command = plan
+  variables {
+    admin_ssh_public_keys = ["ssh-ed25519 AAAA test"]
+  }
+  expect_failures = [var.admin_ssh_public_keys]
+}
+
+run "refuses_two_keys_in_one_value" {
+  command = plan
+  variables {
+    admin_ssh_public_keys = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJUr/xivKdauua99cMepVVMAGZCE04IK1XLA2HZ9pWsR a\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJUr/xivKdauua99cMepVVMAGZCE04IK1XLA2HZ9pWsR b"]
   }
   expect_failures = [var.admin_ssh_public_keys]
 }

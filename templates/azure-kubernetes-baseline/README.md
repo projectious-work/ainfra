@@ -39,6 +39,8 @@ its value to `tofu plan`, `tofu show`, and `tofu apply` as `ARM_CLIENT_SECRET`,
 and to no other process. Subscription, tenant, and client ID are not secret and
 are ordinary OpenTofu variables. The provider ignores a login of the Azure CLI
 and managed identities, so exactly this service principal acts.
+ainfra passes no other `ARM_` variable of the operator to OpenTofu. If you run
+`tofu` directly, unset them yourself.
 
 - **Minimum scope:** the role *Contributor* on one subscription, because the
   template creates and deletes its own resource group. Use a separate
@@ -95,6 +97,7 @@ Differences from the Hetzner baseline:
 | Distribution of servers | spread placement group | availability zones |
 | Credential | one API token | client secret, and three IDs as variables |
 | Bastion sources | IPv4 and IPv6 | IPv4 |
+| SSH keys | `ssh-ed25519` and security keys (`sk-`) | `ssh-ed25519` only |
 | Teardown boundary | labels | resource group and tags |
 
 ### Pod network access
@@ -124,12 +127,6 @@ Cloudflare plan charges and the OpenTofu backend are externally owned.
 
 From a deployment copied from `examples/minimal/`:
 
-Replace the placeholder `known_hosts` beside `ainfra.yaml` before locking.
-Populate it only from fingerprints verified through the boot log
-(`az vm boot-diagnostics get-boot-log`) or another independent channel; do not use an unauthenticated `ssh-keyscan`. The
-deployment binds this file into the reviewed run, and ainfra refuses SSH
-inventory without it.
-
 Set `path` in `backend.hcl` to an absolute path in a private, backed-up
 directory. Every ainfra run uses a fresh workspace. Without this file, or with a
 relative path, OpenTofu keeps the state inside a single run: a later apply plan
@@ -142,6 +139,26 @@ ainfra doctor
 ainfra template lock
 ainfra plan
 ainfra apply --plan <reviewed-run-id>
+```
+
+ainfra binds `known_hosts` into the reviewed run and refuses SSH inventory
+without it. A new server gets its host key at the first boot, so read the keys
+after an apply. The boot log comes through the authenticated Azure API:
+
+```sh
+az vm boot-diagnostics get-boot-log --resource-group ainfra-<environment> --name <server>
+```
+
+Replace the placeholder in `known_hosts` with these keys and the private address
+of each server. Then create and apply a new plan, which changes no server, and
+configure that run. Do not use an unauthenticated `ssh-keyscan`.
+
+The first boot upgrades and installs packages. Wait until
+`cloud-init status --wait` succeeds on each server before you configure it.
+
+```sh
+ainfra plan
+ainfra apply --plan <reviewed-run-id>
 ainfra configure --run <applied-run-id>
 ```
 
@@ -152,8 +169,8 @@ confirm through the Azure API that no resource with the tag `temporary=true` is
 left.
 
 The temporary bastion workflow uses the private node address and OpenSSH
-ProxyJump. First verify both fingerprints through the boot logs and add
-them to `known_hosts`; do not derive trust with `ssh-keyscan`. Then connect:
+ProxyJump. First verify both host keys as above and add them to `known_hosts`.
+Then connect:
 
 ```sh
 ssh -J ainfra@<bastion-public-ip> ainfra@<node-private-ip>
@@ -172,8 +189,15 @@ Host 10.42.*
 
 Before bastion removal, prove the Cloudflare Access hostname reaches the same
 private SSH service with host-key checking enabled. After applying the removal
-plan, require an empty result of `az resource list --tag temporary=true` and
-repeat the tunnel connection. Cluster nodes never permit direct public SSH.
+plan, require an empty result of both commands and repeat the tunnel connection.
+The disk of the bastion has no tags, so the second one looks for its name:
+
+```sh
+az resource list --tag temporary=true
+az disk list --resource-group ainfra-<environment> --query "[?ends_with(name, '-temporary-bastion')].id"
+```
+
+Cluster nodes never permit direct public SSH.
 
 ### Deploy workloads on the cluster
 
@@ -199,12 +223,18 @@ template creates no load balancer. If this server fails, use another one by hand
 See the ainfra documentation on
 [target handover](https://github.com/projectious-work/ainfra/blob/main/docs/content/docs/target-handover.md).
 
-Teardown requires a separately reviewed destroy plan and exact apply. The
-destroy stops when the resource group contains resources that OpenTofu does not
-know. After destroy, require `false` from
-`az group exists --name ainfra-<environment>`. The external Cloudflare Tunnel is
-not owned or destroyed by this template; revoke or retain it according to its
-separately documented lifecycle.
+Teardown requires a separately reviewed destroy plan and exact apply. When the
+resource group contains resources that OpenTofu does not know, the destroy
+deletes the servers, disks, and networks of the template first, and then fails
+at the resource group. The unknown resources stay. After destroy, require
+`false` from `az group exists --name ainfra-<environment>`.
+
+Azure can create the resource group `NetworkWatcherRG` in the subscription by
+itself when the first virtual network of a region is created. It does not belong
+to the deployment, and a destroy does not remove it.
+
+The external Cloudflare Tunnel is not owned or destroyed by this template; revoke
+or retain it according to its separately documented lifecycle.
 
 ## Direct native diagnosis
 
@@ -248,8 +278,9 @@ Tested without an Azure account, on 2026-12-25:
 - formatting, validation, and plans with a mocked provider;
 - the complete lifecycle with the real provider against a simulated API;
 - the node firewall in network namespaces; and
-- the Ansible roles with real K3s in Debian 13 containers, one server and one
-  worker on AMD64.
+- once, by hand, the Ansible roles of this template with real K3s in Debian 13
+  containers, one server and one worker on AMD64. The infrastructure came from
+  the Hetzner template, and the pod firewall rules changed slightly afterwards.
 
 Not tested: real Azure, the Marketplace image and its cloud-init, the boot log,
 availability of the sizes in a region, K3s and Ansible on Azure servers, more
