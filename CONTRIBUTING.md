@@ -1,5 +1,7 @@
 # Contributing to ainfra
 
+Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Prerequisites
 
 - Go 1.26.12, matching the version selected by `go.mod`.
