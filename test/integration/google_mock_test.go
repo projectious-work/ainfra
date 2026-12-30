@@ -259,6 +259,36 @@ func TestGoogleServersArePrivateAndHaveNoCloudIdentity(t *testing.T) {
 	}
 }
 
+func TestGoogleServersSurviveANewImageAndANewKey(t *testing.T) {
+	t.Parallel()
+	d := deployGoogle(t)
+	d.planAndApply(t)
+	server := func() map[string]any { return d.cloud.Get("instances", "ainfra-mock-control-01") }
+	before := server()["id"]
+
+	d.cloud.PublishImage("debian-13", "debian-13-trixie-v20270101")
+	if summary := d.summary(t, d.plan(t)); summary.changes() != 0 {
+		t.Errorf("a new image changes existing servers: %+v", summary)
+	}
+
+	old := d.publicKey
+	d.publicKey = newPublicKey(t)
+	d.setGoogleVariables(t)
+	run := d.plan(t)
+	if summary := d.summary(t, run); summary != (planSummary{Update: 3}) {
+		t.Errorf("a new key does more than update the servers: %+v", summary)
+	}
+	d.ainfra(t, "apply", "--plan", run)
+	contents, err := json.Marshal(server()["metadata"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if server()["id"] != before || strings.Contains(string(contents), old) ||
+		!strings.Contains(string(contents), "ainfra:"+d.publicKey) {
+		t.Error("the key was not replaced on the existing server")
+	}
+}
+
 func TestGoogleRateLimitIsRetried(t *testing.T) {
 	t.Parallel()
 	d := deployGoogle(t)

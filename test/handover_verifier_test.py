@@ -26,9 +26,10 @@ def sha256(contents):
     return hashlib.sha256(contents).hexdigest()
 
 
-def trusted_signers(directory, policy, provenance, now):
+def trusted_signers(directory, policy, provenance, now,
+                    envelope_name="provenance.dsse.json"):
     """Names of the signers with a valid signature, or None if unsigned."""
-    path = directory / "provenance.dsse.json"
+    path = directory / envelope_name
     if not path.exists() or not policy.get("signers"):
         return None
     envelope = json.loads(path.read_bytes())
@@ -92,6 +93,15 @@ def verify(directory, policy, now):
     return ("unsigned" if names is None else "signed", names or [])
 
 
+def read_policy(path):
+    """Read a policy without letting YAML interpret its times and numbers."""
+    policy = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
+    for signer in policy.get("signers", []):
+        signer["revoked"] = signer.get("revoked") == "true"
+    policy["threshold"] = int(policy.get("threshold", 1))
+    return policy
+
+
 class HandoverVerifierTest(unittest.TestCase):
     def test_cases_of_the_specification(self):
         cases = tomllib.loads((SPEC / "interfaces.toml").read_text())["case"]
@@ -101,13 +111,8 @@ class HandoverVerifierTest(unittest.TestCase):
                 directory = (SPEC / "examples/handover"
                              if case["handover"] == "examples"
                              else SPEC / "fixtures/handover" / case["handover"])
-                policy = yaml.load(
-                    (SPEC / "fixtures/policies"
-                     / f"{case['policy']}.yaml").read_text(),
-                    Loader=yaml.BaseLoader)
-                for signer in policy.get("signers", []):
-                    signer["revoked"] = signer.get("revoked") == "true"
-                policy["threshold"] = int(policy.get("threshold", 1))
+                policy = read_policy(SPEC / "fixtures/policies"
+                                     / f"{case['policy']}.yaml")
                 expected = case["expect"]
                 if not expected.startswith("AINFRA-"):
                     expected = (expected, case.get("signers", []))

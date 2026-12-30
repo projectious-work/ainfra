@@ -39,6 +39,7 @@ type API struct {
 	nextID     int
 	resources  map[string]document // by relative link, such as projects/p/global/networks/n
 	operations map[string]*operation
+	images     map[string]string // newest image by family
 	tokens     []string
 	faults     []Fault
 	requests   []Request
@@ -89,6 +90,10 @@ func New(project string) *API {
 	return &API{
 		project: project, nextID: 1000,
 		resources: map[string]document{}, operations: map[string]*operation{},
+		images: map[string]string{
+			"debian-13":       "debian-13-trixie-v20261201",
+			"debian-13-arm64": "debian-13-trixie-arm64-v20261201",
+		},
 	}
 }
 
@@ -177,10 +182,10 @@ func (a *API) answer(r *http.Request) (any, error) {
 		return nil, refuse(http.StatusForbidden, "forbidden", "no permission for project %q", project)
 	}
 	if family, found := strings.CutPrefix(call, "global/images/family/"); found {
-		return image(project, family)
+		return a.image(project, family)
 	}
 	if name, found := strings.CutPrefix(call, "global/images/"); found {
-		return image(project, name)
+		return a.image(project, name)
 	}
 	if project != a.project {
 		return nil, refuse(http.StatusForbidden, "forbidden", "no permission for project %q", project)
@@ -224,6 +229,8 @@ func (a *API) dispatch(r *http.Request, call, failure string) (any, error) {
 		return a.patch(r, link, failure)
 	case len(rest) == 2 && r.Method == http.MethodDelete:
 		return a.remove(link, failure)
+	case len(rest) == 3 && rest[0] == "instances" && rest[2] == "setMetadata" && r.Method == http.MethodPost:
+		return a.setMetadata(r, strings.TrimSuffix(link, "/setMetadata"), failure)
 	}
 	return nil, refuse(http.StatusNotImplemented, "notImplemented", "the mock does not simulate %s %s", r.Method, call)
 }

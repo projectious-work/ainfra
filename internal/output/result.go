@@ -57,10 +57,18 @@ const (
 	CommandTargetExport Command = "target.export"
 	// CommandTargetVerify identifies the verification of a target handover.
 	CommandTargetVerify Command = "target.verify"
+	// CommandEvidenceExport identifies the export of recorded evidence.
+	CommandEvidenceExport Command = "evidence.export"
+	// CommandEvidenceVerify identifies the verification of exported evidence.
+	CommandEvidenceVerify Command = "evidence.verify"
 	// CommandCatalogBuild identifies the creation of a template catalog.
 	CommandCatalogBuild Command = "catalog.build"
 	// CommandCatalogVerify identifies the verification of a template catalog.
 	CommandCatalogVerify Command = "catalog.verify"
+	// CommandSchemaExport identifies the export of the published schemas.
+	CommandSchemaExport Command = "schema.export"
+	// CommandCompletion identifies the generation of a shell completion script.
+	CommandCompletion Command = "completion"
 	// CommandVersion identifies the version command.
 	CommandVersion Command = "version"
 )
@@ -396,6 +404,36 @@ type TargetSummary struct {
 	Capabilities []string `json:"capabilities"`
 }
 
+// EvidenceExport is the semantic result of exporting recorded evidence.
+type EvidenceExport struct {
+	Deployment Deployment       `json:"deployment"`
+	Directory  string           `json:"directory"`
+	Selection  string           `json:"selection"`
+	Signed     bool             `json:"signed"`
+	Runs       EvidenceRuns     `json:"runs"`
+	Documents  []TargetDocument `json:"documents"`
+}
+
+// EvidenceRuns counts the runs of an export by outcome.
+type EvidenceRuns struct {
+	Planned    int `json:"planned"`
+	Succeeded  int `json:"succeeded"`
+	Failed     int `json:"failed"`
+	Unknown    int `json:"unknown"`
+	Unreadable int `json:"unreadable"`
+}
+
+// EvidenceVerification is the semantic result of a successful verification.
+// It states what ainfra recorded, not that the record is complete.
+type EvidenceVerification struct {
+	Deployment string       `json:"deployment"`
+	ExportedAt string       `json:"exportedAt"`
+	Selection  string       `json:"selection"`
+	Trust      string       `json:"trust"`
+	Signers    []string     `json:"signers"`
+	Runs       EvidenceRuns `json:"runs"`
+}
+
 // CatalogBuild is the semantic result of building a template catalog.
 type CatalogBuild struct {
 	Name      string `json:"name"`
@@ -444,4 +482,22 @@ type CatalogTemplate struct {
 type CatalogEngines struct {
 	OpenTofu string `json:"opentofu"`
 	Ansible  string `json:"ansible,omitempty"`
+}
+
+// SchemaExport is the semantic result of exporting the published schemas.
+type SchemaExport struct {
+	Directory string       `json:"directory"`
+	Files     []SchemaFile `json:"files"`
+}
+
+// SchemaFile is one file of the schema bundle.
+type SchemaFile struct {
+	Name   string `json:"name"`
+	Digest string `json:"digest"`
+}
+
+// Completion is the completion script for one shell.
+type Completion struct {
+	Shell  string `json:"shell"`
+	Script string `json:"script"`
 }

@@ -57,11 +57,12 @@ func main() { //nolint:funlen // Predates the limit; split it with its next chan
 	context.AfterFunc(ctx, stop)
 	redactor := &security.Redactor{}
 	code := command.Run(os.Args[1:], command.Options{
-		Context:     ctx,
-		Redactor:    redactor,
-		Build:       build,
-		Operational: logger,
-		Initialize:  initialize.Create,
+		Context:      ctx,
+		Redactor:     redactor,
+		Build:        build,
+		Operational:  logger,
+		Initialize:   initialize.Create,
+		SchemaExport: app.ExportSchemas,
 		TemplateLock: func(request app.TemplateLockRequest) (output.Template, error) {
 			options, err := app.HostTemplateLockOptions()
 			if err != nil {
@@ -152,6 +153,20 @@ func main() { //nolint:funlen // Predates the limit; split it with its next chan
 				return output.TargetVerification{}, err
 			}
 			return app.VerifyTarget(request, options)
+		},
+		EvidenceExport: func(request app.EvidenceExportRequest) (output.EvidenceExport, error) {
+			options, err := hostPlanOptions(redactor)
+			if err != nil {
+				return output.EvidenceExport{}, err
+			}
+			return app.ExportEvidence(ctx, request, options)
+		},
+		EvidenceVerify: func(request app.EvidenceVerifyRequest) (output.EvidenceVerification, error) {
+			options, err := hostPlanOptions(redactor)
+			if err != nil {
+				return output.EvidenceVerification{}, err
+			}
+			return app.VerifyEvidence(request, options)
 		},
 		Inventory: func(request app.ArtifactRequest) (output.Artifact, error) {
 			options, err := hostPlanOptions(redactor)

@@ -73,7 +73,6 @@ end-user documentation.
 |---|---|
 | `GIT-001` | Development still runs on `v1.x-dev`, and `main` still holds v0. The other version branches are not deleted yet. `v1.x-release` stays until the published documentation, which installs from it, is deployed again. |
 | `GIT-069` | **Owner.** GitHub also allows merge and rebase merges, not only squash merges. |
-| `DOC-022` | **Owner.** `CODE_OF_CONDUCT.md` is missing. It needs a private contact address. |
 | `SPL-003` | One `architecture` specification, `ainfra@v1`, covers the whole product. New features get their own `feature` specification or a new version. |
 | `ARC-048`, `ASD-001`, `CLI-001` | There are no architecture decision records, for example for the architecture style and the command line style. |
 | `ABL-013`, `ABL-014` | There is no agent inventory. |

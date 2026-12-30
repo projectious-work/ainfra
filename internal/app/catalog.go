@@ -84,7 +84,7 @@ func BuildCatalog(ctx context.Context, request CatalogBuildRequest, options Plan
 	if files.Envelope, err = signCatalog(ctx, files.Document, settings, options); err != nil {
 		return output.CatalogBuild{}, err
 	}
-	err = writeDirectory(destination, ".ainfra-catalog-", catalogFiles(&files))
+	err = writeDirectory(destination, ".ainfra-catalog-", catalogFiles(&files), nil)
 	if errors.Is(err, errDestination) {
 		return output.CatalogBuild{}, catalog.Fail(catalog.CodeDestination, "%s", err)
 	}

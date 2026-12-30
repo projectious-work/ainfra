@@ -81,7 +81,7 @@ variable "machine_type" {
   default     = "e2-medium"
 
   validation {
-    condition     = can(regex("^[a-z][a-z0-9]*-[a-z0-9-]+$", var.machine_type)) && !can(regex("^a[0-9]", var.machine_type))
+    condition     = can(regex("^[a-z][a-z0-9]*-[a-z0-9-]+$", var.machine_type)) && !can(regex("^(a|ct|g)[0-9]", var.machine_type))
     error_message = "machine_type must be a Compute Engine machine type without accelerators."
   }
 }
@@ -92,7 +92,7 @@ variable "bastion_machine_type" {
   default     = "e2-small"
 
   validation {
-    condition     = can(regex("^[a-z][a-z0-9]*-[a-z0-9-]+$", var.bastion_machine_type)) && !can(regex("^a[0-9]", var.bastion_machine_type))
+    condition     = can(regex("^[a-z][a-z0-9]*-[a-z0-9-]+$", var.bastion_machine_type)) && !can(regex("^(a|ct|g)[0-9]", var.bastion_machine_type))
     error_message = "bastion_machine_type must be a Compute Engine machine type without accelerators."
   }
 }
@@ -134,8 +134,8 @@ variable "private_cidr" {
       regex("^(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.)", var.private_cidr)
       ) && tonumber(split("/", var.private_cidr)[1]) >= 16 && (
       tonumber(split("/", var.private_cidr)[1]) <= 24
-    )
-    error_message = "private_cidr must be RFC1918 IPv4 between /16 and /24."
+    ) && try(cidrhost(var.private_cidr, 0) == split("/", var.private_cidr)[0], false)
+    error_message = "private_cidr must be an RFC1918 IPv4 network address between /16 and /24."
   }
 }
 
@@ -146,7 +146,8 @@ variable "admin_ssh_public_keys" {
   validation {
     condition = length(var.admin_ssh_public_keys) > 0 && alltrue([
       for key in var.admin_ssh_public_keys :
-      can(regex("^(ssh-ed25519|sk-ssh-ed25519@openssh\\.com) [A-Za-z0-9+/=]+( [^\r\n]*)?$", key))
+      can(regex("^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}( [^\r\n]*)?$", key)) ||
+      can(regex("^sk-ssh-ed25519@openssh\\.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAI[A-Za-z0-9+/]{43,}={0,2}( [^\r\n]*)?$", key))
     ])
     error_message = "at least one Ed25519 public key is required, each on a single line."
   }
@@ -166,9 +167,9 @@ variable "bastion_admin_cidrs" {
   validation {
     condition = alltrue([
       for cidr in var.bastion_admin_cidrs : can(cidrnetmask(cidr)) &&
-      tonumber(split("/", cidr)[1]) >= 24
+      try(tonumber(split("/", cidr)[1]) >= 24 && cidrhost(cidr, 0) == split("/", cidr)[0], false)
     ])
-    error_message = "bastion_admin_cidrs must be IPv4 /24 or narrower."
+    error_message = "bastion_admin_cidrs must be IPv4 network addresses of /24 or narrower."
   }
 
   validation {
@@ -182,7 +183,9 @@ variable "tunnel_hostname" {
   type        = string
 
   validation {
-    condition     = can(regex("^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$", var.tunnel_hostname))
+    condition = length(var.tunnel_hostname) <= 253 && alltrue([
+      for label in split(".", var.tunnel_hostname) : can(regex("^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$", label))
+    ])
     error_message = "tunnel_hostname must be a DNS hostname."
   }
 }

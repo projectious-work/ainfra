@@ -15,10 +15,10 @@
 | `bastion_machine_type` | `string` | no | `e2-small` | Compute Engine machine type without accelerators | no | Temporary bastion size and transient cost. |
 | `boot_disk_type` | `string` | no | `pd-balanced` | `pd-balanced`, `pd-ssd`, or `hyperdisk-balanced` | no | Disk type of the cluster nodes; changes replace servers. |
 | `boot_disk_size_gb` | `number` | no | `40` | Integer from `20` through `1000` | no | Disk size of each cluster node; recurring cost. Changes replace servers. |
-| `private_cidr` | `string` | no | `10.42.0.0/16` | RFC1918 IPv4, `/16` through `/24` | no | Private management network; changes replace the subnetwork and servers. |
+| `private_cidr` | `string` | no | `10.42.0.0/16` | RFC1918 IPv4 network address, `/16` through `/24` | no | Private management network; changes replace the subnetwork and servers. |
 | `admin_ssh_public_keys` | `list(string)` | yes | — | One or more Ed25519 public keys, each on one line | no | Registers public keys only; private keys stay external. |
 | `enable_temporary_bastion` | `bool` | no | `false` | Boolean | no | Billable temporary SSH access; disable after tunnel verification. |
-| `bastion_admin_cidrs` | `list(string)` | no | `[]` | IPv4 `/24` and narrower | no | Bastion source allowlist; required when enabled. The network has no IPv6. |
+| `bastion_admin_cidrs` | `list(string)` | no | `[]` | IPv4 network addresses, `/24` and narrower | no | Bastion source allowlist; required when enabled. The network has no IPv6. |
 | `tunnel_hostname` | `string` | yes | — | Valid DNS hostname | no | External Cloudflare Access/Tunnel endpoint retained after bastion removal. |
 
 ## Ansible variables
@@ -26,7 +26,7 @@
 | Name | Type or shape | Required | Default | Valid values and constraints | Sensitive | Description |
 |---|---|---|---|---|---|---|
 | `ainfra_admin_user` | `string` | no | `ainfra` | Existing non-root account | no | SSH administration account. |
-| `ainfra_ssh_port` | `integer` | no | `22` | `1`-`65535` | no | Private SSH port allowed by nftables. |
+| `ainfra_ssh_port` | `integer` | no | `22` | `1`-`65535` | no | Private SSH port allowed by nftables. Keep `22`: the template changes neither the port of the SSH service nor the Google Cloud firewall, so another value blocks SSH. |
 | `ainfra_private_cidr` | `string` | no | `10.42.0.0/16` | Must equal OpenTofu `private_cidr` | no | Private SSH source network. |
 | `ainfra_unattended_reboot` | `bool` | no | `false` | Boolean | no | Allows unattended-upgrades to reboot. |
 | `ainfra_unattended_reboot_time` | `string` | no | `03:30` | 24-hour `HH:MM` | no | Automatic reboot time when enabled. |

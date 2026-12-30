@@ -13,9 +13,11 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
+	documentfile "github.com/projectious-work/ainfra/internal/document"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -128,6 +130,18 @@ func ParseSlots(node *yaml.Node) ([]Slot, error) {
 	if node.Kind != yaml.SequenceNode {
 		return nil, fail(CodeContract, "spec.credentials must be a list")
 	}
+	if problems := documentfile.Fields(node, &slots); len(problems) > 0 {
+		failures := make([]error, len(problems))
+		for index, problem := range problems {
+			message := problem.Message
+			if problem.Unknown {
+				// The name could be a secret in the wrong place.
+				message = "a field is unknown"
+			}
+			failures[index] = fail(CodeContract, "spec.credentials: %s", message).at(problem.Node)
+		}
+		return nil, errors.Join(failures...)
+	}
 	if err := strict(node, &slots); err != nil {
 		return nil, fail(CodeContract, "spec.credentials: %s", err)
 	}
@@ -137,57 +151,71 @@ func ParseSlots(node *yaml.Node) ([]Slot, error) {
 	names, destinations := map[string]bool{}, map[string]bool{}
 	for index, slot := range slots {
 		if !symbolPattern.MatchString(slot.Name) {
-			return nil, fail(CodeContract, "credential slot %d has an invalid name", index)
+			return nil, fail(CodeContract, "credential slot %d has an invalid name", index).at(entry(node.Content[index], "name"))
 		}
 		if names[slot.Name] {
-			return nil, fail(CodeContract, "credential slot %q is declared twice", slot.Name)
+			return nil, fail(CodeContract, "credential slot %q is declared twice", slot.Name).at(entry(node.Content[index], "name"))
 		}
 		names[slot.Name] = true
-		if err := validateSlot(slot, mapping(node.Content[index])); err != nil {
-			return nil, fail(CodeContract, "credential slot %q: %s", slot.Name, err)
+		if field, err := validateSlot(slot, mapping(node.Content[index])); err != nil {
+			return nil, fail(CodeContract, "credential slot %q: %s", slot.Name, err).at(entry(node.Content[index], field...))
 		}
 		destination := slot.Engine + "\x00" + slot.Delivery.variable()
 		if destinations[destination] {
-			return nil, fail(CodeContract, "credential slot %q uses a destination that is already taken", slot.Name)
+			return nil, fail(CodeContract, "credential slot %q uses a destination that is already taken", slot.Name).
+				at(entry(node.Content[index], "delivery"))
 		}
 		destinations[destination] = true
 	}
 	return slots, nil
 }
 
-func validateSlot(slot Slot, present map[string]bool) error {
+// entry returns the value of a field, the key of its nearest parent, or the
+// slot itself.
+func entry(slot *yaml.Node, field ...string) *yaml.Node {
+	if found := documentfile.Find(slot, field...); found != nil {
+		return found
+	}
+	return slot
+}
+
+// validateSlot returns the first problem and the field that has it.
+func validateSlot(slot Slot, present map[string]bool) (field []string, err error) {
 	allowed := []string{PhaseInit, PhasePlan, PhaseApply, PhaseOutput, PhaseDestroy}
 	switch slot.Engine {
 	case engineTofu:
 	case engineAnsible:
 		allowed = []string{PhaseConfigure}
 	default:
-		return errors.New("engine must be tofu or ansible")
+		return []string{"engine"}, errors.New("engine must be tofu or ansible")
 	}
 	if len(slot.Phases) == 0 {
-		return errors.New("at least one phase is required")
+		return []string{"phases"}, errors.New("at least one phase is required")
 	}
 	seen := map[string]bool{}
-	for _, phase := range slot.Phases {
+	for index, phase := range slot.Phases {
 		if !slices.Contains(allowed, phase) || seen[phase] {
-			return fmt.Errorf("phases must be distinct phases of the engine %s", slot.Engine)
+			return []string{"phases", strconv.Itoa(index)}, fmt.Errorf("phases must be distinct phases of the engine %s", slot.Engine)
 		}
 		seen[phase] = true
 	}
 	if present["description"] && slot.Description == "" {
-		return errors.New("description must not be empty")
+		return []string{"description"}, errors.New("description must not be empty")
 	}
 	if (slot.Delivery.Environment == "") == (slot.Delivery.File == "") {
-		return errors.New("exactly one delivery is required")
+		return []string{"delivery"}, errors.New("exactly one delivery is required")
 	}
-	name := slot.Delivery.variable()
+	name, delivery := slot.Delivery.variable(), "environment"
+	if slot.Delivery.File != "" {
+		delivery = "file"
+	}
 	if !variablePattern.MatchString(name) {
-		return errors.New("the delivery is not a valid variable name")
+		return []string{"delivery", delivery}, errors.New("the delivery is not a valid variable name")
 	}
 	if reserved(name) {
-		return fmt.Errorf("the destination %s is reserved", name)
+		return []string{"delivery", delivery}, fmt.Errorf("the destination %s is reserved", name)
 	}
-	return nil
+	return nil, nil
 }
 
 // reserved reports destinations that could change how a child process works.
@@ -236,14 +264,14 @@ func ParseBindings(node *yaml.Node) (map[string]string, error) {
 	for index := 0; index+1 < len(node.Content); index += 2 {
 		slot, profile := node.Content[index], node.Content[index+1]
 		if slot.Tag != "!!str" || !symbolPattern.MatchString(slot.Value) {
-			return nil, fail(CodeContract, "spec.credentialBindings has an invalid slot name")
+			return nil, fail(CodeContract, "spec.credentialBindings has an invalid slot name").at(slot)
 		}
 		if profile.Kind != yaml.ScalarNode || profile.Tag != "!!str" ||
 			!symbolPattern.MatchString(profile.Value) {
-			return nil, fail(CodeContract, "the binding of slot %q is not a profile name", slot.Value)
+			return nil, fail(CodeContract, "the binding of slot %q is not a profile name", slot.Value).at(profile)
 		}
 		if _, duplicate := bindings[slot.Value]; duplicate {
-			return nil, fail(CodeContract, "slot %q is bound twice", slot.Value)
+			return nil, fail(CodeContract, "slot %q is bound twice", slot.Value).at(slot)
 		}
 		bindings[slot.Value] = profile.Value
 	}
