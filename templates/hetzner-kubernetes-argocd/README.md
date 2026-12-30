@@ -137,6 +137,10 @@ Argo CD applies the files in the path of the cluster, but not in directories
 below it. Use a `kustomization.yaml` there, or an `Application` for each
 directory. Files without a namespace go to `argocd`.
 
+Argo CD looks for a new commit every few minutes, and it can take about six
+minutes until it applies one. To see a commit at once, press *Refresh* in the
+web interface.
+
 To let Argo CD upgrade itself, commit `manifests/install.yaml` of the wanted
 version to the path of the cluster. Without that, Argo CD keeps its version. If
 the repository also contains the `Application` `ainfra-cluster`, keep its

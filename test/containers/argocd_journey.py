@@ -93,13 +93,21 @@ class ArgoCDJourney(FluxJourney):
         "application/content.yaml": CONTENT}
 
     def commit(self, files, message):
-        """Commit, and list all application files for Kustomize."""
+        """Commit, list all application files, and tell Argo CD about it.
+
+        Argo CD looks for commits only every few minutes. A Git server would
+        call its webhook, which this test replaces with a refresh.
+        """
         index = "kustomization.yaml"
         names = {path.name for path in (REPOSITORY / "application").glob("*")}
         names |= {name.split("/")[1] for name in files
                   if name.startswith("application/")}
         super().commit(files | {f"application/{index}": json.dumps(
             {"resources": sorted(names - {index})})}, message)
+        if self.run_id:
+            self.server("k3s", "kubectl", "--namespace", "argocd", "annotate",
+                        "applications.argoproj.io", "--all", "--overwrite",
+                        "argocd.argoproj.io/refresh=normal")
 
     @staticmethod
     def local(manifest):
