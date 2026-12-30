@@ -1,5 +1,5 @@
 ---
-- name: Harden Kubernetes-ready Debian hosts
+- name: Harden and bootstrap the private K3s cluster
   hosts: all
   become: true
   gather_facts: true
@@ -8,3 +8,5 @@
     - role: ssh
     - role: firewall
     - role: observability
+    - role: k3s
+    - role: cloudflared

@@ -1,0 +1,24 @@
+apiVersion: ainfra.projectious.work/v1
+kind: Template
+metadata:
+  name: google-cloud-kubernetes-baseline
+  version: 0.1.0
+  description: Private Google Cloud K3s baseline with tunneled ingress and a temporary bastion
+spec:
+  engines:
+    tofu:
+      directory: tofu
+      version: ">=1.10.0 <2.0.0"
+    ansible:
+      directory: ansible
+      playbook: site.yml
+      version: ">=2.18.0 <3.0.0"
+  credentials:
+    - name: google-cloud-api
+      description: Google credential configuration in JSON with Compute Engine access to one project
+      phases: [plan, apply, destroy]
+      engine: tofu
+      delivery:
+        file: GOOGLE_APPLICATION_CREDENTIALS
+  outputs:
+    inventory: ainfra_inventory

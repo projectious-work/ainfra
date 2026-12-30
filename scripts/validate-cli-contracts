@@ -1,0 +1,146 @@
+#!/bin/sh
+set -eu
+
+repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$repo_root"
+
+temporary=$(mktemp -d)
+trap 'rm -rf -- "$temporary"' EXIT HUP INT TERM
+
+binary="$temporary/ainfra"
+success="$temporary/version-success.json"
+failure="$temporary/version-failure.json"
+help="$temporary/help.json"
+doctor="$temporary/doctor-environment.json"
+deployment_doctor="$temporary/doctor-deployment.json"
+template_doctor="$temporary/doctor-template.json"
+run_doctor="$temporary/doctor-run.json"
+all_doctor="$temporary/doctor-all.json"
+init_result="$temporary/init.json"
+
+mkdir -p "$temporary/home" "$temporary/config"
+mkdir -p "$temporary/deployment"
+cat >"$temporary/deployment/ainfra.yaml" <<'EOF'
+apiVersion: ainfra.projectious.work/v1
+kind: Deployment
+metadata:
+  name: validation
+spec:
+  template:
+    source: local:../template
+EOF
+
+go build -o "$binary" ./cmd/ainfra
+"$binary" --format json init "$temporary/initialized" >"$init_result"
+"$binary" --format json version >"$success"
+"$binary" --format json help version >"$help"
+set +e
+HOME="$temporary/home" XDG_CONFIG_HOME="$temporary/config" \
+  "$binary" --format json doctor environment >"$doctor"
+doctor_status=$?
+set -e
+if [ "$doctor_status" -ne 0 ] && [ "$doctor_status" -ne 3 ]; then
+  echo "doctor environment returned $doctor_status, expected 0 or 3" >&2
+  exit 1
+fi
+HOME="$temporary/home" XDG_CONFIG_HOME="$temporary/config" \
+  "$binary" --format json doctor deployment "$temporary/deployment" \
+  >"$deployment_doctor"
+HOME="$temporary/home" XDG_CONFIG_HOME="$temporary/config" \
+  "$binary" --format json doctor template \
+  "$repo_root/docs/specs/ainfra/v1/examples/template-example" >"$template_doctor"
+HOME="$temporary/home" XDG_CONFIG_HOME="$temporary/config" \
+  "$binary" --format json doctor run "$temporary/deployment" >"$run_doctor"
+set +e
+HOME="$temporary/home" XDG_CONFIG_HOME="$temporary/config" \
+  "$binary" --format json doctor all "$temporary/deployment" >"$all_doctor"
+all_status=$?
+set -e
+if [ "$all_status" -ne 0 ] && [ "$all_status" -ne 3 ]; then
+  echo "doctor all returned $all_status, expected 0 or 3" >&2
+  exit 1
+fi
+
+for topic in ainfra doctor template init doctor.all doctor.deployment \
+  doctor.template doctor.run doctor.environment template.lock \
+  template.update template.migrate plan apply configure deploy output \
+  inventory logs status destroy version target target.export target.verify \
+  mcp mcp.serve schema schema.export completion editor editor.serve \
+  evidence evidence.export evidence.verify; do
+  if [ "$topic" = ainfra ]; then
+    "$binary" --format json help >"$temporary/help-$topic.json"
+  else
+    "$binary" --format json help "$topic" >"$temporary/help-$topic.json"
+  fi
+done
+
+set +e
+"$binary" version --format json unexpected >"$failure"
+status=$?
+set -e
+if [ "$status" -ne 2 ]; then
+  echo "invalid version invocation returned $status, expected 2" >&2
+  exit 1
+fi
+
+"$binary" --format json schema export --to "$temporary/schemas" >"$temporary/schema-export.json"
+"$binary" --format json completion bash >"$temporary/completion.json"
+cp docs/specs/editor-integration/v1/fixtures/manifests/deployment-unknown-fields.yaml \
+  "$temporary/deployment/ainfra.yaml"
+for scope in deployment all; do
+  set +e
+  HOME="$temporary/home" "$binary" --format json doctor "$scope" "$temporary/deployment" \
+    >"$temporary/doctor-refused-$scope.json"
+  status=$?
+  set -e
+  if [ "$status" -ne 2 ]; then
+    echo "a refused contract returned $status, expected 2" >&2
+    exit 1
+  fi
+done
+
+handover=docs/specs/target-handover/v1
+"$binary" --format json target verify "$handover/examples/handover" \
+  --policy "$handover/fixtures/policies/unsigned-allowed.yaml" >"$temporary/target-verify.json"
+set +e
+"$binary" --format json target verify "$handover/examples/handover" \
+  --policy "$handover/fixtures/policies/other-deployment.yaml" >"$temporary/target-refused.json"
+status=$?
+set -e
+if [ "$status" -ne 4 ]; then
+  echo "a handover of another deployment returned $status, expected 4" >&2
+  exit 1
+fi
+
+evidence=docs/specs/evidence-export/v1
+"$binary" --format json evidence verify "$evidence/examples/export" \
+  --policy "$evidence/fixtures/policies/signed.yaml" >"$temporary/evidence-verify.json"
+set +e
+"$binary" --format json evidence verify "$evidence/examples/export" \
+  --policy "$evidence/fixtures/policies/other-deployment.yaml" >"$temporary/evidence-refused.json"
+status=$?
+set -e
+if [ "$status" -ne 4 ]; then
+  echo "evidence of another deployment returned $status, expected 4" >&2
+  exit 1
+fi
+
+catalog=docs/specs/template-catalog/v1
+for topic in catalog catalog.build catalog.verify; do
+  "$binary" --format json help "$topic" >"$temporary/help-$topic.json"
+done
+set +e
+"$binary" --format json catalog verify "$catalog/fixtures/catalogs/unsigned" \
+  --policy "$catalog/fixtures/policies/signed.yaml" >"$temporary/catalog-refused.json"
+status=$?
+set -e
+if [ "$status" -ne 4 ]; then
+  echo "an unsigned catalog returned $status, expected 4" >&2
+  exit 1
+fi
+
+uv run --frozen --offline check-jsonschema \
+  --schemafile internal/contracts/schemas/machine-output.schema.json \
+  "$temporary"/*.json
+
+printf '%s\n' 'implemented CLI machine results conform to the v1 schema'

@@ -1,0 +1,74 @@
+{{- $roadmap := hugo.Data.roadmap -}}
+{{- if not $roadmap -}}
+  {{- errorf "Roadmap data was not mounted from roadmap.yaml" -}}
+{{- end -}}
+
+{{- $counts := newScratch -}}
+{{- $counts.Set "total" 0 -}}
+{{- range $roadmap.groups -}}
+  {{- range .items -}}
+    {{- $status := .status | default "planned" -}}
+    {{- $counts.Add "total" 1 -}}
+    {{- $counts.Add $status 1 -}}
+  {{- end -}}
+{{- end -}}
+
+<div class="ainfra-roadmap">
+  <dl class="ainfra-roadmap__summary" aria-label="Roadmap summary">
+    <div><dt>Total</dt><dd>{{ $counts.Get "total" }}</dd></div>
+    {{- range slice "released" "done" "in_progress" "planned" "idea" "cancelled" -}}
+      {{- $count := $counts.Get . -}}
+      {{- if $count -}}
+        <div><dt>{{ if eq . "done" }}Done — awaiting release{{ else }}{{ . | humanize }}{{ end }}</dt><dd>{{ $count }}</dd></div>
+      {{- end -}}
+    {{- end -}}
+  </dl>
+
+  <div class="ainfra-roadmap__groups">
+    {{- range collections.Reverse $roadmap.groups -}}
+      <section class="ainfra-roadmap__group">
+        <header>
+          <h2>{{ .title }}</h2>
+          <p>{{ .note }}</p>
+        </header>
+
+        <div class="steps ainfra-roadmap__phases">
+          {{- range collections.Reverse .items -}}
+            {{- $status := .status | default "planned" -}}
+            {{- $statusClass := replace $status "_" "-" -}}
+            {{- $symbol := "○" -}}
+            {{- if eq $status "in_progress" -}}
+              {{- $symbol = "●" -}}
+            {{- else if or (eq $status "released") (eq $status "done") -}}
+              {{- $symbol = "✓" -}}
+            {{- else if eq $status "idea" -}}
+              {{- $symbol = "◇" -}}
+            {{- end -}}
+            <article class="step ainfra-roadmap__phase status-{{ $statusClass }}"
+              data-phase="{{ .id }}">
+              <div class="ainfra-roadmap__body">
+                <div class="ainfra-roadmap__meta">
+                  <span>Phase {{ .id }}</span>
+                  <span class="badge ainfra-roadmap__status">
+                    <span aria-hidden="true">{{ $symbol }}</span>
+                    {{ if eq $status "done" }}Done — awaiting release{{ else }}{{ $status | humanize }}{{ end }}
+                  </span>
+                </div>
+                <h3 class="step__title">{{ .title }}</h3>
+                <p>{{ .summary }}</p>
+                {{- with .release | default .prerelease -}}
+                  <p>Available in <a href="https://github.com/projectious-work/ainfra/releases/tag/{{ . }}">{{ . }}</a></p>
+                {{- end -}}
+                {{- with .devNote -}}
+                  <a href="https://github.com/projectious-work/ainfra/blob/main/{{ . }}">
+                    Read phase note →
+                  </a>
+                {{- end -}}
+              </div>
+            </article>
+          {{- end -}}
+        </div>
+      </section>
+    {{- end -}}
+  </div>
+</div>

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "authorizationId": "approval-0001",
+  "operation": "deploy",
+  "planId": "20261201T090000Z-0123456789abcdef0123456789abcdef",
+  "planDigest": "sha256:59d398c3dd2b35fcf92a2ed24687f8dc0e17c34175d1ae7b35800cffe49c8f75",
+  "caller": "deployment-agent",
+  "issuer": "platform-lead",
+  "expiresAt": "2026-12-01T10:00:00Z",
+  "recordedAt": "2026-12-01T09:59:59.9Z",
+  "correlationId": "ticket"
+}

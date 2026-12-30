@@ -1,0 +1,28 @@
+{
+  "apiVersion": "ainfra.result/v1",
+  "command": "template.migrate",
+  "ok": true,
+  "result": {
+    "source": "/work/template-example",
+    "resolvedRevision": "v1",
+    "contentDigest": "sha256:826da692d71bea43283c9115b6c0f409702b20ef0a314182e541aeee2486e356",
+    "changed": false,
+    "targetContractVersion": "v1",
+    "changeCount": 0,
+    "findings": [
+      {
+        "id": "feature.credential-slots",
+        "subject": "spec.credentials",
+        "action": "none",
+        "message": "the template declares no credential slot, so OpenTofu can read provider credentials from the environment of ainfra"
+      },
+      {
+        "id": "feature.result-version-2",
+        "subject": "schema_version",
+        "action": "none",
+        "message": "the template returns result version 1, so a workload tool cannot receive its targets"
+      }
+    ]
+  },
+  "diagnostics": []
+}

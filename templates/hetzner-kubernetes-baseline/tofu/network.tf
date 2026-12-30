@@ -26,3 +26,11 @@ resource "hcloud_server_network" "worker" {
 
   depends_on = [hcloud_network_subnet.nodes]
 }
+
+resource "hcloud_server_network" "bastion" {
+  count      = var.enable_temporary_bastion ? 1 : 0
+  server_id  = hcloud_server.bastion[0].id
+  network_id = hcloud_network.private.id
+
+  depends_on = [hcloud_network_subnet.nodes]
+}

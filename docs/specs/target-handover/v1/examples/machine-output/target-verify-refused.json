@@ -1,0 +1,15 @@
+{
+  "apiVersion": "ainfra.result/v1",
+  "command": "target.verify",
+  "ok": false,
+  "result": null,
+  "diagnostics": [
+    {
+      "code": "AINFRA-E7011",
+      "severity": "error",
+      "message": "the handover has no trusted signature",
+      "component": "target",
+      "nextAction": "Obtain the handover from its producer again."
+    }
+  ]
+}

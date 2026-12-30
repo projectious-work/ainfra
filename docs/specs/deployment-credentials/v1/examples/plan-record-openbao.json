@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "runId": "20260813T180000Z-0123456789abcdef",
+  "intent": "apply",
+  "deployment": {
+    "name": "development",
+    "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "template": {
+    "source": "local:../../templates/example",
+    "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "inputs": [
+    {
+      "path": "terraform.tfvars",
+      "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+  ],
+  "engine": {
+    "name": "opentofu",
+    "version": "1.10.0",
+    "executableDigest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  },
+  "plan": {
+    "path": "plan.tfplan",
+    "digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "summaryPath": "plan.json"
+  },
+  "credentials": [
+    {
+      "slot": "hcloud-api",
+      "profile": "operator-hcloud",
+      "provider": "openbao",
+      "engine": "tofu",
+      "delivery": {
+        "environment": "HCLOUD_TOKEN"
+      },
+      "authority": {
+        "authMethod": "jwt",
+        "authMount": "jwt",
+        "role": "ainfra-deployer",
+        "address": "https://bao.example.internal:8200",
+        "namespace": "",
+        "entityId": "7d2e3179-f69b-450c-7179-ac8ee8bd8ca9",
+        "policies": [
+          "default",
+          "hetzner-production"
+        ],
+        "engine": "kv-v2",
+        "mount": "infrastructure",
+        "path": "hetzner/production",
+        "field": "token"
+      },
+      "version": "4"
+    }
+  ]
+}

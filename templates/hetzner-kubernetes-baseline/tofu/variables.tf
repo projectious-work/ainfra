@@ -1,16 +1,17 @@
 variable "environment" {
-  description = "Environment name used in resource identity and ownership."
+  description = "Lowercase deployment name used in resource names and ownership labels."
   type        = string
 
   validation {
-    condition     = can(regex("^[a-z][a-z0-9-]{1,62}$", var.environment))
-    error_message = "environment must be a lowercase DNS-style name."
+    condition     = can(regex("^[a-z][a-z0-9-]{1,30}$", var.environment))
+    error_message = "environment must be a lowercase DNS-style name of 2-31 characters."
   }
 }
 
 variable "location" {
-  description = "Hetzner location: fsn1, nbg1, or hel1."
+  description = "Hetzner location for all servers."
   type        = string
+  default     = "nbg1"
 
   validation {
     condition     = contains(["fsn1", "nbg1", "hel1"], var.location)
@@ -19,29 +20,29 @@ variable "location" {
 }
 
 variable "control_plane_count" {
-  description = "Control-plane-capable hosts; v0.1 supports exactly one."
+  description = "Odd number of K3s server nodes."
   type        = number
-  default     = 1
+  default     = 3
 
   validation {
-    condition     = var.control_plane_count == 1
-    error_message = "v0.1 requires exactly one control-plane-capable host."
+    condition     = contains([1, 3, 5], var.control_plane_count)
+    error_message = "control_plane_count must be 1, 3, or 5."
   }
 }
 
 variable "worker_count" {
-  description = "Optional worker host count."
+  description = "Optional K3s agent node count."
   type        = number
   default     = 0
 
   validation {
-    condition     = var.worker_count >= 0 && floor(var.worker_count) == var.worker_count
-    error_message = "worker_count must be a non-negative integer."
+    condition     = var.worker_count >= 0 && var.worker_count <= 20 && floor(var.worker_count) == var.worker_count
+    error_message = "worker_count must be an integer from 0 through 20."
   }
 }
 
 variable "image" {
-  description = "Supported images: debian-13 (the only v0.1 option)."
+  description = "Pinned supported Hetzner image alias."
   type        = string
   default     = "debian-13"
 
@@ -52,76 +53,76 @@ variable "image" {
 }
 
 variable "server_type" {
-  description = "Hetzner server type selected by the operator."
+  description = "Hetzner server type for cluster nodes."
+  type        = string
+  default     = "cx23"
+}
+
+variable "bastion_server_type" {
+  description = "Hetzner server type for the temporary bastion."
   type        = string
   default     = "cx23"
 }
 
 variable "private_cidr" {
-  description = "Narrow RFC1918 private network, /16 or smaller."
+  description = "RFC1918 private network, /16 through /24."
   type        = string
   default     = "10.42.0.0/16"
 
   validation {
     condition = can(cidrnetmask(var.private_cidr)) && can(
-      regex(
-        "^(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.)",
-        var.private_cidr,
-      )
-      ) && (
-      tonumber(split("/", var.private_cidr)[1]) >= 16
+      regex("^(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.)", var.private_cidr)
+      ) && tonumber(split("/", var.private_cidr)[1]) >= 16 && (
+      tonumber(split("/", var.private_cidr)[1]) <= 24
     )
-    error_message = "private_cidr must be RFC1918 IPv4 /16 or narrower."
+    error_message = "private_cidr must be RFC1918 IPv4 between /16 and /24."
   }
 }
 
-variable "public_ipv4" {
-  description = "Allocate a billable public IPv4 address when true."
+variable "admin_ssh_public_keys" {
+  description = "Operator-supplied Ed25519 public keys; private keys are never generated."
+  type        = list(string)
+
+  validation {
+    condition = length(var.admin_ssh_public_keys) > 0 && alltrue([
+      for key in var.admin_ssh_public_keys :
+      startswith(key, "ssh-ed25519 ") || startswith(key, "sk-ssh-ed25519@openssh.com ")
+    ])
+    error_message = "at least one Ed25519 public key is required."
+  }
+}
+
+variable "enable_temporary_bastion" {
+  description = "Create the temporary public SSH bastion. Disable it after tunnel verification."
   type        = bool
   default     = false
 }
 
-variable "public_ipv6" {
-  description = "Allocate public IPv6 connectivity when true."
-  type        = bool
-  default     = false
-}
-
-variable "management_ingress_cidrs" {
-  description = "Explicit narrow CIDRs allowed to reach public SSH."
+variable "bastion_admin_cidrs" {
+  description = "Narrow source CIDRs permitted to reach the temporary bastion on TCP/22."
   type        = list(string)
   default     = []
 
   validation {
     condition = alltrue([
-      for cidr in var.management_ingress_cidrs :
-      can(cidrhost(cidr, 0)) &&
-      can(tonumber(split("/", cidr)[1])) &&
-      tonumber(split("/", cidr)[1]) >= (
-        strcontains(cidr, ":") ? 64 : 24
-      )
+      for cidr in var.bastion_admin_cidrs : can(cidrhost(cidr, 0)) &&
+      tonumber(split("/", cidr)[1]) >= (strcontains(cidr, ":") ? 64 : 24)
     ])
-    error_message = "management CIDRs must be IPv4 /24 or IPv6 /64 or narrower."
+    error_message = "bastion_admin_cidrs must be IPv4 /24 or IPv6 /64 or narrower."
+  }
+
+  validation {
+    condition     = !var.enable_temporary_bastion || length(var.bastion_admin_cidrs) > 0
+    error_message = "enable_temporary_bastion requires at least one narrow admin CIDR."
   }
 }
 
-variable "workload_ingress_cidrs" {
-  description = "Explicit CIDRs allowed to reach public HTTP/HTTPS."
-  type        = list(string)
-  default     = []
-}
-
-variable "admin_ssh_public_keys" {
-  description = "Operator-supplied public keys; private keys are prohibited."
-  type        = list(string)
-  sensitive   = false
+variable "tunnel_hostname" {
+  description = "Externally managed Cloudflare Tunnel hostname used after bastion removal."
+  type        = string
 
   validation {
-    condition = length(var.admin_ssh_public_keys) > 0 && alltrue([
-      for key in var.admin_ssh_public_keys :
-      startswith(key, "ssh-ed25519 ") ||
-      startswith(key, "sk-ssh-ed25519@openssh.com ")
-    ])
-    error_message = "at least one supported Ed25519 public key is required."
+    condition     = can(regex("^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$", var.tunnel_hostname))
+    error_message = "tunnel_hostname must be a DNS hostname."
   }
 }

@@ -1,152 +1,203 @@
 <div align="center">
 
-<img src="docs/static/logo/ainfra-light.svg" alt="ainfra" width="96" height="96">
+<img src="docs/static/logo/ainfra-light.svg" alt="ainfra" width="96"
+  height="96">
 
 # ainfra
 
-**Infrastructure you can inspect, approve, and remove.**
+**The agent-native execution boundary for reviewed infrastructure.**
 
-[![Status: early development](https://img.shields.io/badge/status-early_development-E05232)](https://projectious-work.github.io/ainfra/)
+[![Status: alpha](https://img.shields.io/badge/status-alpha-1d3352)](SECURITY.md)
+[![Release: v1.0.0-alpha.9](https://img.shields.io/badge/release-v1.0.0--alpha.9-E05232)](https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.9)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1d3352)](LICENSE)
-[![Docs](https://img.shields.io/badge/docs-projectious--work.github.io-1d3352)](https://projectious-work.github.io/ainfra/)
-[![Rust: 1.96.1](https://img.shields.io/badge/rust-1.96.1-546a82)](rust-toolchain.toml)
+[![Docs](https://img.shields.io/badge/docs-projectious--work.github.io-E05232)](https://projectious-work.github.io/ainfra/)
+
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
+[Releases](https://github.com/projectious-work/ainfra/releases)
 
 </div>
 
 ---
 
-`ainfra` is the security-first infrastructure provisioning layer for
-projectious.work. It defines versioned infrastructure-template contracts and a
-thin local wrapper around OpenTofu and Ansible.
+ainfra lets AI agents and humans operate infrastructure through standard,
+inspectable OpenTofu and Ansible templates. Agents create and adapt templates;
+ainfra validates, locks, plans, authorizes, executes, and records them through
+MCP or CLI. It provides a clear approval and recovery boundary without hiding
+the native tools.
 
-```text
-ainfra apply -> provisioned target + non-secret output contract
-             -> aibox deploys workloads to that existing target
-             -> processkit reconciles content inside the workspace
+ainfra is also the infrastructure provisioning component of the
+[projectious.work](https://projectious.work/) stack.
+
+## Features
+
+- MCP-first agent operations with read-only defaults, explicit capabilities,
+  independently authorized mutations, and equivalent CLI behavior.
+- Immutable local and Git template sources, pinned by revision and content
+  digest.
+- Reviewed OpenTofu apply and destroy plans with exact, replay-resistant
+  execution.
+- Strict, versioned inputs and non-secret standardized outputs.
+- Deterministic Ansible inventory, configuration, and convergence checks.
+- Durable, redacted lifecycle logs with interruption and recovery diagnostics.
+- Linux and macOS release archives for AMD64 and ARM64, with SBOMs, checksums,
+  and a signed checksum manifest.
+
+## Current Status
+
+The v0 line culminated in `v0.1.0`, the original Rust implementation. It is a
+legacy line retained for existing users; only narrowly scoped maintenance is
+expected, and new deployments should evaluate the v1 line.
+
+The Go-based v1 rewrite is under active alpha development. Phases 0 through 9
+are released as `v1.0.0-alpha.9`: contracts, diagnostics, immutable sources,
+reviewed apply and destroy, output and Ansible workflows, recovery hardening,
+guarded MCP mode, template-authoring conformance, and the first provider-backed
+Hetzner private K3s baseline are implemented. Phase 9 passed a cost-approved
+disposable lifecycle including convergence, Cloudflare tunnel-only access,
+temporary-bastion removal, exact destruction, and an independent leak check.
+See the
+[alpha 9 release notes](https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.9)
+for the shipped artifacts, SBOMs, checksums, and Sigstore verification bundle.
+Work toward the first beta is listed under *Unreleased* in the
+[changelog](CHANGELOG.md).
+
+## Installation
+
+The official installer selects the latest Linux or macOS release for AMD64 or
+ARM64 and verifies its checksum before installation:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/projectious-work/ainfra/main/scripts/install.sh | bash
 ```
 
-The project provisions targets. It does not build workload images, install
-Kubernetes or processkit, deploy aibox fleets, or hide OpenTofu and Ansible
-behavior.
+It installs to `~/.local/bin` by default. Pin a release or choose another
+destination with `VERSION` and `INSTALL_DIR`:
 
-## Current status
+```sh
+curl -fsSL https://raw.githubusercontent.com/projectious-work/ainfra/main/scripts/install.sh \
+  | VERSION=1.0.0-alpha.9 INSTALL_DIR=/usr/local/bin bash
+```
 
-The current v0 implementation includes strict `v1alpha1` contracts, local
-security gates, reviewed-plan lifecycle controls, sanitized outputs, Ansible
-inventory generation, and a disposable Hetzner Kubernetes-ready baseline.
+Checksum verification is mandatory. If Cosign is installed, the installer
+also verifies the manifest's Sigstore identity automatically. Set
+`VERIFY_SIGNATURE=1` to require that verification or follow the
+[installation guide](https://projectious-work.github.io/ainfra/docs/installation/)
+for manual and source-install options.
 
-The full path has been exercised on disposable Hetzner infrastructure,
-including deterministic SSH trust, Ansible check mode, an idempotent second
-apply, and complete teardown. It remains early-development software: review
-plans, understand the costs, and keep teardown ready.
+## Usage
 
-## What it protects
+For an agent, bind the read-only MCP server to one deployment. Enable planning
+or mutation capabilities only for the session that needs them:
 
-- **Reviewed plans.** Apply requires the exact plan identifier that was
-  reviewed.
-- **Explicit ownership.** Destroy requires the exact reviewed destroy-plan ID.
-- **Secret boundaries.** Inputs reference credentials; standardized outputs do
-  not contain them.
-- **Private defaults.** Public address allocation and management ingress are
-  deliberate choices.
-- **Visible automation.** OpenTofu owns infrastructure and Ansible owns host
-  configuration; direct-tool behavior remains inspectable.
-- **Local gates.** Contract, policy, formatting, type, security, and
-  infrastructure checks run without GitHub Actions.
+```sh
+ainfra mcp serve --stdio --project example-deployment
+```
+
+For direct CLI operation, check the host, initialize a deployment, and bind its
+configured template:
+
+```sh
+ainfra doctor environment
+ainfra init example-deployment
+# Edit example-deployment/ainfra.yaml to select a local or Git template.
+ainfra template lock example-deployment
+ainfra doctor deployment example-deployment
+```
+
+Once the template and its native OpenTofu inputs are ready, create a saved
+plan. Review the reported actions and use the exact run ID returned by the
+command:
+
+```sh
+ainfra plan example-deployment
+ainfra apply example-deployment --plan RUN_ID
+```
+
+ainfra refuses to apply a missing, changed, stale, replayed, or destroy-intent
+plan. Start with the [Quick Start](https://projectious-work.github.io/ainfra/docs/quick-start/)
+before provisioning real infrastructure.
+
+## Documentation
+
+The maintained documentation is published at
+[projectious-work.github.io/ainfra](https://projectious-work.github.io/ainfra/).
+It includes the quick start, installation and configuration guides, the
+[product rationale and agent/execution division of labour](https://projectious-work.github.io/ainfra/docs/why-ainfra/),
+[template-authoring guide](https://projectious-work.github.io/ainfra/docs/templates/),
+an [AI authoring checklist](https://projectious-work.github.io/ainfra/docs/template-authoring-ai/),
+reviewed-plan contracts, operational references, change log, and roadmap.
+
+Build or serve the site locally with:
+
+```sh
+docs/scripts/build.sh
+docs/scripts/serve.sh --port 1314
+```
 
 ## Architecture at a glance
 
 ```text
-Template + non-secret input
-            │
-            ▼
-  contract and policy checks
-            │
-            ▼
-   reviewed OpenTofu plan
-            │
-            ▼
- infrastructure + hardened hosts
-            │
-            ▼
- non-secret output contract
-            │
-            ▼
- downstream workload deployment
+         Agent or human intent
+                 │
+          MCP or CLI adapter
+                 │
+                 ▼
+Template source + native, non-secret inputs
+                    │
+                    ▼
+       contracts, policy, immutable lock
+                    │
+                    ▼
+          reviewed OpenTofu saved plan
+                    │
+                    ▼
+       infrastructure + configured hosts
+                    │
+                    ▼
+ standardized output + inventory + evidence
 ```
 
-## Quick start
+OpenTofu owns infrastructure changes and Ansible owns host configuration.
+ainfra's shared application core coordinates those tools, verifies the
+boundaries between lifecycle steps, and records sanitized evidence; it is not
+another infrastructure language or a general-purpose cluster manager.
 
-Install the verified release binary, then initialize a separate infrastructure
-project:
+## Development
+
+Build and run the local validation and test suites with:
 
 ```sh
-curl --proto '=https' --tlsv1.2 --fail --location \
-  --proto-redir '=https' \
-  https://github.com/projectious-work/ainfra/releases/latest/download/install.sh \
-  -o /tmp/ainfra-install.sh
-sh /tmp/ainfra-install.sh
-ainfra --help
-mkdir ../my-infrastructure
-(cd ../my-infrastructure && ainfra init --name my-infrastructure)
-(cd ../my-infrastructure && ainfra validate)
-(cd ../my-infrastructure && ainfra doctor --environment development)
+go build ./cmd/ainfra
+scripts/validate-all
+scripts/test-all
+docs/scripts/build.sh
 ```
 
-For a disposable Hetzner plan, including cost and teardown guidance, follow the
-[Quickstart](https://projectious-work.github.io/ainfra/docs/getting-started/quickstart/).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for prerequisites, branch conventions,
+the local-only quality gates, and the guarded release process.
 
-## Documentation
+## Repository structure
 
-Full documentation lives at
-**[projectious-work.github.io/ainfra](https://projectious-work.github.io/ainfra/)**.
-
-| Section | Contents |
+| Path | Purpose |
 |---|---|
-| [Quickstart](https://projectious-work.github.io/ainfra/docs/getting-started/quickstart/) | Install, validate, plan, apply, and tear down |
-| [Concepts](https://projectious-work.github.io/ainfra/docs/concepts/) | Architecture, security, state, and secrets |
-| [Guides](https://projectious-work.github.io/ainfra/docs/guides/) | Lifecycle operations, local gates, template authoring |
-| [Reference](https://projectious-work.github.io/ainfra/docs/reference/) | CLI, schemas, Hetzner baseline, acceptance evidence |
-| [Contributing](https://projectious-work.github.io/ainfra/docs/contributing/) | Development and documentation workflow |
-
-Build and serve the Hugo + Docsy site locally:
-
-```sh
-docs/scripts/build-docs.sh
-docs/scripts/serve-docs.sh
-```
-
-## Repository layout
-
-```text
-src/                              Rust CLI and lifecycle implementation
-schemas/                          Versioned public JSON Schema contracts
-templates/hetzner-kubernetes-baseline/
-                                  OpenTofu, cloud-init, and Ansible template
-tests/                            Contract, policy, and lifecycle tests
-docs/                            Self-contained Hugo + Docsy site and tooling
-scripts/                          Local gates and documentation commands
-```
+| `cmd/`, `internal/` | Go CLI and lifecycle implementation |
+| `docs/` | Hugo end-user documentation and projectious.work theme |
+| `docs/specs/` | Normative specifications, schemas, and examples |
+| `roadmap.yaml` | Canonical roadmap |
+| `scripts/` | Local validation, installer, and release tooling |
+| `test/` | Black-box CLI and lifecycle fixtures |
 
 ## Contributing
 
-Issues and pull requests are welcome. Start with the
-[contributing guide](https://projectious-work.github.io/ainfra/docs/contributing/)
-and run `scripts/validate-all` plus `scripts/test-all` before submitting a
-change.
-
-Feature branches target `v0.x-dev`. Tested changes are promoted through
-`v0.x-pre-release` and `v0.x-release`; published stable releases are merged
-into `main`. See the
-[branching strategy](https://projectious-work.github.io/ainfra/docs/contributing/branching/)
-for the complete lane responsibilities and release rules.
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md)
+and run the relevant local checks before submitting a change. Everyone who takes
+part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Security
 
-Never place credentials, private keys, state, plans, or generated inventories
-in an issue or commit. Review the
-[security model](https://projectious-work.github.io/ainfra/docs/concepts/security-model/)
-before operating live infrastructure.
+Do not disclose credentials, state, plans, private infrastructure details, or
+suspected vulnerabilities in a public issue. Follow [SECURITY.md](SECURITY.md)
+to report security concerns privately.
 
 ## License
 

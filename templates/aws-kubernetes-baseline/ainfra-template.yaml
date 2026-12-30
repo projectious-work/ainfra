@@ -1,0 +1,36 @@
+apiVersion: ainfra.projectious.work/v1
+kind: Template
+metadata:
+  name: aws-kubernetes-baseline
+  version: 0.1.0
+  description: Private AWS K3s baseline with tunneled ingress and a temporary bastion
+spec:
+  engines:
+    tofu:
+      directory: tofu
+      version: ">=1.10.0 <2.0.0"
+    ansible:
+      directory: ansible
+      playbook: site.yml
+      version: ">=2.18.0 <3.0.0"
+  credentials:
+    - name: aws-access-key-id
+      description: Access key ID of temporary AWS credentials
+      phases: [plan, apply, destroy]
+      engine: tofu
+      delivery:
+        environment: AWS_ACCESS_KEY_ID
+    - name: aws-secret-access-key
+      description: Secret access key that belongs to the access key ID
+      phases: [plan, apply, destroy]
+      engine: tofu
+      delivery:
+        environment: AWS_SECRET_ACCESS_KEY
+    - name: aws-session-token
+      description: Session token that belongs to the access key ID
+      phases: [plan, apply, destroy]
+      engine: tofu
+      delivery:
+        environment: AWS_SESSION_TOKEN
+  outputs:
+    inventory: ainfra_inventory

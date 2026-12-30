@@ -1,0 +1,8 @@
+apiVersion: ainfra.projectious.work/v1
+kind: CatalogPolicy
+catalogs: [platform-templates]
+maximumAge: 720h
+extra: true
+signers:
+  - name: platform-team
+    publicKey: MCowBQYDK2VwAyEAXJl71Wnu0UoWeiysZxUgkXQmIPESAh/efMI4beCWDes=

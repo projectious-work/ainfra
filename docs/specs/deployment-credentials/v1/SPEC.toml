@@ -1,0 +1,6 @@
+slug = "deployment-credentials"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["ainfra@v1"]
+roadmap = ["12"]

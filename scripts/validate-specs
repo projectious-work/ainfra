@@ -1,0 +1,246 @@
+#!/usr/bin/env -S uv run --frozen --offline python
+"""Validate the latest specification: schemas, examples, and fixtures.
+
+Run with `uv run scripts/validate-specs`. All checks share one process:
+starting check-jsonschema once per file made this gate take minutes.
+"""
+
+import contextlib
+import io
+import os
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = max((ROOT / "docs/specs/ainfra").glob("v*"),
+           key=lambda p: int(p.name[1:])).relative_to(ROOT).as_posix()
+SCHEMAS = f"{SPEC}/schemas"
+EXAMPLES = f"{SPEC}/examples"
+FIXTURES = f"{SPEC}/fixtures"
+EMBEDDED = "internal/contracts/schemas"
+# Each feature specification replaces older schemas of the same name.
+FEATURE = "docs/specs/deployment-credentials/v1"
+FEATURE_VALID = [
+    ("ainfra", [f"{FEATURE}/examples/ainfra.yaml"]),
+    ("config", [f"{FEATURE}/examples/config.yaml"]),
+    ("plan-record", [f"{FEATURE}/examples/plan-record-*.json"]),
+    ("template-manifest", [f"{FEATURE}/examples/ainfra-template.yaml"]),
+]
+FEATURE_INVALID = [
+    ("config", f"{FEATURE}/fixtures/invalid/config-*.yaml"),
+    ("ainfra", f"{FEATURE}/fixtures/invalid/deployment-*.yaml"),
+    ("template-manifest", f"{FEATURE}/fixtures/invalid/template-*.yaml"),
+]
+# The latest version replaces the schemas of every feature before it.
+EXTENDED = "docs/specs/deployment-credentials/v2"
+EXTENDED_VALID = [
+    (name, [pattern.replace(FEATURE, EXTENDED) for pattern in patterns])
+    for name, patterns in FEATURE_VALID
+]
+EXTENDED_INVALID = [(name, pattern.replace(FEATURE, EXTENDED))
+                    for name, pattern in FEATURE_INVALID]
+HANDOVER = "docs/specs/target-handover/v1"
+HANDOVER_VALID = [
+    ("config", [f"{HANDOVER}/examples/config.yaml"]),
+    ("machine-output", [f"{HANDOVER}/examples/machine-output/*.json"]),
+    ("standard-output", [f"{HANDOVER}/examples/handover/result.json",
+                         f"{HANDOVER}/fixtures/refused/result-*.json"]),
+    ("target-description", [f"{HANDOVER}/examples/handover/target.json"]),
+    ("deployment-provenance",
+     [f"{HANDOVER}/examples/handover/provenance.json"]),
+    ("provenance-envelope",
+     [f"{HANDOVER}/examples/handover/provenance.dsse.json"]),
+    ("target-policy", [f"{HANDOVER}/examples/target-policy.yaml",
+                       f"{HANDOVER}/fixtures/policies/*.yaml"]),
+]
+HANDOVER_INVALID = [
+    ("config", f"{HANDOVER}/fixtures/invalid/config-*.yaml"),
+    ("standard-output", f"{HANDOVER}/fixtures/invalid/result-*.json"),
+    ("target-policy", f"{HANDOVER}/fixtures/invalid/policy-*.yaml"),
+]
+EVIDENCE = "docs/specs/evidence-export/v1"
+EVIDENCE_VALID = [
+    ("config", [f"{EVIDENCE}/examples/config.yaml"]),
+    ("machine-output", [f"{EVIDENCE}/examples/machine-output/*.json"]),
+    ("operational-evidence", [f"{EVIDENCE}/examples/export/evidence.json"]),
+    ("provenance-envelope",
+     [f"{EVIDENCE}/examples/export/evidence.dsse.json"]),
+    ("target-policy", [f"{EVIDENCE}/examples/evidence-policy.yaml",
+                       f"{EVIDENCE}/fixtures/policies/*.yaml"]),
+]
+EVIDENCE_INVALID = [
+    ("config", f"{EVIDENCE}/fixtures/invalid/config-*.yaml"),
+    ("operational-evidence", f"{EVIDENCE}/fixtures/invalid/evidence-*.json"),
+    ("operational-evidence",
+     f"{EVIDENCE}/fixtures/export/unknown-field/evidence.json"),
+]
+POLICY = "docs/specs/policy-checks/v1"
+POLICY_VALID = [
+    ("config", [f"{POLICY}/examples/config.yaml"]),
+    ("policy-input", [f"{POLICY}/examples/policy-input*.json"]),
+    ("policy-decision", [f"{POLICY}/examples/policy-decision-*.json"]),
+    ("policy-evidence", [f"{POLICY}/examples/policy-evidence.json"]),
+]
+POLICY_INVALID = [
+    ("config", f"{POLICY}/fixtures/invalid/config-*.yaml"),
+    ("policy-decision", f"{POLICY}/fixtures/invalid/decision-*.json"),
+    ("policy-input", f"{POLICY}/fixtures/invalid/input-*.json"),
+]
+CATALOG = "docs/specs/template-catalog/v1"
+CATALOG_VALID = [
+    ("config", [f"{CATALOG}/examples/config-*.yaml"]),
+    ("machine-output", [f"{CATALOG}/examples/machine-output/*.json"]),
+    ("catalog", [f"{CATALOG}/examples/catalog/catalog.json",
+                 f"{CATALOG}/fixtures/refused/catalog-*.json"]),
+    ("catalog-envelope", [f"{CATALOG}/examples/catalog/catalog.dsse.json"]),
+    ("catalog-source", [f"{CATALOG}/examples/catalog-source.yaml"]),
+    ("catalog-policy", [f"{CATALOG}/examples/catalog-policy.yaml",
+                        f"{CATALOG}/fixtures/policies/*.yaml"]),
+]
+CATALOG_INVALID = [
+    ("config", f"{CATALOG}/fixtures/invalid/config-*.yaml"),
+    ("catalog", f"{CATALOG}/fixtures/invalid/catalog-*.json"),
+    ("catalog-policy", f"{CATALOG}/fixtures/invalid/policy-*.yaml"),
+]
+UPGRADE = "docs/specs/template-upgrade/v1"
+UPGRADE_VALID = [
+    ("ainfra", [f"{UPGRADE}/fixtures/bindings/*.yaml"]),
+    ("machine-output", [f"{UPGRADE}/examples/machine-output/*.json"]),
+]
+EDITOR = "docs/specs/editor-integration/v1"
+
+VALID = [
+    ("ainfra", [f"{EXAMPLES}/deployment/ainfra.yaml",
+                f"{EXAMPLES}/template-example/examples/minimal/ainfra.yaml"]),
+    ("config", [f"{EXAMPLES}/config.yaml", f"{EXAMPLES}/project-config.yaml"]),
+    ("engine-evidence-profile", [f"{EXAMPLES}/evidence-profiles/*.yaml"]),
+    ("machine-output", [f"{EXAMPLES}/machine-output/*.json"]),
+    ("plan-record", [f"{EXAMPLES}/plan-record.json"]),
+    ("run-record", [f"{EXAMPLES}/run-record.json"]),
+    ("standard-output",
+     [f"{EXAMPLES}/template-example/tests/fixtures/output.json"]),
+    ("template-manifest",
+     [f"{EXAMPLES}/manifest-infrastructure-only.yaml",
+      f"{EXAMPLES}/template-clean-room/ainfra-template.yaml",
+      f"{EXAMPLES}/template-example/ainfra-template.yaml"]),
+]
+INVALID = [
+    ("machine-output", f"{FIXTURES}/machine-output/invalid-*.json"),
+]
+
+
+def expand(patterns):
+    """Resolve patterns; one that matches nothing is an error."""
+    files = []
+    for pattern in patterns:
+        found = sorted(str(p.relative_to(ROOT)) for p in ROOT.glob(pattern))
+        if not found:
+            raise SystemExit(f"no file matches {pattern}")
+        files += found
+    return files
+
+
+def duplicate_requirements():
+    """Requirement IDs that more than one place in the specification defines."""
+    seen, errors = {}, []
+    for path in sorted([*(ROOT / SPEC).glob("*.md"),
+                        *(ROOT / "docs/engineering").glob("*.md")]):
+        for number, line in enumerate(path.read_text().splitlines(), 1):
+            found = re.match(r"- \*\*(AINFRA-[A-Z]+-\d+):", line)
+            if not found:
+                continue
+            where = f"{path.relative_to(ROOT)}:{number}"
+            if found[1] in seen:
+                errors.append(f"{where}: {found[1]} is already defined at "
+                              f"{seen[found[1]]}")
+            seen.setdefault(found[1], where)
+    if not seen:
+        errors.append("no requirement definitions found")
+    return errors
+
+
+def check(*args):
+    """Run check-jsonschema in this process; return (exit code, output)."""
+    from check_jsonschema import main
+
+    out = io.StringIO()
+    code = 0
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        try:
+            main(args=list(args), prog_name="check-jsonschema")
+        except SystemExit as stop:
+            code = stop.code if isinstance(stop.code, int) else 1
+    return code, out.getvalue()
+
+
+def main():
+    os.chdir(ROOT)
+    errors, count = duplicate_requirements(), 1
+
+    def expect(code, label, *args):
+        nonlocal count
+        count += 1
+        got, output = check(*args)
+        if got != code:
+            errors.append(f"{label}: exit {got}, expected {code}\n{output}")
+
+    expect(0, "metaschema", "--check-metaschema",
+           *expand([f"{SCHEMAS}/*.json"]))
+    for name, patterns in VALID:
+        expect(0, name, "--schemafile", f"{SCHEMAS}/{name}.schema.json",
+               *expand(patterns))
+    expect(0, "lock", "--schemafile", f"{SCHEMAS}/lock.schema.json",
+           "--force-filetype", "yaml", f"{EXAMPLES}/deployment/ainfra.lock")
+    for name, pattern in INVALID:
+        for fixture in expand([pattern]):
+            expect(1, f"must be rejected: {fixture}", "--schemafile",
+                   f"{SCHEMAS}/{name}.schema.json", fixture)
+
+    # The binary uses the embedded schemas. They must accept every older
+    # document and the documents of the features.
+    expect(0, "embedded metaschema", "--check-metaschema",
+           *expand([f"{EMBEDDED}/*.json"]))
+    for name, patterns in (VALID + FEATURE_VALID + HANDOVER_VALID
+                           + POLICY_VALID + EXTENDED_VALID
+                           + CATALOG_VALID + UPGRADE_VALID
+                           + EVIDENCE_VALID):
+        expect(0, f"embedded {name}", "--schemafile",
+               f"{EMBEDDED}/{name}.schema.json", *expand(patterns))
+    for name, pattern in (INVALID + FEATURE_INVALID + HANDOVER_INVALID
+                          + POLICY_INVALID + EXTENDED_INVALID
+                          + CATALOG_INVALID + EVIDENCE_INVALID):
+        for fixture in expand([pattern]):
+            expect(1, f"must be rejected: {fixture}", "--schemafile",
+                   f"{EMBEDDED}/{name}.schema.json", fixture)
+
+    count += 1
+    published = {Path(p).name: (ROOT / p).read_bytes()
+                 for p in expand([f"{SCHEMAS}/*.json",
+                                  f"{FEATURE}/schemas/*.json"])
+                 + expand([f"{HANDOVER}/schemas/*.json"])
+                 + expand([f"{POLICY}/schemas/*.json"])
+                 + expand([f"{EXTENDED}/schemas/*.json"])
+                 + expand([f"{CATALOG}/schemas/*.json"])
+                 + expand([f"{UPGRADE}/schemas/*.json"])
+                 + expand([f"{EDITOR}/schemas/*.json"])
+                 + expand([f"{EVIDENCE}/schemas/*.json"])}
+    published["credential-capabilities.json"] = (
+        ROOT / EXTENDED / "examples/credential-capabilities.json").read_bytes()
+    published["schema-catalog.json"] = (
+        ROOT / EDITOR / "examples/catalog.json").read_bytes()
+    embedded = {Path(p).name: (ROOT / p).read_bytes()
+                for p in expand([f"{EMBEDDED}/*.json",
+                                 "internal/contracts/*.json"])}
+    for name in sorted(published.keys() | embedded.keys()):
+        if published.get(name) != embedded.get(name):
+            errors.append(f"{EMBEDDED}/{name} differs from the published file")
+
+    if errors:
+        raise SystemExit("\n".join(errors))
+    print(f"{SPEC}: schemas, examples, and negative fixtures are "
+          f"valid ({count} checks)")
+
+
+if __name__ == "__main__":
+    main()

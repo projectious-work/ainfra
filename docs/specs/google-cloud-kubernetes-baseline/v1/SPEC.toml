@@ -1,0 +1,6 @@
+slug = "google-cloud-kubernetes-baseline"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["ainfra@v1"]
+roadmap = ["14"]

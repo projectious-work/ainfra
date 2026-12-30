@@ -1,91 +1,154 @@
-baseURL: "https://projectious-work.github.io/ainfra/"
+baseURL: https://projectious-work.github.io/ainfra/
 title: ainfra
-description: >-
-  Security-first, contract-driven infrastructure templates built with
-  OpenTofu and Ansible.
-theme: [docsy]
+defaultContentLanguage: en
 enableRobotsTXT: true
-enableGitInfo: true
+
+module:
+  imports:
+    - path: github.com/projectious-work/brand-theme-hugo-vanilla
+  mounts:
+    - source: assets
+      target: assets
+    - source: content
+      target: content
+    - source: layouts
+      target: layouts
+    - source: static
+      target: static
+    - source: ../roadmap.yaml
+      target: data/roadmap.yaml
+    - source: node_modules/@tabler/icons/icons/outline
+      target: assets/tabler-icons/outline
+
+build:
+  buildStats:
+    enable: true
+
+security:
+  exec:
+    allow:
+      - ^(dart-)?sass$
+      - ^go$
+      - ^git$
+      - ^node$
+      - ^postcss$
+      - ^tailwindcss$
+
+pagination:
+  pagerSize: 8
+
+taxonomies:
+  tag: tags
+
+outputFormats:
+  SearchIndex:
+    mediaType: application/json
+    baseName: index
+    isPlainText: true
+    notAlternative: true
+  Print:
+    mediaType: text/html
+    baseName: print
+    isHTML: true
+    notAlternative: true
+    permalinkable: true
+  LLMS:
+    mediaType: text/plain
+    baseName: llms
+    isPlainText: true
+    notAlternative: true
+  Markdown:
+    mediaType: text/markdown
+    isPlainText: true
+    permalinkable: true
+
+outputs:
+  home: [HTML, RSS, SearchIndex, LLMS]
+  section: [HTML, RSS, Print, Markdown]
+  page: [HTML, Markdown]
+
+menu:
+  main:
+    - name: Quick start
+      pageRef: /docs/quick-start
+      weight: 10
+    - name: Change log
+      pageRef: /changelog
+      weight: 15
+    - name: Templates
+      pageRef: /docs/templates
+      weight: 20
+    - name: Documentation
+      pageRef: /docs
+      weight: 30
+    - name: Roadmap
+      pageRef: /docs/roadmap
+      weight: 40
+
+params:
+  description: >-
+    Agent-native execution for reviewed OpenTofu and Ansible infrastructure.
+  github: https://github.com/projectious-work/ainfra
+  version: v1.0.0-alpha.9
+  releaseMenuLabel: Releases
+  versionProbe: false
+  versions:
+    - label: v1.0.0-alpha.9
+      url: https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.9
+      note: latest
+      probe: false
+    - label: v1.0.0-alpha.8
+      url: https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.8
+      probe: false
+    - label: v1.0.0-alpha.7
+      url: https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.7
+      probe: false
+    - label: v1.0.0-alpha.6
+      url: https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.6
+      probe: false
+    - label: v1.0.0-alpha.5
+      url: https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.5
+      probe: false
+    - label: v1.0.0-alpha.4
+      url: https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.4
+      probe: false
+    - label: v1.0.0-alpha.3
+      url: https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.3
+      probe: false
+    - label: v1.0.0-alpha.2
+      url: https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.2
+      probe: false
+    - label: v1.0.0-alpha.1
+      url: https://github.com/projectious-work/ainfra/releases/tag/v1.0.0-alpha.1
+      probe: false
+    - label: All releases
+      url: https://github.com/projectious-work/ainfra/releases
+      probe: false
+  darkSurface: navy
+  codeTheme: adaptive
+  sidebarOpenDepth: 1
+  sidebarSections: [docs]
+  selfHostAssets: false
+  build:
+    tailwind: true
+  editURL:
+    default: https://github.com/projectious-work/ainfra/edit/main/docs/content/
 
 markup:
   goldmark:
     renderer:
-      unsafe: true
-    parser:
-      attribute:
-        block: true
-        title: true
+      unsafe: false
+    extensions:
+      passthrough:
+        enable: true
+        delimiters:
+          block: [['\\[', '\\]'], ['$$', '$$']]
+          inline: [['\\(', '\\)']]
   highlight:
     noClasses: false
+    lineNos: false
+    guessSyntax: true
+    tabWidth: 2
   tableOfContents:
-    endLevel: 4
-
-outputs:
-  home: [HTML, RSS]
-  page: [HTML, markdown]
-  section: [HTML, RSS, print, markdown]
-
-params:
-  hugoMinVersion: "0.157.0"
-  productionURL: "https://projectious-work.github.io/ainfra/"
-  offlineSearch: true
-  offlineSearchSummaryLength: 200
-  offlineSearchMaxResults: 25
-  version: "main"
-  version_menu: "Releases"
-  version_menu_pagelinks: false
-  versions:
-    - name: "**Versions**"
-    - version: "main"
-      kind: latest
-      url: "https://projectious-work.github.io/ainfra/"
-    - version: "v0.1"
-      url: "https://projectious-work.github.io/ainfra/v0.1/"
-  ui:
-    navbar_logo: true
-    navbar_theme: dark
-    showLightDarkModeMenu: true
-    sidebar_menu_compact: true
-    sidebar_menu_foldable: true
-    sidebar_search_disable: false
-    feedback:
-      enable: false
-  links:
-    user:
-      - name: GitHub
-        url: "https://github.com/projectious-work/ainfra"
-        icon: "fa-brands fa-github"
-        desc: Source code and issue tracker
-  copyright:
-    authors: "projectious.work"
-    from_year: 2026
-
-menu:
-  main:
-    - name: Documentation
-      weight: 10
-      url: "/docs/"
-    - name: GitHub
-      weight: 20
-      url: "https://github.com/projectious-work/ainfra"
-      pre: "<i class='fa-brands fa-github' aria-hidden='true'></i>"
-
-module:
-  replacements:
-    - "github.com/FortAwesome/Font-Awesome -> ../node_modules/@fortawesome/fontawesome-free"
-    - "github.com/twbs/bootstrap -> ../node_modules/bootstrap"
-  mounts:
-    - source: assets
-      target: assets
-    - source: static
-      target: static
-    - source: node_modules/bootstrap
-      target: assets/vendor/bootstrap
-    - source: node_modules/@fortawesome/fontawesome-free
-      target: assets/vendor/Font-Awesome
-    - source: node_modules/@fortawesome/fontawesome-free/webfonts
-      target: static/webfonts
-
-taxonomies:
-  tag: tags
-  category: categories
+    startLevel: 2
+    endLevel: 3

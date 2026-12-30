@@ -1,0 +1,24 @@
+# Must be refused.
+apiVersion: ainfra.projectious.work/v1
+kind: CLIConfig
+credentialProfiles:
+  operator-hcloud:
+    provider: openbao
+    address: https://bao.example.internal:8200
+    auth:
+      method: jwt
+      role: ainfra-deployer
+      jwtFile: /run/secrets/identity.jwt
+    engine: kv-v2
+    mount: infrastructure
+    path: ../sys/seal
+    field: token
+  local-hcloud:
+    provider: sops
+    file: /home/operator/secrets/hetzner.enc.yaml
+    key:
+    - hcloud
+    - token
+  shell-hcloud:
+    provider: environment
+    variable: HCLOUD_TOKEN

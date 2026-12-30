@@ -1,0 +1,35 @@
+{
+  "apiVersion": "ainfra.result/v1",
+  "command": "target.export",
+  "ok": true,
+  "result": {
+    "deployment": {
+      "name": "development",
+      "root": "/work/deployments/development"
+    },
+    "runId": "20261224T200000Z-0123456789abcdef0123456789abcdef",
+    "applicability": "applicable",
+    "uri": "ainfra://development/runs/20261224T200000Z-0123456789abcdef0123456789abcdef",
+    "directory": "/work/handover",
+    "signed": true,
+    "documents": [
+      {
+        "name": "result.json",
+        "digest": "sha256:a42fcb1cb143d2b19a8435404de509388a0d5db5d4b6d119d5c1e2920db130a6"
+      },
+      {
+        "name": "target.json",
+        "digest": "sha256:ffa1e51fec134f8692acf4c815d935a83c7de508c76e4d14ca1219e40674821f"
+      },
+      {
+        "name": "provenance.json",
+        "digest": "sha256:48d2ad9fcf72c9c046e7c85402153753a46db1f14e7cbeac96027761e6a4de4f"
+      },
+      {
+        "name": "provenance.dsse.json",
+        "digest": "sha256:e11e75e90e52f92f0e9060ee91e296a0f8d30abeb447bb0b6cab3d40fda43ced"
+      }
+    ]
+  },
+  "diagnostics": []
+}

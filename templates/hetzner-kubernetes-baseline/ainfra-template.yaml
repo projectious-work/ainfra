@@ -1,35 +1,24 @@
-apiVersion: ainfra.projectious.work/v1alpha1
-kind: InfrastructureTemplate
+apiVersion: ainfra.projectious.work/v1
+kind: Template
 metadata:
   name: hetzner-kubernetes-baseline
-  version: 0.1.0
-  description: Secure Kubernetes-ready Hetzner baseline
+  version: 1.1.0
+  description: Private Hetzner K3s baseline with tunneled ingress and a temporary bastion
 spec:
-  requiresWrapper: ">=0.1.0 <0.2.0"
   engines:
     tofu:
-      workingDirectory: tofu
-      minimumVersion: ">=1.10.0"
+      directory: tofu
+      version: ">=1.10.0 <2.0.0"
     ansible:
-      workingDirectory: ansible
-      minimumVersion: ">=2.16.0"
-  inputs:
-    schema: ../../schemas/template-input.v1alpha1.json
-    examples:
-      - inputs/example.input.yaml
-  output:
-    schema: ../../schemas/template-output.v1alpha1.json
-    file: .ainfra/output.json
-  capabilities:
-    - provider.hetzner-cloud
-    - target.kubernetes-ready
-    - access.ssh
-    - network.private
-    - security.hardening
-  security:
-    requireRemoteEncryptedState: true
-    prohibitGeneratedPrivateKeys: true
-    prohibitRootPasswordAuthentication: true
-    requirePinnedProviderVersions: true
-    requirePinnedAnsibleCollections: true
-    requireNoPublicManagementIngressByDefault: true
+      directory: ansible
+      playbook: site.yml
+      version: ">=2.18.0 <3.0.0"
+  credentials:
+    - name: hcloud-api
+      description: Hetzner Cloud API token with read and write access to one project
+      phases: [plan, apply, destroy]
+      engine: tofu
+      delivery:
+        environment: HCLOUD_TOKEN
+  outputs:
+    inventory: ainfra_inventory

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "authorizationId": "approval-0002",
+  "operation": "apply",
+  "planId": "20261202T090000Z-0123456789abcdef0123456789abcdef",
+  "planDigest": "sha256:40f5e6b506e66db4a20856c3f49f925b48cdff03208b70d9d174e1cf4c12f6f7",
+  "caller": "deployment-agent",
+  "issuer": "https://user:password@id.example.com",
+  "expiresAt": "2026-12-02T10:00:00Z",
+  "recordedAt": "2026-12-02T09:59:59.9Z",
+  "correlationId": "ticket"
+}

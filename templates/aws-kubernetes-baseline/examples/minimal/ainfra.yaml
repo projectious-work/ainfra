@@ -1,0 +1,23 @@
+apiVersion: ainfra.projectious.work/v1
+kind: Deployment
+metadata:
+  name: aws-k3s-minimal
+  description: Private three-server K3s baseline with an external tunnel
+spec:
+  template:
+    source: local:../..
+  inputs:
+    tofu:
+      backendConfigFiles:
+        - backend.hcl
+      variableFiles:
+        - terraform.tfvars
+    ansible:
+      variableFiles:
+        - ansible-vars.yaml
+  credentialBindings:
+    aws-access-key-id: aws-operator-key-id
+    aws-secret-access-key: aws-operator-secret-key
+    aws-session-token: aws-operator-session-token
+  ssh:
+    knownHosts: known_hosts

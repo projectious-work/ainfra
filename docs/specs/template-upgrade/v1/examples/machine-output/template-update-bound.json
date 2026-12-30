@@ -1,0 +1,38 @@
+{
+  "apiVersion": "ainfra.result/v1",
+  "command": "template.update",
+  "ok": true,
+  "result": {
+    "source": "local:templates/hetzner-kubernetes-baseline",
+    "resolvedRevision": "local:templates/hetzner-kubernetes-baseline",
+    "contentDigest": "sha256:fe46dfd0aef8c0d4970140975f43cf04b4d29ae269aa4a01d4ec1d423ca424b0",
+    "changed": true,
+    "upgrade": {
+      "comparison": "complete",
+      "from": {
+        "name": "hetzner-kubernetes-baseline",
+        "version": "1.0.0",
+        "resolvedRevision": "local:templates/hetzner-kubernetes-baseline",
+        "contentDigest": "sha256:3a0ff483915ac0a6d94bdaad9ba4e2e75856b8c1d8261c859f1aa4ec948fcf9b"
+      },
+      "to": {
+        "name": "hetzner-kubernetes-baseline",
+        "version": "1.1.0",
+        "resolvedRevision": "local:templates/hetzner-kubernetes-baseline",
+        "contentDigest": "sha256:fe46dfd0aef8c0d4970140975f43cf04b4d29ae269aa4a01d4ec1d423ca424b0"
+      },
+      "ready": true,
+      "findings": [
+        {
+          "id": "result.version",
+          "subject": "schema_version",
+          "action": "review",
+          "message": "the result format changes from version 1 to 2",
+          "nextAction": "Check that every program that reads 'ainfra output' accepts the new format."
+        }
+      ],
+      "manifestPatch": "--- a/ainfra.yaml\n+++ b/ainfra.yaml\n@@ -5,3 +5,5 @@\n spec:\n   template:\n     source: local:./templates/hetzner-kubernetes-baseline\n+  credentialBindings:\n+    hcloud-api: hetzner-operator\n"
+    }
+  },
+  "diagnostics": []
+}

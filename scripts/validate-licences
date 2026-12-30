@@ -1,0 +1,228 @@
+#!/usr/bin/env -S uv run --frozen --offline python
+"""Check every declared dependency against the licence policy.
+
+Run with `uv run scripts/validate-licences`. The policy and the recorded
+reviews are in docs/standards/licences.toml (SSC-007 to SSC-012, SSC-030).
+
+`--notices FILE` instead writes the licence texts of everything linked into
+the release binary for the current GOOS and GOARCH.
+"""
+
+import argparse
+import importlib.metadata
+import json
+import re
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+POLICY = ROOT / "docs/standards/licences.toml"
+GO_FORMAT = ("-f={{with .Module}}{{if not .Main}}"
+             "{{.Path}}\t{{.Version}}\t{{.Dir}}{{end}}{{end}}")
+LICENCE_FILE = re.compile(r"^(un)?licen[cs]e|^copying|^notice", re.I)
+
+# Distinctive sentences of the licence texts that Go modules ship. More
+# specific texts come first, because some licences quote others.
+TEXTS = [
+    ("AGPL-3.0-only", "gnu affero general public license version 3"),
+    ("LGPL-3.0-only", "gnu lesser general public license version 3"),
+    ("LGPL-2.1-only", "gnu lesser general public license version 2.1"),
+    ("GPL-3.0-only", "gnu general public license version 3"),
+    ("GPL-2.0-only", "gnu general public license version 2"),
+    ("MPL-2.0", "mozilla public license version 2.0"),
+    ("MPL-2.0", "mozilla public license, version 2.0"),
+    ("EPL-2.0", "eclipse public license - v 2.0"),
+    ("BUSL-1.1", "business source license 1.1"),
+    ("Apache-2.0", "apache license version 2.0"),
+    ("Apache-2.0", "licensed under the apache license, version 2.0"),
+    ("Unlicense", "this is free and unencumbered software released into"),
+    ("CC0-1.0", "cc0 1.0 universal"),
+    ("ISC", "permission to use, copy, modify, and/or distribute this software"),
+    ("ISC", "permission to use, copy, modify, and distribute this software"),
+    ("BSD-3-Clause", "neither the name of"),
+    ("BSD-3-Clause", "names of its contributors may"),
+    ("BSD-2-Clause", "redistribution and use in source and binary forms"),
+    ("MIT", "permission is hereby granted, free of charge"),
+]
+# Names that Python packages and npm use for the same licences.
+ALIASES = {
+    "apache license, version 2.0": "Apache-2.0",
+    "apache software license": "Apache-2.0",
+    "bsd license": "BSD-3-Clause",
+    "modified bsd license": "BSD-3-Clause",
+    "isc license": "ISC",
+    "isc license (iscl)": "ISC",
+    "mit license": "MIT",
+    "mozilla public license 2.0 (mpl 2.0)": "MPL-2.0",
+    "mpl 2.0": "MPL-2.0",
+}
+
+
+def run(*command: str) -> str:
+    """Return the output of a command and stop when it fails."""
+    return subprocess.run(command, cwd=ROOT, check=True, text=True,
+                          stdout=subprocess.PIPE).stdout
+
+
+def go_modules(*packages: str) -> dict[str, tuple[str, Path]]:
+    """Return module path to version and directory for the given packages."""
+    output = run("go", "list", "-deps", *packages)
+    modules = {}
+    for line in output.splitlines():
+        path, version, directory = line.split("\t")
+        modules[path] = (version, Path(directory))
+    return modules
+
+
+def licence_files(directory: Path) -> list[Path]:
+    """Return the licence and notice files in the root of a module."""
+    return sorted(path for path in directory.iterdir()
+                  if path.is_file() and LICENCE_FILE.match(path.name)
+                  and path.suffix not in {".sh", ".go"})
+
+
+def identify(text: str) -> str | None:
+    """Return the SPDX identifier of a licence text, or None."""
+    plain = re.sub(r"\s+", " ", text).lower()
+    return next((spdx for spdx, phrase in TEXTS if phrase in plain), None)
+
+
+def scan_go() -> dict[str, set[str]]:
+    """Return the licences of the product, its tests, and the Go tools."""
+    found = {}
+    modules = go_modules("-test", GO_FORMAT, "./...", "tool")
+    for path, (_, directory) in modules.items():
+        texts = [identify(file.read_text(errors="replace"))
+                 for file in licence_files(directory)
+                 if not file.name.lower().startswith("notice")]
+        found[path] = {text for text in texts if text}
+    return found
+
+
+def normalise(name: str) -> str:
+    """Return the SPDX identifier for a licence name from package metadata."""
+    return ALIASES.get(name.strip().lower(), name.strip())
+
+
+def scan_python() -> dict[str, set[str]]:
+    """Return the licences of the locked Python packages."""
+    lock = tomllib.loads((ROOT / "uv.lock").read_text())
+    installed = {re.sub(r"[-_.]+", "-", dist.name).lower(): dist.metadata
+                 for dist in importlib.metadata.distributions()}
+    found = {}
+    for package in lock["package"]:
+        name = package["name"]
+        if "virtual" in package["source"]:
+            continue
+        metadata = installed.get(name)
+        if metadata is None:
+            # Locked for another platform; its licence cannot be read here.
+            found[name] = set()
+            continue
+        if expression := metadata.get("License-Expression"):
+            found[name] = {expression}
+            continue
+        classifiers = {normalise(entry.split("::")[-1])
+                       for entry in metadata.get_all("Classifier", [])
+                       if entry.startswith("License ::")}
+        field = normalise(metadata.get("License") or "")
+        found[name] = classifiers or ({field} if field else set())
+    return found
+
+
+def scan_npm() -> dict[str, set[str]]:
+    """Return the licences of the locked documentation packages."""
+    lock = json.loads((ROOT / "docs/package-lock.json").read_text())
+    return {path.split("node_modules/")[-1]:
+            {entry["license"]} if "license" in entry else set()
+            for path, entry in lock["packages"].items() if path}
+
+
+def judge(licences: set[str], review: dict | None, policy: dict) -> str | None:
+    """Return what is wrong with a dependency, or None."""
+    if review and "licence" in review:
+        licences = {review["licence"]}
+    if not licences:
+        return "no licence found (SSC-011)"
+    # "A OR B" lets us choose; several separate licences all apply.
+    problems = []
+    for licence in sorted(licences):
+        options = [part.strip(" ()") for part in licence.split(" OR ")]
+        if any(option in policy["permissive"] for option in options):
+            continue
+        if any(option in policy["weak_copyleft"] for option in options):
+            if not review:
+                problems.append(f"{licence} needs a recorded review (SSC-009)")
+        elif any(option in policy["restricted"] for option in options):
+            if not (review and review.get("approved_by")):
+                problems.append(
+                    f"{licence} needs recorded owner approval (SSC-010)")
+        else:
+            problems.append(f"{licence} is not classified (SSC-011)")
+    return "; ".join(problems) or None
+
+
+def check() -> int:
+    """Check all dependencies and return the exit code."""
+    policy = tomllib.loads(POLICY.read_text())
+    reviews = {(entry["ecosystem"], name): entry
+               for entry in policy["review"] for name in entry["names"]}
+    scans = {"go": scan_go(), "python": scan_python(), "npm": scan_npm()}
+    failures = []
+    for ecosystem, found in scans.items():
+        if not found:
+            failures.append(f"{ecosystem}: no dependencies selected (VER-045)")
+        for name, licences in sorted(found.items()):
+            problem = judge(licences, reviews.get((ecosystem, name)),
+                            policy["licences"])
+            if problem:
+                failures.append(f"{ecosystem}: {name}: {problem}")
+    failures += [f"{ecosystem}: {name}: reviewed, but no longer a dependency"
+                 for ecosystem, name in sorted(reviews)
+                 if name not in scans[ecosystem]]
+    for failure in failures:
+        print(f"licence check: {failure}", file=sys.stderr)
+    counts = ", ".join(f"{len(found)} {ecosystem}"
+                       for ecosystem, found in scans.items())
+    print(f"licences: checked {counts} dependencies, "
+          f"{len(failures)} problem(s)")
+    return 1 if failures else 0
+
+
+def write_notices(target: Path) -> int:
+    """Write the licence texts of everything linked into the binary."""
+    modules = go_modules(GO_FORMAT, "./cmd/ainfra")
+    toolchain = Path(run("go", "env", "GOROOT").strip())
+    version = run("go", "env", "GOVERSION").strip()
+    parts = ["ainfra contains the third-party software listed below.\n"]
+    entries = [("Go standard library", version, toolchain)]
+    entries += [(path, *modules[path]) for path in sorted(modules)]
+    for name, release, directory in entries:
+        files = licence_files(directory)
+        if not files:
+            print(f"licence notices: {name} has no licence file",
+                  file=sys.stderr)
+            return 1
+        for file in files:
+            parts.append(f"{'=' * 78}\n{name} {release} ({file.name})\n"
+                         f"{'=' * 78}\n\n{file.read_text().strip()}\n")
+    target.write_text("\n".join(parts))
+    print(f"licence notices: wrote {len(entries)} components to {target}")
+    return 0
+
+
+def main() -> int:
+    """Run the check or write the notices."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--notices", type=Path, metavar="FILE",
+                        help="write the notices for the release binary")
+    arguments = parser.parse_args()
+    if arguments.notices:
+        return write_notices(arguments.notices)
+    return check()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

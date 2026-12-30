@@ -1,0 +1,51 @@
+---
+- name: Check the GitOps inputs
+  ansible.builtin.import_tasks: validate.yml
+
+# On a new server, check mode only predicts the installation of K3s.
+- name: Look for the K3s binary
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: gitops_k3s
+
+- name: Read the state of Flux
+  when: gitops_k3s.stat.exists
+  ansible.builtin.command:
+    argv: >-
+      {{ gitops_kubectl + ['--namespace', 'flux-system', 'get',
+         'kustomizations.kustomize.toolkit.fluxcd.io', 'flux-system',
+         '--ignore-not-found', '--output', 'json'] }}
+  register: gitops_root
+  changed_when: false
+  check_mode: false
+  failed_when:
+    - gitops_root.rc != 0
+    - "\"doesn't have a resource type\" not in gitops_root.stderr"
+
+# Flux owns itself from its first successful sync on.
+- name: Determine who owns Flux
+  ansible.builtin.set_fact:
+    gitops_handed_over: >-
+      {{ (gitops_root.stdout | default('', true) | default('{}', true)
+          | from_json).status.lastAppliedRevision | default('') | length > 0 }}
+
+- name: Report the pending bootstrap
+  ansible.builtin.debug:
+    msg: Flux would be installed and connected to the repository.
+  changed_when: true
+  when:
+    - ansible_check_mode
+    - gitops_state == 'active'
+    - not gitops_handed_over
+
+- name: Connect the cluster to its repository
+  ansible.builtin.include_tasks: flux.yml
+  when:
+    - gitops_state == 'active'
+    - gitops_handed_over or not ansible_check_mode
+
+- name: Prepare the cluster for its destruction
+  ansible.builtin.include_tasks: teardown.yml
+  when:
+    - gitops_state == 'teardown'
+    - gitops_k3s.stat.exists

@@ -1,0 +1,69 @@
+#!/bin/sh
+# Prepare a server image. Runs once inside the image build.
+set -eu
+
+certificate=/usr/local/share/ca-certificates/extra-ca.crt
+if [ -n "${HTTPS_PROXY:-}" ]; then
+  # Such a proxy often accepts only HTTPS.
+  sed -i 's|http://|https://|' /etc/apt/sources.list.d/debian.sources
+  printf 'Acquire::https::Proxy "%s";\n' "$HTTPS_PROXY" >/etc/apt/apt.conf.d/90proxy
+  printf 'https_proxy=%s\n' "$HTTPS_PROXY" >>/etc/environment
+fi
+if [ -s "$certificate" ]; then
+  printf 'Acquire::https::CAInfo "%s";\n' "$certificate" >/etc/apt/apt.conf.d/91ca
+else
+  rm "$certificate"
+fi
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y --no-install-recommends \
+  ca-certificates dbus iproute2 kmod openssh-server procps python3 sudo systemd-sysv
+rm -rf /var/lib/apt/lists/*
+
+rm -f /etc/ssh/ssh_host_*
+
+# The state of cloud-init in tofu/cloud-config.yaml.tftpl.
+useradd --create-home --shell /bin/bash --groups sudo ainfra
+echo 'ainfra ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/ainfra
+chmod 440 /etc/sudoers.d/ainfra
+cat >/etc/ssh/sshd_config.d/99-ainfra-hardening.conf <<'CONF'
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+CONF
+
+# A container shares the clock of its host. chrony must never change it.
+mkdir -p /etc/systemd/system/chrony.service.d
+cat >/etc/systemd/system/chrony.service.d/no-clock.conf <<'CONF'
+[Service]
+ExecStart=
+ExecStart=!/usr/sbin/chronyd -F 0 -x
+CONF
+
+# Every server creates its own host key at the first start.
+mkdir -p /etc/systemd/system/ssh.service.d
+cat >/etc/systemd/system/ssh.service.d/host-key.conf <<'CONF'
+[Service]
+ExecStartPre=
+ExecStartPre=/usr/bin/ssh-keygen -A
+ExecStartPre=/usr/sbin/sshd -t
+CONF
+
+# The audit system of the kernel belongs to the host as well, and a container
+# cannot reach it. A stand-in keeps the service running for the playbook.
+mkdir -p /etc/systemd/system/audit-rules.service.d \
+  /etc/systemd/system/auditd.service.d
+cat >/etc/systemd/system/audit-rules.service.d/no-kernel.conf <<'CONF'
+[Service]
+ExecStart=
+ExecStart=/usr/bin/true
+CONF
+cat >/etc/systemd/system/auditd.service.d/no-kernel.conf <<'CONF'
+[Service]
+Type=exec
+PIDFile=
+ExecStart=
+ExecStart=/usr/bin/sleep infinity
+CONF

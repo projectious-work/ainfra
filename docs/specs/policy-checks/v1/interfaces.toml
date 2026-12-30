@@ -1,0 +1,74 @@
+# Interface catalog of policy-checks v1.
+schema = 1
+
+[targets]
+platforms = ["linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64"]
+not_supported = ["windows"]
+
+[[document]]
+path = "config.yaml"
+field = "policyChecks"
+schema = "schemas/config.schema.json"
+
+[[document]]
+path = "result of ainfra doctor environment"
+field = "result.effectiveConfiguration.values.policyChecks"
+schema = "schemas/machine-output.schema.json"
+
+[[document]]
+path = "standard input of the program"
+schema = "schemas/policy-input.schema.json"
+
+[[document]]
+path = "standard output of the program"
+schema = "schemas/policy-decision.schema.json"
+
+[[document]]
+path = "policy.jsonl"
+schema = "schemas/policy-evidence.schema.json"
+note = "Private run evidence. The schema describes one line."
+
+[defaults]
+timeout = "30s"
+maximum_timeout = "10m"
+maximum_checks = 16
+maximum_output_bytes = 1048576
+
+# "commands" lists what the gate can stop.
+[[gate]]
+name = "plan"
+commands = ["ainfra plan", "ainfra plan --destroy"]
+mcp_tools = ["ainfra_plan_create"]
+denied = "The run is removed."
+
+[[gate]]
+name = "apply"
+commands = ["ainfra apply", "ainfra deploy"]
+mcp_tools = ["ainfra_apply_execute", "ainfra_deploy_execute"]
+denied = "The reviewed plan and the approval stay usable."
+
+[[gate]]
+name = "destroy"
+commands = ["ainfra destroy"]
+mcp_tools = ["ainfra_destroy_execute"]
+denied = "The reviewed plan and the approval stay usable."
+
+[[diagnostic]]
+code = "AINFRA-E8211"
+exit = 4
+meaning = "A policy check denied the operation."
+
+[[diagnostic]]
+code = "AINFRA-E8212"
+exit = 1
+meaning = "A policy check gave no valid decision, or its decision could not be recorded."
+
+[[diagnostic]]
+code = "AINFRA-E8213"
+exit = 2
+meaning = "The setting policyChecks is invalid."
+
+[[diagnostic]]
+code = "AINFRA-E8214"
+exit = 4
+meaning = "The configuration, program, or policy file of a check is missing or not trusted."

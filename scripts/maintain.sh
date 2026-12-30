@@ -1,176 +1,182 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/bash
+# ainfra maintainer command dispatcher.
+#
+# This keeps the host release workflow memorable while leaving the reviewed
+# preparation and execution stages as independently testable tools.
 
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$(cd "${script_dir}/.." && pwd)"
-# shellcheck source=scripts/release-lib.sh
-source "${script_dir}/release-lib.sh"
+set -eu
+
+repo_root="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)"
 
 usage() {
-  cat <<'EOF'
-Usage: scripts/maintain.sh COMMAND [ARGUMENTS]
-
-  test                         Run the complete local validation suite
-  package VERSION TARGET BIN   Create one deterministic archive and checksum
-  audit-release VERSION        Verify all local release artifacts
-  release VERSION              Build, verify, tag, and publish Linux artifacts
-  release-host VERSION         Build and upload both native macOS artifacts
-
-Publishing requires AINFRA_RELEASE_CONFIRM=vVERSION.
-EOF
+  printf '%s\n' \
+    'usage (the checkout is shared; switch terminals, not worktrees):' \
+    '  [HOST] scripts/maintain.sh release-freeze --version=SEMVER' \
+    '  [DEVCONTAINER] scripts/maintain.sh release-package --version=SEMVER [--dry-run]' \
+    '  [HOST] scripts/maintain.sh release-host-prepare --version=SEMVER' \
+    '  [HOST] scripts/maintain.sh release-host --version=SEMVER [--dry-run]' \
+    '  [HOST] scripts/maintain.sh release-sign --version=SEMVER [--dry-run]' \
+    '  [HOST] scripts/maintain.sh release-publish --version=SEMVER [--dry-run]'
 }
 
-require_clean_release_source() {
-  local version="$1" expected_branch="$2"
-  [[ -z "$(git -C "${root}" status --porcelain)" ]] \
-    || release_die "release requires a clean worktree"
-  [[ "$(git -C "${root}" branch --show-current)" == "${expected_branch}" ]] \
-    || release_die "release must run on ${expected_branch}"
-  git -C "${root}" fetch origin \
-    "refs/heads/${expected_branch}:refs/remotes/origin/${expected_branch}"
-  [[ "$(git -C "${root}" rev-parse HEAD)" == \
-    "$(git -C "${root}" rev-parse "origin/${expected_branch}")" ]] \
-    || release_die "checkout must equal origin/${expected_branch}"
-  [[ "${AINFRA_RELEASE_CONFIRM:-}" == "v${version}" ]] \
-    || release_die "set AINFRA_RELEASE_CONFIRM=v${version} to publish"
-}
-
-set_version() {
-  local version="$1" current tmp
-  current="$(sed -nE 's/^version = "([^"]+)"$/\1/p' "${root}/Cargo.toml" \
-    | head -1)"
-  [[ -n "${current}" ]] || release_die "cannot read Cargo.toml version"
-  [[ "${current}" == "${version}" ]] && return
-  tmp="$(mktemp)"
-  sed "0,/^version = \"${current}\"$/s//version = \"${version}\"/" \
-    "${root}/Cargo.toml" > "${tmp}"
-  mv "${tmp}" "${root}/Cargo.toml"
-  (cd "${root}" && cargo metadata --format-version 1 --quiet >/dev/null)
-  git -C "${root}" add Cargo.toml Cargo.lock
-  git -C "${root}" commit -m "chore: release v${version}"
-}
-
-build_target() {
-  local version="$1" target="$2"
-  (
-    cd "${root}"
-    export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc
-    export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc
-    cargo build --locked --release --target "${target}"
-  )
-  release_package "${root}" "${version}" "${target}" \
-    "${root}/target/${target}/release/ainfra"
-}
-
-verify_native_archive() {
-  local version="$1" target="$2"
-  local archive="${root}/dist/ainfra-v${version}-${target}.tar.gz"
-  local install_root
-  release_verify_archive "${root}" "${version}" "${target}"
-  install_root="$(mktemp -d)"
-  tar -xzf "${archive}" -C "${install_root}"
-  "${install_root}/ainfra" --version | grep -Fqx "ainfra ${version}"
-  "${install_root}/ainfra" --help >/dev/null
-  rm -rf "${install_root}"
-}
-
-audit_release() {
-  local version="$1"
-  shift
-  release_validate_version "${version}"
-  local targets=("$@") target
-  if [[ "${#targets[@]}" -eq 0 ]]; then
-    mapfile -t targets < <(release_expected_targets)
-  fi
-  for target in "${targets[@]}"; do
-    release_verify_archive "${root}" "${version}" "${target}"
+require_preparation_tools() {
+  missing=""
+  for tool in git python3; do
+    if ! command -v "$tool" >/dev/null 2>&1; then
+      missing="${missing}${missing:+, }${tool}"
+    fi
   done
-  printf 'verified %s release artifact(s) for v%s\n' \
-    "${#targets[@]}" "${version}"
+  [ -z "$missing" ] || {
+    printf 'release-host preparation failed: missing host tools: %s\n' \
+      "$missing" >&2
+    case "$(uname -s)" in
+      Darwin)
+        printf '%s\n' 'On macOS, install them with: brew install git python' >&2
+        ;;
+      Linux)
+        printf '%s\n' \
+          'On Linux, install Git and Python with your system package manager.' >&2
+        ;;
+    esac
+    exit 1
+  }
 }
 
-verify_remote_release() {
-  local version="$1" asset target
-  local assets
-  assets="$(gh release view "v${version}" --repo projectious-work/ainfra \
-    --json assets --jq '.assets[].name')"
-  for target in $(release_expected_targets); do
-    for asset in \
-      "ainfra-v${version}-${target}.tar.gz" \
-      "ainfra-v${version}-${target}.tar.gz.sha256"; do
-      grep -Fqx "${asset}" <<< "${assets}" \
-        || release_die "GitHub release is missing ${asset}"
-    done
+parse_release_options() {
+  release_version=""
+  dry_run=false
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --version=*) release_version="${1#--version=}" ;;
+      --dry-run) dry_run=true ;;
+      *)
+        usage >&2
+        exit 2
+        ;;
+    esac
+    shift
   done
-  grep -Fqx install.sh <<< "${assets}" \
-    || release_die "GitHub release is missing install.sh"
-}
-
-release_linux() {
-  local version="$1" target
-  release_validate_version "${version}"
-  require_clean_release_source "${version}" v0.x-release
-  set_version "${version}"
-  (cd "${root}" && "${script_dir}/validate-all")
-  for target in aarch64-unknown-linux-gnu x86_64-unknown-linux-gnu; do
-    build_target "${version}" "${target}"
-  done
-  audit_release "${version}" \
-    aarch64-unknown-linux-gnu x86_64-unknown-linux-gnu
-  case "$(uname -m)" in
-    x86_64|amd64) target=x86_64-unknown-linux-gnu ;;
-    aarch64|arm64) target=aarch64-unknown-linux-gnu ;;
-    *) release_die "unsupported native Linux architecture" ;;
+  release_version="${release_version#v}"
+  case "$release_version" in
+    "" | *[!0-9A-Za-z.+-]*)
+      printf '%s\n' 'release-host failed: invalid or missing version' >&2
+      exit 2
+      ;;
   esac
-  verify_native_archive "${version}" "${target}"
-  git -C "${root}" tag -a "v${version}" -m "Release v${version}"
-  git -C "${root}" push origin v0.x-release "v${version}"
-  gh release create "v${version}" --repo projectious-work/ainfra \
-    --generate-notes "${root}/install.sh" \
-    "${root}/dist/ainfra-v${version}-"*linux-gnu.tar.gz*
 }
 
-release_host() {
-  local version="$1" target tag_commit
-  release_validate_version "${version}"
-  [[ "$(uname -s)" == Darwin ]] || release_die "release-host requires macOS"
-  require_clean_release_source "${version}" v0.x-release
-  tag_commit="$(git -C "${root}" rev-parse "v${version}^{commit}")"
-  [[ "${tag_commit}" == "$(git -C "${root}" rev-parse HEAD)" ]] \
-    || release_die "HEAD must be the exact v${version} source"
-  command -v gtar >/dev/null || release_die "GNU tar (gtar) is required"
-  export AINFRA_TAR=gtar
-  for target in aarch64-apple-darwin x86_64-apple-darwin; do
-    build_target "${version}" "${target}"
-    verify_native_archive "${version}" "${target}"
+resolve_prepared_run() {
+  version_dir="$repo_root/tmp/container-gate/$release_version"
+  [ -d "$version_dir" ] || {
+    printf 'release-host failed: no prepared run for version %s\n' \
+      "$release_version" >&2
+    exit 1
+  }
+  newest=""
+  for candidate in "$version_dir"/*; do
+    [ -d "$candidate" ] || continue
+    candidate_name="${candidate##*/}"
+    case "$candidate_name" in
+      [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T*Z-*) ;;
+      *) continue ;;
+    esac
+    if [ -z "$newest" ] || [ "$candidate_name" \> "${newest##*/}" ]; then
+      newest="$candidate"
+    fi
   done
-  audit_release "${version}" \
-    aarch64-apple-darwin x86_64-apple-darwin
-  gh release upload "v${version}" --repo projectious-work/ainfra \
-    "${root}/dist/ainfra-v${version}-"*apple-darwin.tar.gz*
-  verify_remote_release "${version}"
+  [ -n "$newest" ] || {
+    printf 'release-host failed: no prepared run for version %s\n' \
+      "$release_version" >&2
+    exit 1
+  }
+  [ -d "$newest/input" ] || {
+    printf '%s\n' 'release-host failed: newest run is incomplete' >&2
+    exit 1
+  }
+  if [ -e "$newest/runtime" ] || [ -e "$newest/evidence" ]; then
+    printf '%s\n' 'release-host failed: newest run was already attempted' >&2
+    exit 1
+  fi
+  printf '%s\n' "$newest"
 }
 
-command="${1:-help}"
-shift || true
-case "${command}" in
-  test) (cd "${root}" && exec "${script_dir}/validate-all") ;;
-  package)
-    [[ "$#" -eq 3 ]] || release_die "package requires VERSION TARGET BIN"
-    release_package "${root}" "$1" "$2" "$3"
+case "${1:-}" in
+  release-freeze)
+    shift
+    parse_release_options "$@"
+    [ "$dry_run" = false ] || {
+      usage >&2
+      exit 2
+    }
+    command -v gh >/dev/null 2>&1 || {
+      printf '%s\n' 'release freeze failed: GitHub CLI is required' >&2
+      exit 1
+    }
+    git -C "$repo_root" fetch --prune origin
+    open_prs=$(gh pr list --state open --base main \
+      --json number --jq length)
+    [ "$open_prs" -eq 0 ] || {
+      printf 'release freeze failed: %s pull request(s) still target main\n' \
+        "$open_prs" >&2
+      exit 1
+    }
+    exec "$repo_root/scripts/release-integrity.py" freeze \
+      "--version=$release_version"
     ;;
-  audit-release)
-    [[ "$#" -ge 1 ]] || release_die "audit-release requires VERSION"
-    audit_release "$@"
+  release-package)
+    shift
+    parse_release_options "$@"
+    if [ "$dry_run" = true ]; then
+      exec "$repo_root/scripts/package-release.sh" \
+        "--version=$release_version" --dry-run
+    fi
+    exec "$repo_root/scripts/package-release.sh" \
+      "--version=$release_version"
     ;;
-  release)
-    [[ "$#" -eq 1 ]] || release_die "release requires VERSION"
-    release_linux "$1"
+  release-host-prepare)
+    shift
+    parse_release_options "$@"
+    [ "$dry_run" = false ] || {
+      usage >&2
+      exit 2
+    }
+    require_preparation_tools
+    exec "$repo_root/scripts/prepare-container-gate.py" \
+      "--version=$release_version"
     ;;
   release-host)
-    [[ "$#" -eq 1 ]] || release_die "release-host requires VERSION"
-    release_host "$1"
+    shift
+    parse_release_options "$@"
+    run_dir="$(resolve_prepared_run)"
+    if [ "$dry_run" = true ]; then
+      printf '%s\n' \
+        'release-host dry-run: evidence only; no commit, tag, push, or publish' \
+        >&2
+    fi
+    exec "$repo_root/scripts/container-gate-host" "$run_dir"
     ;;
-  help|-h|--help) usage ;;
-  *) usage >&2; exit 2 ;;
+  release-sign)
+    shift
+    parse_release_options "$@"
+    if [ "$dry_run" = true ]; then
+      exec "$repo_root/scripts/release-sign-checksums" \
+        "--version=$release_version" --dry-run
+    fi
+    exec "$repo_root/scripts/release-sign-checksums" \
+      "--version=$release_version"
+    ;;
+  release-publish)
+    shift
+    parse_release_options "$@"
+    if [ "$dry_run" = true ]; then
+      exec "$repo_root/scripts/publish-release.sh" \
+        "--version=$release_version" --dry-run
+    fi
+    exec "$repo_root/scripts/publish-release.sh" \
+      "--version=$release_version"
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
 esac

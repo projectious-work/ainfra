@@ -1,0 +1,3 @@
+apiVersion: ainfra.projectious.work/v1
+kind: CLIConfig
+targetHandover: {signingKey: /home/operator/key.pem}

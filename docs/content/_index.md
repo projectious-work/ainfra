@@ -1,95 +1,71 @@
 ---
 title: ainfra
-description: >-
-  Security-first, contract-driven infrastructure templates built with
-  OpenTofu and Ansible.
-params:
-  body_class: td-navbar-links-all-active
+eyebrow: Agent-native infrastructure execution
+tagline: >-
+  Let agents create and operate standard OpenTofu and Ansible templates while
+  plans, approvals, credentials, execution, and evidence remain governed.
+cta:
+  - label: Get started
+    href: /docs/quick-start/
+  - label: Why ainfra
+    href: /docs/why-ainfra/
+    variant: secondary
 ---
 
-{{% blocks/cover
-  title="Infrastructure you can inspect, approve, and remove"
-  image_anchor="top"
-  height="full td-below-navbar"
-%}}
+## Agent speed with an explicit execution boundary
 
-<p class="ainfra-eyebrow">Cloud · Security · Automation</p>
+{{< cards cols="3" >}}
+  {{< card
+    title="MCP-first"
+    subtitle="Give agents typed inspection and guarded lifecycle operations without arbitrary shell execution."
+    link="/docs/mcp/"
+    icon="circle-check"
+  >}}
+  {{< card
+    title="Native tools"
+    subtitle="Keep OpenTofu and Ansible inputs visible instead of hiding them behind another configuration language."
+    link="/docs/introduction/"
+    icon="file-code"
+  >}}
+  {{< card
+    title="Reviewed execution"
+    subtitle="Bind approval to an exact plan, then retain sanitized evidence and recovery state."
+    link="/docs/reviewed-plans/"
+    icon="list"
+  >}}
+{{< /cards >}}
 
-`ainfra` turns explicit, versioned contracts into reviewable OpenTofu plans,
-hardened hosts, and sanitized outputs. The tools remain visible. The safety
-boundaries remain enforceable.
-{.lead .display-6}
+ainfra separates probabilistic interpretation and template creation from
+governed validation, authorization, credential delivery, execution, and
+evidence. Read [why ainfra exists](/docs/why-ainfra/) for the reasoning and
+division of labour.
 
-<div class="td-cta-buttons my-5">
-  <a class="btn btn-lg btn-primary me-3"
-    href="{{< relref "/docs/getting-started/quickstart" >}}">
-    Get started
-  </a>
-  <a class="btn btn-lg btn-secondary"
-    href="{{< relref "/docs/concepts/security-model" >}}">
-    Read the security model
-  </a>
-</div>
+## A guarded lifecycle from source to teardown
 
-{{% /blocks/cover %}}
+ainfra resolves immutable template sources, validates native deployment
+contracts, creates reviewed plans, applies only their exact bound artifacts,
+configures hosts through deterministic inventory, checks convergence, and
+supports independently reviewed destruction.
 
-{{% blocks/lead color="white" %}}
+{{< callout type="info" title="Current maturity" >}}
+The current release is an alpha. It is suitable for controlled evaluation and
+disposable environments. `v1.0.0-alpha.9` includes the first provider-backed
+production candidate. Its cost-approved live certification covered a
+three-node private K3s lifecycle, tunnel-only administration, convergence,
+exact destruction, and an independent provider leak check.
+{{< /callout >}}
 
-Infrastructure automation should make every important boundary easier to see.
-`ainfra` validates inputs before mutation, binds apply to an exact reviewed
-plan, keeps secrets out of ordinary outputs, and makes teardown a first-class
-operation.
-
-{{% /blocks/lead %}}
-
-{{% blocks/section color="light" type="row" %}}
-
-{{% blocks/feature icon="fa-file-contract" title="Contract driven" %}}
-
-Strict JSON Schema contracts define template capabilities, inputs, and
-non-secret outputs. Unknown fields and unsupported versions fail closed.
-
-[Explore the contracts]({{< relref "/docs/reference/contracts" >}})
-
-{{% /blocks/feature %}}
-
-{{% blocks/feature icon="fa-shield-halved" title="Security first" %}}
-
-Private networking, deliberate public-address allocation, verified SSH trust,
-pinned dependencies, and local security gates are defaults rather than
-afterthoughts.
-
-[Understand the security model]({{< relref
-"/docs/concepts/security-model" >}})
-
-{{% /blocks/feature %}}
-
-{{% blocks/feature icon="fa-layer-group" title="Direct tools stay visible" %}}
-
-OpenTofu owns infrastructure state. Ansible owns host configuration. `ainfra`
-orchestrates them without inventing a hidden infrastructure language.
-
-[Read the architecture]({{< relref "/docs/concepts/architecture" >}})
-
-{{% /blocks/feature %}}
-
-{{% /blocks/section %}}
-
-{{% blocks/section color="primary" type="row" %}}
-
-<div class="col-lg-8">
-<h2>Start disposable. Keep teardown ready.</h2>
-<p class="lead">
-The first reference template provisions a Kubernetes-ready Debian baseline on
-Hetzner Cloud. Plan, verify, apply, configure, and destroy it through explicit
-local commands.
-</p>
-</div>
-<div class="col-lg-4 d-flex align-items-center justify-content-lg-end">
-<a class="btn btn-lg btn-light"
-  href="{{< relref "/docs/getting-started/quickstart" >}}">
-  Read the quickstart
-</a>
-</div>
-
-{{% /blocks/section %}}
+{{< cards cols="2" >}}
+  {{< card
+    title="Quick start"
+    subtitle="Install the signed binary and exercise the guarded CLI lifecycle."
+    link="/docs/quick-start/"
+    icon="arrow-right"
+  >}}
+  {{< card
+    title="Change log"
+    subtitle="Follow shipped phases and release-level changes."
+    link="/changelog/"
+    icon="clock"
+  >}}
+{{< /cards >}}

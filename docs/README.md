@@ -1,44 +1,44 @@
-# ainfra documentation
+# ainfra documentation site
 
-This directory is the complete Hugo and Docsy documentation project. A fresh
-checkout needs only the repository-level Git metadata plus the files beneath
-this directory to install documentation dependencies and build the site.
+This directory contains the public ainfra end-user documentation. It uses
+[Hugo](https://gohugo.io/) with the pinned
+[projectious.work brand theme](https://github.com/projectious-work/brand-theme-hugo-vanilla)
+and is published to GitHub Pages.
 
-## Layout
+The site uses the theme's Tailwind pipeline. Install its pinned build
+dependencies once:
 
-```text
-docs/
-├── hugo.yaml
-├── package.json
-├── package-lock.json
-├── assets/
-├── content/
-├── layouts/
-├── static/
-├── themes/docsy/
-└── scripts/
+```bash
+cd docs
+npm install
 ```
 
-`themes/docsy` is a pinned Git submodule. `node_modules/`, `.cache/`,
-`resources/_gen/`, and `public/` are generated locally and ignored.
+## Local development
 
-## Commands
-
-Run commands from the repository root:
-
-```sh
-docs/scripts/build-docs.sh
-docs/scripts/test-docs.sh
-docs/scripts/serve-docs.sh
-docs/scripts/deploy-docs.sh
+```bash
+docs/scripts/serve.sh
 ```
 
-The scripts resolve `docs/` from their own location, so they work regardless
-of the caller's current directory. The build and serve commands initialize the
-Docsy submodule and run `npm ci` inside `docs/` when required.
+The watcher listens on port 1314 and serves the project below `/ainfra/`.
 
-To publish an immutable version snapshot:
+## Build
 
-```sh
-DOCS_VERSION=v0.1 docs/scripts/deploy-docs.sh
+```bash
+docs/scripts/build.sh
 ```
+
+The static site is generated in `docs/public/`. The build runs twice so the
+second Tailwind pass consumes Hugo's complete class inventory.
+
+## Deployment
+
+```bash
+docs/scripts/deploy.sh
+```
+
+Deployment builds locally and pushes the generated site directly to the
+`gh-pages` branch. This repository does not use GitHub Actions.
+
+Project-specific theme integration gaps are recorded in
+[`theme-gap-ledger.md`](theme-gap-ledger.md) and reported upstream only after
+they are reproduced against the pinned final theme release.

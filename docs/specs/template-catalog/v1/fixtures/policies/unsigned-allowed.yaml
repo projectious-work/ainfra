@@ -1,0 +1,5 @@
+apiVersion: ainfra.projectious.work/v1
+kind: CatalogPolicy
+catalogs: [platform-templates]
+maximumAge: 720h
+unsigned: allow

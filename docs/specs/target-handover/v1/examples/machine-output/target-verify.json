@@ -1,0 +1,31 @@
+{
+  "apiVersion": "ainfra.result/v1",
+  "command": "target.verify",
+  "ok": true,
+  "result": {
+    "uri": "ainfra://development/runs/20261224T200000Z-0123456789abcdef0123456789abcdef",
+    "deployment": "development",
+    "runId": "20261224T200000Z-0123456789abcdef0123456789abcdef",
+    "trust": "signed",
+    "signers": [
+      "platform-team"
+    ],
+    "completedAt": "2026-12-24T20:09:00Z",
+    "targets": [
+      {
+        "name": "cluster",
+        "capabilities": [
+          "kubernetes"
+        ]
+      },
+      {
+        "name": "runner",
+        "capabilities": [
+          "docker",
+          "ssh"
+        ]
+      }
+    ]
+  },
+  "diagnostics": []
+}

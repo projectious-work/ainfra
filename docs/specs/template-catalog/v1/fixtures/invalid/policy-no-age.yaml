@@ -1,0 +1,6 @@
+apiVersion: ainfra.projectious.work/v1
+kind: CatalogPolicy
+catalogs: [platform-templates]
+signers:
+  - name: platform-team
+    publicKey: MCowBQYDK2VwAyEAXJl71Wnu0UoWeiysZxUgkXQmIPESAh/efMI4beCWDes=

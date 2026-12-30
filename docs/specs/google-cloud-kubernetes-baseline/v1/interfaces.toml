@@ -1,0 +1,256 @@
+# Interface catalog of google-cloud-kubernetes-baseline v1.
+schema = 1
+
+[template]
+name = "google-cloud-kubernetes-baseline"
+path = "templates/google-cloud-kubernetes-baseline"
+opentofu = ">=1.10.0 <2.0.0"
+ansible = ">=2.18.0 <3.0.0"
+provider = "hashicorp/google"
+architectures = ["amd64", "arm64"]
+arm64_machine_types = ["c4a", "n4a", "t2a"]
+
+# The value is a Google credential configuration in JSON.
+[credential]
+name = "google-cloud-api"
+engine = "tofu"
+phases = ["plan", "apply", "destroy"]
+delivery = { file = "GOOGLE_APPLICATION_CREDENTIALS" }
+roles = [
+  "roles/compute.instanceAdmin.v1",
+  "roles/compute.networkAdmin",
+  "roles/compute.securityAdmin",
+]
+
+[ownership]
+name_prefix = "ainfra-ENVIRONMENT-"
+labels = { managed-by = "ainfra", template = "google-cloud-kubernetes-baseline-v1", environment = "ENVIRONMENT" }
+
+# OpenTofu inputs. Those without a default are required.
+[[input]]
+name = "environment"
+type = "string"
+allowed = '^[a-z][a-z0-9-]{1,30}$'
+
+[[input]]
+name = "project_id"
+type = "string"
+allowed = '^[a-z][a-z0-9-]{4,28}[a-z0-9]$'
+
+[[input]]
+name = "region"
+type = "string"
+default = "europe-west3"
+allowed = '^[a-z]+-[a-z]+[0-9]+$'
+
+[[input]]
+name = "zones"
+type = "list(string)"
+default = ["europe-west3-a", "europe-west3-b", "europe-west3-c"]
+allowed = 'one or more different zones of region'
+
+[[input]]
+name = "control_plane_count"
+type = "number"
+default = 3
+allowed = '1, 3, or 5'
+
+[[input]]
+name = "worker_count"
+type = "number"
+default = 0
+allowed = 'integer from 0 through 20'
+
+[[input]]
+name = "image"
+type = "string"
+default = "debian-13"
+allowed = 'debian-13'
+
+[[input]]
+name = "machine_type"
+type = "string"
+default = "e2-medium"
+allowed = 'Compute Engine machine type without accelerators'
+
+[[input]]
+name = "bastion_machine_type"
+type = "string"
+default = "e2-small"
+allowed = 'Compute Engine machine type without accelerators'
+
+[[input]]
+name = "boot_disk_type"
+type = "string"
+default = "pd-balanced"
+allowed = 'pd-balanced, pd-ssd, or hyperdisk-balanced; only hyperdisk-balanced for machine types that start with c4 or n4'
+
+[[input]]
+name = "boot_disk_size_gb"
+type = "number"
+default = 40
+allowed = 'integer from 20 through 1000'
+
+[[input]]
+name = "private_cidr"
+type = "string"
+default = "10.42.0.0/16"
+allowed = 'RFC 1918 IPv4 range from /16 through /24'
+
+[[input]]
+name = "admin_ssh_public_keys"
+type = "list(string)"
+allowed = 'one or more Ed25519 public keys, each on one line'
+
+[[input]]
+name = "enable_temporary_bastion"
+type = "bool"
+default = false
+allowed = 'true or false'
+
+[[input]]
+name = "bastion_admin_cidrs"
+type = "list(string)"
+default = []
+allowed = 'IPv4 ranges of /24 or narrower; at least one when enable_temporary_bastion is true'
+
+[[input]]
+name = "tunnel_hostname"
+type = "string"
+allowed = 'DNS hostname'
+
+# Ansible variables. Those without a default are required.
+[[ansible_variable]]
+name = "ainfra_admin_user"
+type = "string"
+default = "ainfra"
+allowed = "Existing non-root account"
+sensitive = false
+
+[[ansible_variable]]
+name = "ainfra_ssh_port"
+type = "integer"
+default = 22
+allowed = "1-65535"
+sensitive = false
+
+[[ansible_variable]]
+name = "ainfra_private_cidr"
+type = "string"
+default = "10.42.0.0/16"
+allowed = "Must equal OpenTofu private_cidr"
+sensitive = false
+
+[[ansible_variable]]
+name = "ainfra_unattended_reboot"
+type = "bool"
+default = false
+allowed = "Boolean"
+sensitive = false
+
+[[ansible_variable]]
+name = "ainfra_unattended_reboot_time"
+type = "string"
+default = "03:30"
+allowed = "24-hour HH:MM"
+sensitive = false
+
+[[ansible_variable]]
+name = "k3s_version"
+type = "string"
+default = "v1.36.1+k3s1"
+allowed = "v1.36.1+k3s1"
+sensitive = false
+
+[[ansible_variable]]
+name = "k3s_binary_sha256"
+type = "string"
+allowed = "64 lowercase hex characters"
+sensitive = false
+
+[[ansible_variable]]
+name = "k3s_cluster_cidr"
+type = "string"
+default = "10.52.0.0/16"
+allowed = "Must not overlap the private CIDR"
+sensitive = false
+
+[[ansible_variable]]
+name = "k3s_service_cidr"
+type = "string"
+default = "10.53.0.0/16"
+allowed = "Must not overlap the private CIDR"
+sensitive = false
+
+[[ansible_variable]]
+name = "k3s_cluster_token"
+type = "string"
+allowed = "External value, at least 32 characters"
+sensitive = true
+
+[[ansible_variable]]
+name = "cloudflared_version"
+type = "string"
+default = "2026.7.2"
+allowed = "2026.7.2"
+sensitive = false
+
+[[ansible_variable]]
+name = "cloudflared_binary_sha256"
+type = "string"
+allowed = "64 lowercase hex characters"
+sensitive = false
+
+[[ansible_variable]]
+name = "cloudflare_tunnel_token"
+type = "string"
+allowed = "Externally issued tunnel token"
+sensitive = true
+
+# New connections that a pod on the pod network can open. Everything else on
+# these destinations is refused.
+[[pod_access]]
+destination = "other pods, services, and external addresses"
+ports = "all"
+
+[[pod_access]]
+destination = "nodes"
+tcp = ["6443", "10250"]
+
+[[pod_access]]
+destination = "169.254.169.254"
+tcp = ["53"]
+udp = ["53"]
+
+[[ingress]]
+target = "node"
+source = "private_cidr"
+tcp = ["22", "2379-2380", "6443", "10250"]
+udp = ["8472"]
+icmp = true
+
+[[ingress]]
+target = "bastion"
+source = "bastion_admin_cidrs"
+tcp = ["22"]
+
+[[output]]
+name = "ainfra_inventory"
+schema = "schemas/standard-output.schema.json"
+content = "version 2 with the hosts and the target cluster"
+
+[[output]]
+name = "temporary_bastion"
+content = "null, or an object with name and public_ipv4"
+
+[[output]]
+name = "management"
+content = "object with tunnel_hostname and private_cidr"
+
+[[output]]
+name = "ownership"
+content = "the labels of [ownership]"
+
+[[output]]
+name = "ownership_scope"
+content = "object with project_id, region, and name_prefix"
