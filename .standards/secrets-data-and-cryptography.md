@@ -97,6 +97,35 @@ and review by the [application security standard](application-security.md).
   - the cryptography used, citing rows of the allow table; and
   - the rule IDs that do not apply, each with a reason (`PRF-036`).
 
+## Data sent to AI services
+
+These rules apply to agents that work in a repository and to products that call
+a model of an external provider. Everything in a request counts as sent:
+prompts, files, tool results, logs, and images.
+
+- **SDC-026** Each AI service declared under `ABL-015` MUST name the highest data
+  class (`SDC-010`) it may receive, in `agents.service_data_class` of
+  `standards.toml`. Data of a higher class is not sent to it. A declared service
+  without this entry receives at most `internal` data. No service receives
+  `restricted` data.
+- **SDC-027** Confidential data MUST go only to a service that the owner has
+  approved for this class. The approval records the date and the answers to four
+  questions: how long the provider keeps the data, whether it trains models with
+  it, where it processes the data, and which contract covers it. Any other
+  service receives the data only after masking (`SDC-028`).
+- **SDC-028** Masking for an AI service MUST be done by a program before the data
+  leaves the company, never by an instruction to the model. The documentation of
+  the masking lists the kinds of data and the sources that it does not cover.
+  Data from those sources keeps its class.
+
+Example (informative):
+
+```toml
+[agents]
+ai_services = ["<service A>", "<service B>"]
+service_data_class = { "<service A>" = "confidential", "<service B>" = "public" }
+```
+
 ## Cryptography
 
 - **SDC-016** Software MUST NOT implement its own cryptographic algorithms,
@@ -146,9 +175,9 @@ and review by the [application security standard](application-security.md).
 
 ## Agent briefing
 
-> Never commit secrets; secrets distinct per environment and instance; plain
-> variables for switches, secrets for credentials; tokens least privilege
-> with expiry. Fixtures are synthetic. Classify every repository and data
-> store (public, internal, confidential, restricted); define retention and
-> deletion. No own cryptography: verified TLS 1.2+, allow-table algorithms,
+> Never commit secrets; keep them distinct per environment and instance; tokens
+> least privilege with expiry. Fixtures are synthetic. Classify every repository
+> and data store (public, internal, confidential, restricted); define retention
+> and deletion. An AI service gets data only up to its declared class, never
+> `restricted`. No own cryptography: verified TLS 1.2+, allow-table algorithms,
 > confidential data encrypted at rest, keys in a secret store, OS randomness.
