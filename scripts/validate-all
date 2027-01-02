@@ -9,12 +9,24 @@ run() {
   "$@"
 }
 
+# A gate that selected nothing has not passed (VER-045).
+select_items() {
+  printf 'selected %s %s\n' "$(($2))" "$1"
+  [ "$2" -gt 0 ] || {
+    printf 'no %s selected\n' "$1" >&2
+    exit 1
+  }
+}
+
 if [ -d .github/workflows ]; then
   echo "GitHub Actions and workflow files are prohibited." >&2
   exit 1
 fi
 
 run go build ./cmd/ainfra
+select_items "Go packages" "$(go list ./... | wc -l)"
+select_items "Go files" "$(git ls-files '*.go' | wc -l)"
+select_items "Ansible folders" "$(git ls-files 'templates/*/ansible/site.yml' | wc -l)"
 run go fmt ./...
 
 printf "+ git ls-files -z '*.go' | xargs -0 go tool goimports -w\n"
@@ -30,9 +42,13 @@ for playbooks in templates/*/ansible; do
   run uv run ansible-lint --profile production "$playbooks"
 done
 
+shell_scripts() {
+  git grep -lE '^#!.*(/| )(ba)?sh$' -- docs/scripts scripts templates test
+}
+
+select_items "shell scripts" "$(shell_scripts | wc -l)"
 printf '+ shellcheck of every shell script\n'
-git grep -lE '^#!.*(/| )(ba)?sh$' -- docs/scripts scripts templates test |
-  xargs shellcheck
+shell_scripts | xargs shellcheck
 
 run scripts/validate-specs
 run python3 .standards/standards.py check

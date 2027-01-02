@@ -51,6 +51,13 @@ OpenTofu and its providers, Ansible, Git, K3s, and Cloudflare Tunnel.
   the network to named hosts. The local devcontainer does not limit it; that
   risk remains.
 
+## Waiting time for new dependencies
+
+A new version waits seven days (`SSC-031`). uv enforces this with
+`exclude-newer` in `pyproject.toml`, and npm from version 11.10 with
+`docs/.npmrc`. Go has no such setting, so the pull request names the release
+date of each new or updated Go module.
+
 ## Security tests
 
 The [security test plan](security-test-plan.md) names the check for each
@@ -59,7 +66,9 @@ vulnerability class.
 ## Open points
 
 On 2026-12-25 the code, scripts, template, and documentation were audited
-against the installed standards. The points below are known gaps, not approved
+against v4.2.0. On 2027-01-02 the rules that are new or changed up to v5.5.0
+were compared with the repository for the upgrade; the code was not audited
+again. The points below are known gaps, not approved
 exceptions (`PRF-005`, `PRF-006`). Points marked **owner** need a decision of
 the owner before anyone changes them.
 
@@ -76,7 +85,11 @@ end-user documentation.
 | `SPL-003` | One `architecture` specification, `ainfra@v1`, covers the whole product. New features get their own `feature` specification or a new version. |
 | `ARC-048`, `ASD-001`, `CLI-001` | There are no architecture decision records, for example for the architecture style and the command line style. |
 | `ABL-013`, `ABL-014` | There is no agent inventory. |
-| `SEC-002`, `SEC-037` | Nobody has compared the threat model in `ainfra@v1` with these rules. |
+| `ABL-046` to `ABL-048` | The skills, hooks, and MCP servers of processkit and aibox have no recorded review and no inventory entry. |
+| `SEC-002`, `SEC-037` | Nobody has compared the threat model in `ainfra@v2` with these rules. It does not mark its protections as `met`, `partly met`, `planned`, or `out of scope`. |
+| `SCT-022` to `SCT-025` | There was no penetration test yet. Each release needs one of the surfaces changed since the last test, and `v1.0.0` one of all surfaces, by a tester who did not write the change. |
+| `SPL-050` | The specifications were not reviewed together yet. This is due before `v1.0.0`. |
+| `DOC-061`, `GIT-036` | The notes in `docs/releases/v1.0.0-beta.1.md` do not have all required sections, for example Added and Fixed. |
 
 ### MCP server
 
