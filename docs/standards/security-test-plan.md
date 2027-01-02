@@ -43,6 +43,7 @@ site is static, and its host sets the headers.
 
 ## Known gaps
 
+- There was no penetration test yet (`SCT-022`).
 - The tests for agent tool abuse are not a versioned corpus of injected
   instructions (`ANI-052`).
 - No tool lints the container files of the tests or the template.

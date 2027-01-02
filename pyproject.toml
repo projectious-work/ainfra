@@ -21,6 +21,9 @@ dev = [
 
 [tool.uv]
 package = false
+# A new version waits seven days (SSC-031). For a security fix, except the one
+# package with exclude-newer-package and name the advisory in the pull request.
+exclude-newer = "7 days"
 
 [tool.pytest.ini_options]
 addopts = "-q"
